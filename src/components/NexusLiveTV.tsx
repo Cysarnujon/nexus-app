@@ -147,49 +147,29 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
   const now = Date.now();
   const current = programmes.find(p => p.start <= now && p.stop > now);
   const next = programmes.filter(p => p.start > now).slice(0, 5);
-  return <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-    <Text style={styles.kicker}>NEXUS MEDIA • TRANSMISSÃO AO VIVO</Text>
-    <Text style={styles.title}>TV ao Vivo</Text>
-    <Text style={styles.sub}>Canais públicos da comunidade IPTV-org. A disponibilidade pode variar por emissora, região e horário.</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-      {[...SOURCES, ...customSources].map((s, index) => <TouchableOpacity key={s.url + index} onPress={() => loadPlaylist(s)} style={[styles.sourceChip, source.url === s.url && styles.sourceActive]}><Text style={[styles.sourceText, source.url === s.url && { color: '#FFF' }]}>{s.label}</Text></TouchableOpacity>)}
-    </ScrollView>
-    <View style={styles.epgCard}>
-      <Text style={styles.section}>ADICIONAR MINHA LISTA M3U</Text>
-      <Text style={styles.sub}>Cole o link direto da sua lista M3U/M3U8 ou importe um arquivo salvo no aparelho.</Text>
-      <TextInput value={playlistUrl} onChangeText={setPlaylistUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://servidor.com/lista.m3u" placeholderTextColor="#8C8498" style={styles.input}/>
-      <TouchableOpacity onPress={addPlaylistUrl} style={styles.guideButton}><Text style={styles.guideButtonText}>Carregar lista pelo link</Text></TouchableOpacity>
-      <TouchableOpacity onPress={importM3UFile} style={[styles.guideButton,{backgroundColor:theme.surfaceAlt,borderWidth:1,borderColor:theme.border}]}><Text style={[styles.guideButtonText,{color:theme.text}]}>Importar arquivo M3U / M3U8</Text></TouchableOpacity>
-    </View>
-    <View style={styles.sourceInfo}><Text style={styles.sourceLabel}>LISTA ATIVA</Text><Text style={styles.sourceName}>{source.label} • {channels.length} canais carregados</Text><Text style={styles.sourceUrl}>{source.url}</Text></View>
+  return <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+    {selected ? <View style={styles.nowPlaying}>
+      <View style={styles.rowBetween}>
+        <Text style={styles.section}>PLAYER</Text>
+        <TouchableOpacity onPress={() => setSelected(null)}><Text style={styles.link}>Fechar player ✕</Text></TouchableOpacity>
+      </View>
+      <Text style={styles.channelTitle}>{selected.name}</Text>
+      <LivePlayer channel={selected} theme={theme}/>
+    </View> : null}
+    <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal…" placeholderTextColor="#8C8498" style={styles.input}/>
     {loading ? <View style={styles.loading}><ActivityIndicator color={theme.accent}/><Text style={styles.sub}>Carregando canais…</Text></View> : null}
     {!!error && <Text style={styles.error}>{error}</Text>}
-    {selected ? <View style={styles.nowPlaying}>
-      <View style={styles.rowBetween}><Text style={styles.section}>REPRODUZINDO</Text><TouchableOpacity onPress={() => setSelected(null)}><Text style={styles.link}>Fechar player ✕</Text></TouchableOpacity></View>
-      <Text style={styles.channelTitle}>{selected.name}</Text><LivePlayer channel={selected} theme={theme}/>
-      <TouchableOpacity onPress={() => setGuideOpen(v=>!v)} style={styles.guideButton}><Text style={styles.guideButtonText}>▦ {guideOpen ? 'Ocultar guia de programação' : 'Abrir guia de programação'}</Text></TouchableOpacity>
-      {guideOpen ? <View style={styles.guideBox}>
-        <Text style={styles.section}>AGORA</Text>
-        {current ? <><Text style={styles.programTitle}>{current.title}</Text><Text style={styles.programTime}>{clock(current.start)} – {clock(current.stop)}</Text>{!!current.description && <Text style={styles.programDesc}>{current.description}</Text>}</> : <Text style={styles.sub}>Sem programa atual encontrado para este canal.</Text>}
-        <Text style={[styles.section,{marginTop:14}]}>A SEGUIR</Text>
-        {next.length ? next.map((p,i)=><View key={String(p.start)+i} style={styles.programRow}><Text style={styles.programTime}>{clock(p.start)}</Text><Text style={styles.programTitle}>{p.title}</Text></View>) : <Text style={styles.sub}>Sem próximos programas disponíveis.</Text>}
-      </View> : null}
-    </View> : null}
-    <View style={styles.epgCard}>
-      <View style={styles.rowBetween}><Text style={styles.section}>GUIA DE PROGRAMAÇÃO (XMLTV)</Text><Text style={styles.epgTag}>EPG</Text></View>
-      <Text style={styles.sub}>Carregue um guia compatível para mostrar o programa atual e os próximos. A ligação é feita pelo código tvg-id.</Text>
-      <TextInput value={epgUrl} onChangeText={setEpgUrl} autoCapitalize="none" placeholder="URL do guia XMLTV" placeholderTextColor="#8C8498" style={styles.input}/>
-      <TouchableOpacity onPress={loadEpg} style={styles.guideButton} disabled={epgLoading}><Text style={styles.guideButtonText}>{epgLoading ? 'Carregando guia…' : 'Atualizar guia de programação'}</Text></TouchableOpacity>
+    <View style={styles.rowBetween}>
+      <Text style={styles.section}>CANAIS</Text>
+      <Text style={styles.count}>{visible.length} canais</Text>
     </View>
-    <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal ou categoria…" placeholderTextColor="#8C8498" style={styles.input}/>
-    <View style={styles.rowBetween}><Text style={styles.section}>CANAIS</Text><Text style={styles.count}>{visible.length} resultados</Text></View>
-    {visible.slice(0, 350).map(c=><TouchableOpacity key={c.id} onPress={()=>setSelected(c)} style={styles.channelRow}>
-      <View style={styles.channelIcon}><Text style={{fontSize:18}}>📺</Text></View><View style={{flex:1}}><Text style={styles.channelName}>{c.name}</Text><Text style={styles.channelGroup}>{c.group}</Text></View><Text style={styles.play}>▶</Text>
+    {visible.map(c=><TouchableOpacity key={c.id} onPress={()=>setSelected(c)} style={styles.channelRow}>
+      <View style={styles.channelIcon}><Text style={{fontSize:18}}>📺</Text></View>
+      <View style={{flex:1}}><Text style={styles.channelName}>{c.name}</Text><Text style={styles.channelGroup}>{c.group}</Text></View>
+      <Text style={styles.play}>▶</Text>
     </TouchableOpacity>)}
-    {visible.length > 350 ? <Text style={styles.sub}>Exibindo os primeiros 350 canais. Use a busca para localizar os demais.</Text> : null}
-    <Text style={styles.foot}>Listas comunitárias podem conter links temporariamente indisponíveis. O Nexus não hospeda os canais. Use apenas transmissões autorizadas pelas emissoras.</Text>
+    {!loading && !error && !visible.length ? <Text style={styles.sub}>Nenhum canal disponível no momento.</Text> : null}
   </ScrollView>;
-}
 const createStyles = (theme: MediaTheme) => StyleSheet.create({
  root:{flex:1}, kicker:{color:theme.accent,fontSize:9,fontWeight:'900',letterSpacing:1.2,marginBottom:7}, title:{color:theme.text,fontSize:25,fontWeight:'900'}, sub:{color:theme.textDim,fontSize:11,lineHeight:17,marginTop:6,marginBottom:10}, sourceChip:{backgroundColor:theme.surfaceAlt,borderRadius:18,paddingHorizontal:13,paddingVertical:9,marginRight:7,borderWidth:1,borderColor:theme.border},sourceActive:{backgroundColor:'#F3F4F6',borderColor:'#D1D5DB'},sourceText:{color:theme.textMuted,fontSize:11,fontWeight:'800'},sourceInfo:{backgroundColor:theme.surface,borderRadius:13,borderWidth:1,borderColor:theme.border,padding:12,marginBottom:12},sourceLabel:{color:theme.textDim,fontSize:8,fontWeight:'900',letterSpacing:1},sourceName:{color:theme.text,fontSize:13,fontWeight:'900',marginTop:4},sourceUrl:{color:theme.accent,fontSize:9,marginTop:5},loading:{alignItems:'center',padding:20,gap:8},error:{color:'#FCA5A5',fontSize:11,marginBottom:12},nowPlaying:{backgroundColor:theme.surfaceAlt,borderRadius:15,borderWidth:1,borderColor:theme.border,padding:12,marginBottom:14},rowBetween:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},section:{color:theme.textMuted,fontSize:9,fontWeight:'900',letterSpacing:1.2,marginBottom:8},link:{color:theme.accent,fontSize:10,fontWeight:'800'},channelTitle:{color:theme.text,fontSize:16,fontWeight:'900',marginBottom:10},player:{width:'100%',height:210,backgroundColor:'#000',borderRadius:10,overflow:'hidden'},guideButton:{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#D1D5DB',borderRadius:10,padding:11,alignItems:'center',marginTop:10},guideButtonText:{color:'#111827',fontSize:11,fontWeight:'900'},guideBox:{backgroundColor:theme.bg,borderRadius:10,padding:12,marginTop:10},programTitle:{color:theme.text,fontSize:12,fontWeight:'800'},programTime:{color:theme.accent,fontSize:10,marginTop:3},programDesc:{color:theme.textDim,fontSize:10,lineHeight:15,marginTop:5},programRow:{flexDirection:'row',gap:10,paddingVertical:8,borderBottomWidth:1,borderBottomColor:theme.border},epgCard:{backgroundColor:theme.surface,borderRadius:14,borderWidth:1,borderColor:theme.border,padding:12,marginBottom:14},epgTag:{color:theme.accent,fontSize:9,fontWeight:'900'},input:{color:theme.text,backgroundColor:theme.surface,borderWidth:1,borderColor:theme.border,borderRadius:11,paddingHorizontal:12,paddingVertical:11,fontSize:12,marginBottom:12},count:{color:theme.textDim,fontSize:9},channelRow:{flexDirection:'row',alignItems:'center',backgroundColor:theme.surfaceAlt,borderWidth:1,borderColor:theme.border,borderRadius:11,padding:10,marginBottom:7},channelIcon:{width:36,height:36,borderRadius:10,backgroundColor:theme.surfaceAlt,alignItems:'center',justifyContent:'center',marginRight:10},channelName:{color:theme.text,fontSize:12,fontWeight:'800'},channelGroup:{color:theme.textDim,fontSize:9,marginTop:3},play:{color:theme.accent,fontSize:14,paddingHorizontal:8},foot:{color:theme.textDim,fontSize:9,lineHeight:15,marginTop:14}
 });
