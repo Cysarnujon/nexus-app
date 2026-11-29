@@ -11,7 +11,8 @@ export type ProductivityToolKind =
   | 'mindmap'
   | 'tasks_link'
   | 'spaces_link'
-  | 'framework';
+  | 'framework'
+  | 'audit5s';
 
 export interface FrameworkSectionDef {
   key: string;
@@ -521,6 +522,20 @@ export const PRODUCTIVITY_CATEGORIES: ProductivityCategoryDef[] = [
           { key: 'body', title: 'Explicação com suas palavras', color: '#3B82F6', hint: 'Desenvolva a ideia sem copiar...' },
           { key: 'links', title: 'Conexões [[Links]] e Fontes', color: '#A855F7', hint: 'Com quais notas se conecta...' },
         ],
+      },
+    ],
+  },
+  {
+    id: 'quality_5s',
+    title: 'Qualidade & Organização',
+    tools: [
+      {
+        id: 'audit_5s',
+        title: 'Auditoria 5S',
+        icon: '♻️',
+        color: '#10B981',
+        subtitle: 'Auditoria, pontuação e plano de ação',
+        kind: 'audit5s',
       },
     ],
   },
