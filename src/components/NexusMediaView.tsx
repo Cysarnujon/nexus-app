@@ -45,6 +45,8 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [homeError, setHomeError] = useState('');
   const [selectedSearchTitle, setSelectedSearchTitle] = useState('');
   const [selectedMediaCategory, setSelectedMediaCategory] = useState<'Todos' | 'Filmes' | 'Séries' | 'Animes' | 'Novelas'>('Todos');
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [mediaPickerLabel, setMediaPickerLabel] = useState('Escolher conteúdo');
   const [youtubeChannelCount] = useState(() => { try { const raw = getAppMeta('nexus_pocket_tube_channels_v1'); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed.length : 0; } catch { return 0; } });
   const [library, setLibrary] = useState<MediaItem[]>(readLibrary);
   const [newTitle, setNewTitle] = useState('');
@@ -161,26 +163,30 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
         {section === 'home' && <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 28 }}>
           <View style={{ marginBottom: 18 }}>
             <Text style={{ color: palette.text, fontSize: 21, fontWeight: '900' }}>O que você quer assistir?</Text>
-            <Text style={{ color: palette.textDim, fontSize: 11, marginTop: 4 }}>Escolha uma categoria ou pesquise um título</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 13, paddingHorizontal: 12, marginTop: 13 }}>
-              <Text style={{ color: '#64748B', fontSize: 17, marginRight: 8 }}>⌕</Text>
-              <TextInput value={query} onChangeText={setQuery} onSubmitEditing={() => { setSelectedSearchTitle(query.trim()); setSelectedMediaCategory('Todos'); setSection('search'); }} returnKeyType="search" placeholder="Buscar filmes, séries, animes..." placeholderTextColor="#94A3B8" style={{ flex: 1, color: '#111827', paddingVertical: 12, fontSize: 13 }} />
-              <TouchableOpacity onPress={() => { setSelectedSearchTitle(query.trim()); setSelectedMediaCategory('Todos'); setSection('search'); }}><Text style={{ color: '#111827', fontWeight: '800', fontSize: 12 }}>Buscar</Text></TouchableOpacity>
+            <Text style={{ color: palette.textDim, fontSize: 11, marginTop: 4 }}>Pesquise ou escolha uma categoria na barra</Text>
+            <View style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 13, marginTop: 13, overflow: 'hidden' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 11 }}>
+                <Text style={{ color: '#64748B', fontSize: 17, marginRight: 8 }}>⌕</Text>
+                <TextInput value={query} onChangeText={setQuery} onSubmitEditing={() => { setSelectedSearchTitle(query.trim()); setSection('search'); setMediaPickerOpen(false); }} returnKeyType="search" placeholder="Buscar filmes, séries, canais..." placeholderTextColor="#94A3B8" style={{ flex: 1, color: '#111827', paddingVertical: 13, fontSize: 13 }} />
+                <TouchableOpacity onPress={() => setMediaPickerOpen(v => !v)} activeOpacity={0.8} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 9, borderLeftWidth: 1, borderLeftColor: '#E5E7EB' }}>
+                  <Text style={{ color: '#111827', fontWeight: '800', fontSize: 11 }}>{mediaPickerLabel}</Text>
+                  <Text style={{ color: '#111827', fontSize: 13, marginLeft: 6 }}>{mediaPickerOpen ? '⌃' : '⌄'}</Text>
+                </TouchableOpacity>
+              </View>
+              {mediaPickerOpen && <View style={{ borderTopWidth: 1, borderTopColor: '#E5E7EB', padding: 8, backgroundColor: '#FFFFFF' }}>
+                {[
+                  { label: 'TV ao vivo', icon: '📡', action: () => { setMediaPickerLabel('TV ao vivo'); setSection('live'); } },
+                  { label: 'Filmes', icon: '🎬', action: () => { setMediaPickerLabel('Filmes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Filmes'); setSection('search'); } },
+                  { label: 'Séries', icon: '📺', action: () => { setMediaPickerLabel('Séries'); setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setSection('search'); } },
+                  { label: 'Animes', icon: '🍥', action: () => { setMediaPickerLabel('Animes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setSection('search'); } },
+                  { label: 'Novelas', icon: '🎭', action: () => { setMediaPickerLabel('Novelas'); setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setSection('search'); } },
+                  { label: 'YouTube Pocket', icon: '▶️', action: () => { setMediaPickerLabel('YouTube Pocket'); setSection('youtube'); } },
+                ].map(item => <TouchableOpacity key={item.label} onPress={() => { item.action(); setMediaPickerOpen(false); }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 9, borderRadius: 8 }}>
+                  <Text style={{ width: 30, fontSize: 17 }}>{item.icon}</Text>
+                  <Text style={{ color: '#111827', fontSize: 12, fontWeight: '700' }}>{item.label}</Text>
+                </TouchableOpacity>)}
+              </View>}
             </View>
-          </View>
-          <Text style={{ color: palette.textDim, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 9 }}>ESCOLHA O QUE ASSISTIR</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 20 }}>
-            {[
-              { label: 'TV ao vivo', icon: '📡', action: () => setSection('live') },
-              { label: 'Filmes', icon: '🎬', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Filmes'); setSection('search'); } },
-              { label: 'Séries', icon: '📺', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setSection('search'); } },
-              { label: 'Animes', icon: '🍥', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setSection('search'); } },
-              { label: 'Novelas', icon: '🎭', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setSection('search'); } },
-              { label: 'Vídeo', icon: '▶️', action: () => setSection('youtube') },
-            ].map(item => <TouchableOpacity key={item.label} onPress={item.action} activeOpacity={0.82} style={{ width: '31%', minHeight: 82, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: palette.border, borderRadius: 13, paddingVertical: 12, paddingHorizontal: 5 }}>
-              <Text style={{ fontSize: 23, marginBottom: 7 }}>{item.icon}</Text>
-              <Text style={{ color: palette.text, fontSize: 11, fontWeight: '800' }}>{item.label}</Text>
-            </TouchableOpacity>)}
           </View>
           {homeLoading && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}><ActivityIndicator color={palette.accent} /><Text style={{ color: palette.textDim, fontSize: 11, marginLeft: 8 }}>Carregando Jellyfin…</Text></View>}
           {!!homeError && <Text style={{ color: palette.textDim, fontSize: 11, marginBottom: 14 }}>{homeError}</Text>}
