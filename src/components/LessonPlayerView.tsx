@@ -478,7 +478,7 @@ export default function LessonPlayerView({
                   onPress={() => setIsPageMode((p) => !p)}
                   style={styles.playerCtrlBtn}
                 >
-                  <Text style={{ color: '#2563EB', fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: '#000000', fontSize: 12, fontWeight: '700' }}>
                     ↻ {isPageMode ? 'Modo Player' : 'Modo Página'}
                   </Text>
                 </TouchableOpacity>
@@ -489,7 +489,7 @@ export default function LessonPlayerView({
                   onPress={handleOpenExternalYouTube}
                   style={styles.playerCtrlBtn}
                 >
-                  <Text style={{ color: '#2563EB', fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: '#000000', fontSize: 12, fontWeight: '700' }}>
                     ↗ YouTube
                   </Text>
                 </TouchableOpacity>
@@ -504,7 +504,7 @@ export default function LessonPlayerView({
                   }
                   style={styles.playerCtrlBtn}
                 >
-                  <Text style={{ color: '#2563EB', fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: '#000000', fontSize: 12, fontWeight: '700' }}>
                     ↗ Navegador
                   </Text>
                 </TouchableOpacity>
@@ -571,13 +571,13 @@ export default function LessonPlayerView({
               key={tab.key}
               style={[
                 styles.tabItem,
-                active && { borderBottomWidth: 2.5, borderBottomColor: '#1D4ED8' },
+                active && { borderBottomWidth: 2.5, borderBottomColor: '#000000' },
               ]}
               onPress={() => setActiveTab(tab.key)}
             >
               <Text
                 style={{
-                  color: active ? '#2563EB' : theme.textDim,
+                  color: active ? '#000000' : theme.textDim,
                   fontSize: 13,
                   fontWeight: active ? '800' : '600',
                 }}
@@ -603,13 +603,13 @@ export default function LessonPlayerView({
                 style={[
                   styles.timestampPill,
                   {
-                    backgroundColor: theme.isDark ? '#2E1065' : '#EDE9FE',
+                    backgroundColor: theme.isDark ? '#F3F4F6' : '#F3F4F6',
                   },
                 ]}
               >
                 <Text
                   style={{
-                    color: theme.isDark ? '#D8B4FE' : '#31105E',
+                    color: theme.isDark ? '#000000' : '#000000',
                     fontSize: 12,
                     fontWeight: '700',
                   }}
@@ -662,7 +662,7 @@ export default function LessonPlayerView({
               <TouchableOpacity
                 style={[
                   styles.addPillBtn,
-                  { backgroundColor: theme.isDark ? '#2E1065' : '#EDE9FE' },
+                  { backgroundColor: theme.isDark ? '#F3F4F6' : '#F3F4F6' },
                 ]}
                 onPress={() => {
                   setNewQuestionText('');
@@ -671,7 +671,7 @@ export default function LessonPlayerView({
               >
                 <Text
                   style={{
-                    color: theme.isDark ? '#D8B4FE' : '#5B21B6',
+                    color: theme.isDark ? '#000000' : '#000000',
                     fontSize: 12,
                     fontWeight: '700',
                   }}
@@ -780,7 +780,7 @@ export default function LessonPlayerView({
               <TouchableOpacity
                 style={[
                   styles.addPillBtn,
-                  { backgroundColor: theme.isDark ? '#2E1065' : '#EDE9FE' },
+                  { backgroundColor: theme.isDark ? '#F3F4F6' : '#F3F4F6' },
                 ]}
                 onPress={() => {
                   setNewLinkTitle('');
@@ -790,7 +790,7 @@ export default function LessonPlayerView({
               >
                 <Text
                   style={{
-                    color: theme.isDark ? '#D8B4FE' : '#5B21B6',
+                    color: theme.isDark ? '#000000' : '#000000',
                     fontSize: 12,
                     fontWeight: '700',
                   }}
@@ -831,7 +831,7 @@ export default function LessonPlayerView({
                       🔗 {lnk.title}
                     </Text>
                     <Text
-                      style={{ color: '#38BDF8', fontSize: 12, marginTop: 2 }}
+                      style={{ color: '#000000', fontSize: 12, marginTop: 2 }}
                       numberOfLines={1}
                     >
                       {lnk.url}
@@ -902,7 +902,7 @@ export default function LessonPlayerView({
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <TouchableOpacity
-                style={[styles.aiBtn, { backgroundColor: '#2563EB' }]}
+                style={[styles.aiBtn, { backgroundColor: '#000000' }]}
                 onPress={() => openAiInBrowser('gemini')}
               >
                 <Text style={styles.aiBtnText}>✦ Abrir Gemini</Text>
@@ -958,7 +958,7 @@ export default function LessonPlayerView({
                         backgroundColor: active
                           ? theme.isDark
                             ? 'rgba(99, 102, 241, 0.22)'
-                            : '#EDE9FE'
+                            : '#F3F4F6'
                           : 'transparent',
                       },
                     ]}
@@ -982,7 +982,7 @@ export default function LessonPlayerView({
                 style={[styles.pickVideoBtn, { borderColor: theme.border }]}
                 onPress={handlePickLocalVideo}
               >
-                <Text style={{ color: '#2563EB', fontSize: 14, fontWeight: '700' }}>
+                <Text style={{ color: '#000000', fontSize: 14, fontWeight: '700' }}>
                   Escolher vídeo do celular
                 </Text>
               </TouchableOpacity>
@@ -1013,7 +1013,7 @@ export default function LessonPlayerView({
                 onPress={() => setMediaModalVisible(false)}
                 style={{ padding: 8 }}
               >
-                <Text style={{ color: '#2563EB', fontWeight: '700' }}>
+                <Text style={{ color: '#000000', fontWeight: '700' }}>
                   Cancelar
                 </Text>
               </TouchableOpacity>
@@ -1198,7 +1198,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   addMediaBtn: {
-    backgroundColor: '#1D4ED8',
+    backgroundColor: '#000000',
     paddingHorizontal: 22,
     paddingVertical: 11,
     borderRadius: 24,
