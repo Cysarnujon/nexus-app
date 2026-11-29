@@ -469,7 +469,7 @@ export default function CoursesView({
                           backgroundColor: active
                             ? theme.isDark
                               ? 'rgba(99, 102, 241, 0.22)'
-                              : '#EDE9FE'
+                              : '#F3F4F6'
                             : 'transparent',
                         },
                       ]}
@@ -834,7 +834,7 @@ export default function CoursesView({
           style={[
             styles.fabBtn,
             {
-              backgroundColor: theme.isDark ? '#312E81' : '#EDE9FE',
+              backgroundColor: theme.isDark ? '#312E81' : '#F3F4F6',
             },
           ]}
           onPress={() => {
@@ -846,7 +846,7 @@ export default function CoursesView({
         >
           <Text
             style={{
-              color: theme.isDark ? '#E0E7FF' : '#31105E',
+              color: theme.isDark ? '#E0E7FF' : '#000000',
               fontSize: 14,
               fontWeight: '700',
             }}
@@ -992,7 +992,7 @@ export default function CoursesView({
         <TouchableOpacity
           style={[
             styles.fabBtn,
-            { backgroundColor: theme.isDark ? '#312E81' : '#EDE9FE' },
+            { backgroundColor: theme.isDark ? '#312E81' : '#F3F4F6' },
           ]}
           onPress={() => {
             setTextModalValue('');
@@ -1004,7 +1004,7 @@ export default function CoursesView({
         >
           <Text
             style={{
-              color: theme.isDark ? '#E0E7FF' : '#31105E',
+              color: theme.isDark ? '#E0E7FF' : '#000000',
               fontSize: 14,
               fontWeight: '700',
             }}
@@ -1208,7 +1208,7 @@ export default function CoursesView({
       <TouchableOpacity
         style={[
           styles.fabBtn,
-          { backgroundColor: theme.isDark ? '#312E81' : '#EDE9FE' },
+          { backgroundColor: theme.isDark ? '#312E81' : '#F3F4F6' },
         ]}
         onPress={() => {
           setTextModalValue('');
@@ -1217,7 +1217,7 @@ export default function CoursesView({
       >
         <Text
           style={{
-            color: theme.isDark ? '#E0E7FF' : '#31105E',
+            color: theme.isDark ? '#E0E7FF' : '#000000',
             fontSize: 14,
             fontWeight: '700',
           }}
@@ -1290,7 +1290,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   courseCover: {
-    backgroundColor: '#102A5C',
+    backgroundColor: '#F3F4F6',
     padding: 8,
     height: 112,
     justifyContent: 'space-between',
@@ -1315,8 +1315,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   courseCoverTitle: {
-    color: '#FFFFFF',
-    fontSize: 12,
+    color: '#000000',
+                      fontSize: 12,
     fontWeight: '800',
     textAlign: 'center',
   },
@@ -1330,7 +1330,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#000000',
     borderRadius: 3,
   },
   emptyCenter: {
