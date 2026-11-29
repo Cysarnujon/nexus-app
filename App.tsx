@@ -1901,9 +1901,11 @@ export default function App() {
                   <Text style={{ color: theme.text, fontWeight: '600', fontSize: 13 }}>{anyExpanded ? '▸' : '▾'}</Text>
                 </TouchableOpacity>
               )}
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: theme.accent }]} onPress={() => openCreateModal(null)}>
-                <Text style={styles.primaryBtnText}>+ Espaço</Text>
-              </TouchableOpacity>
+              {activeTab !== 'home' && (
+                <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: theme.accent }]} onPress={() => openCreateModal(null)}>
+                  <Text style={styles.primaryBtnText}>+ Espaço</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
 
