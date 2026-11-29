@@ -79,8 +79,9 @@ function parseFeed(xml: string): Video[] {
 }
 
 function YouTubePlayer({ videoId }: { videoId: string }) {
-  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;background:#000"><div id="p"></div><script src="https://www.youtube.com/iframe_api"></script><script>function onYouTubeIframeAPIReady(){new YT.Player('p',{width:'100%',height:'220',videoId:'${videoId.replace(/[^a-zA-Z0-9_-]/g, '')}',playerVars:{playsinline:1,rel:0}})}</script></body></html>`;
-  return <View style={styles.player}><WebView source={{ html, baseUrl: 'https://www.youtube.com' }} javaScriptEnabled domStorageEnabled allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} /></View>;
+  const safeId = videoId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000"><div id="p" style="width:100%;height:100%"></div><script src="https://www.youtube.com/iframe_api"></script><script>function onYouTubeIframeAPIReady(){new YT.Player('p',{width:'100%',height:'100%',videoId:'${safeId}',playerVars:{playsinline:1,rel:0}})}</script></body></html>`;
+  return <View style={styles.player}><WebView style={styles.playerWebView} source={{ html, baseUrl: 'https://www.youtube.com' }} javaScriptEnabled domStorageEnabled allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} scrollEnabled={false} /></View>;
 }
 
 export default function NexusPocketTube() {
@@ -138,10 +139,11 @@ export default function NexusPocketTube() {
 
   return (
     <View style={styles.root}>
-      {playing ? <View style={{ flex: 1 }}>
+      {playing ? <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.playingContent}>
         <TouchableOpacity onPress={() => setPlaying(null)} style={styles.back}><Text style={styles.backText}>‹  Voltar aos vídeos</Text></TouchableOpacity>
-        <YouTubePlayer videoId={playing} />
-      </View> : selected ? <View style={{ flex: 1 }}>
+        <View style={styles.playerFullBleed}><YouTubePlayer videoId={playing} /></View>
+        <Text style={styles.playingTitle}>{videos.find(video => video.id === playing)?.title || 'Vídeo do YouTube'}</Text>
+      </ScrollView> : selected ? <View style={{ flex: 1 }}>
         <TouchableOpacity onPress={() => { setSelected(null); setVideos([]); }} style={styles.back}><Text style={styles.backText}>‹  Todos os canais</Text></TouchableOpacity>
         <Text style={styles.title}>{selected.title}</Text>
         {loading ? <ActivityIndicator color="#A78BFA" style={{ marginTop: 30 }} /> : error ? <Text style={styles.empty}>{error}</Text> : videos.length ? <ScrollView>{videos.map(video => <TouchableOpacity key={video.id} style={styles.video} onPress={() => setPlaying(video.id)}><View style={styles.thumb}><Text style={{ fontSize: 22 }}>▶</Text></View><View style={{ flex: 1 }}><Text style={styles.videoTitle}>{video.title}</Text><Text style={styles.muted}>{video.published}</Text></View></TouchableOpacity>)}</ScrollView> : <Text style={styles.empty}>Nenhum vídeo recente encontrado neste canal.</Text>}
@@ -177,5 +179,9 @@ const styles = StyleSheet.create({
   back: { paddingVertical: 10, marginBottom: 10 },
   backText: { color: '#C4B5FD', fontWeight: '800' },
   empty: { color: '#A39AAF', textAlign: 'center', padding: 22, lineHeight: 19 },
-  player: { flex: 1, minHeight: 230, backgroundColor: '#000' },
+  playingContent: { paddingBottom: 24 },
+  playerFullBleed: { marginHorizontal: -16, width: 'auto' },
+  player: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000' },
+  playerWebView: { flex: 1, backgroundColor: '#000' },
+  playingTitle: { color: '#F7F4FC', fontSize: 17, fontWeight: '900', lineHeight: 24, paddingHorizontal: 16, paddingTop: 14 },
 });
