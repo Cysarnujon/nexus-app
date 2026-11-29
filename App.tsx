@@ -1579,7 +1579,6 @@ export default function App() {
       style={{
         flex: 1,
         backgroundColor: theme.bg,
-        paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) : 0,
         paddingBottom: ANDROID_BOTTOM_SAFE,
       }}
     >
