@@ -116,7 +116,7 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
       {SOURCES.map(s => <TouchableOpacity key={s.label} onPress={() => loadPlaylist(s)} style={[styles.sourceChip, source.label === s.label && styles.sourceActive]}><Text style={[styles.sourceText, source.label === s.label && { color: '#FFF' }]}>{s.label}</Text></TouchableOpacity>)}
     </ScrollView>
     <View style={styles.sourceInfo}><Text style={styles.sourceLabel}>LISTA ATIVA</Text><Text style={styles.sourceName}>{source.label} • {channels.length} canais carregados</Text><Text style={styles.sourceUrl}>{source.url}</Text></View>
-    {loading ? <View style={styles.loading}><ActivityIndicator color=theme.accent/><Text style={styles.sub}>Carregando canais…</Text></View> : null}
+    {loading ? <View style={styles.loading}><ActivityIndicator color={theme.accent}/><Text style={styles.sub}>Carregando canais…</Text></View> : null}
     {!!error && <Text style={styles.error}>{error}</Text>}
     {selected ? <View style={styles.nowPlaying}>
       <View style={styles.rowBetween}><Text style={styles.section}>REPRODUZINDO</Text><TouchableOpacity onPress={() => setSelected(null)}><Text style={styles.link}>Fechar player ✕</Text></TouchableOpacity></View>
