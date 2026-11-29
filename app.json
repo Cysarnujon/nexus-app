@@ -16,7 +16,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Permitir acesso às fotos para anexar imagens e vídeos nas notas do Nexus.",
-          "cameraPermission": "Permitir acesso à câmera para capturar fotos e vídeos para suas notas."
+          "cameraPermission": "Permitir acesso à câmera para capturar fotos e vídeos nas notas do Nexus."
         }
       ],
       "expo-document-picker",
@@ -27,7 +27,8 @@
           "recordAudioAndroid": true
         }
       ],
-      "expo-video"
+      "expo-video",
+      "./plugins/with-android-network-security"
     ]
   }
 }
