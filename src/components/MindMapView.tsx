@@ -629,8 +629,8 @@ export default function MindMapView({
                 paddingLeft: 12 + depth * 18,
                 backgroundColor: isSel
                   ? theme.isDark
-                    ? 'rgba(99, 102, 241, 0.22)'
-                    : '#EDE9FE'
+                    ? 'rgba(0,0,0,0.08)'
+                    : '#F3F4F6'
                   : 'transparent',
                 borderBottomColor: theme.border,
               },
@@ -830,7 +830,7 @@ export default function MindMapView({
                 styles.subChip,
                 {
                   backgroundColor: multiSelectMode
-                    ? '#0284C7'
+                    ? '#000000'
                     : theme.surfaceAlt,
                 },
               ]}
@@ -859,7 +859,7 @@ export default function MindMapView({
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setAiImportModalVisible(true)}
-              style={[styles.subChip, { backgroundColor: '#6D28D9' }]}
+              style={[styles.subChip, { backgroundColor: '#000000' }]}
             >
               <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>
                 ✨ IA / Importar
@@ -869,7 +869,7 @@ export default function MindMapView({
               onPress={() => setExportModalVisible(true)}
               style={[styles.subChip, { backgroundColor: theme.surfaceAlt }]}
             >
-              <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '700' }}>
+              <Text style={{ color: '#000000', fontSize: 11, fontWeight: '700' }}>
                 📤 Exportar
               </Text>
             </TouchableOpacity>
@@ -1041,7 +1041,7 @@ export default function MindMapView({
                 onPress={() => openEditModal(selectedNode)}
                 style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
               >
-                <Text style={{ color: '#38BDF8', fontSize: 12, fontWeight: '700' }}>
+                <Text style={{ color: '#000000', fontSize: 12, fontWeight: '700' }}>
                   ✏️ Editar Nó
                 </Text>
               </TouchableOpacity>
@@ -1291,7 +1291,7 @@ export default function MindMapView({
                       marginBottom: 0,
                       backgroundColor: theme.bg,
                       borderColor: theme.border,
-                      color: '#38BDF8',
+                      color: '#000000',
                     },
                   ]}
                   value={draftNode?.url ?? ''}
@@ -1318,7 +1318,7 @@ export default function MindMapView({
                     }}
                     style={[
                       styles.actBtn,
-                      { backgroundColor: '#0284C7', justifyContent: 'center' },
+                      { backgroundColor: '#000000', justifyContent: 'center' },
                     ]}
                   >
                     <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>
@@ -1746,7 +1746,7 @@ export default function MindMapView({
                         backgroundColor: info.canvasBg,
                         borderWidth: 1.5,
                         borderColor:
-                          activeDoc.theme === tk ? '#38BDF8' : info.lineColor,
+                          activeDoc.theme === tk ? '#000000' : info.lineColor,
                       },
                     ]}
                     onPress={() => {
@@ -1993,7 +1993,7 @@ export default function MindMapView({
                 onPress={importFromIndentedMarkdown}
                 style={[
                   styles.saveBtn,
-                  { backgroundColor: '#0284C7', alignItems: 'center' },
+                  { backgroundColor: '#000000', alignItems: 'center' },
                 ]}
               >
                 <Text style={{ color: '#FFF', fontWeight: '700' }}>
@@ -2057,7 +2057,7 @@ export default function MindMapView({
                 });
               }}
             >
-              <Text style={{ color: '#38BDF8', fontWeight: '700' }}>
+              <Text style={{ color: '#000000', fontWeight: '700' }}>
                 📝 Exportar Markdown / Tópicos
               </Text>
             </TouchableOpacity>
