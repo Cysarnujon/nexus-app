@@ -123,7 +123,7 @@ function AudioPlayerBox({
         onPress={() => shareLocalFile(uri)}
         style={[styles.miniBtn, { backgroundColor: theme.surfaceAlt }]}
       >
-        <Text style={{ color: '#38BDF8', fontSize: 12, fontWeight: '700' }}>
+        <Text style={{ color: '#000000', fontSize: 12, fontWeight: '700' }}>
           📤
         </Text>
       </TouchableOpacity>
@@ -389,7 +389,7 @@ export default function MediaBlockView({
                 style={[styles.actionBtn, { backgroundColor: theme.surfaceAlt }]}
                 onPress={() => shareLocalFile(block.mediaUri!)}
               >
-                <Text style={[styles.actionText, { color: '#38BDF8' }]}>
+                <Text style={[styles.actionText, { color: '#000000' }]}>
                   📤 Enviar
                 </Text>
               </TouchableOpacity>
@@ -590,7 +590,7 @@ export default function MediaBlockView({
           <View style={[styles.actionsRow, { marginTop: 8 }]}>
             {recorderState.isRecording ? (
               <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#DC2626' }]}
+                style={[styles.actionBtn, { backgroundColor: '#000000' }]}
                 onPress={stopVoiceRecord}
               >
                 <Text style={[styles.actionText, { color: '#FFF' }]}>
@@ -649,7 +649,7 @@ export default function MediaBlockView({
             <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }} numberOfLines={1}>
               {block.mediaName || 'Documento anexado'}
             </Text>
-            <Text style={{ color: '#38BDF8', fontSize: 11, marginTop: 2 }}>
+            <Text style={{ color: '#000000', fontSize: 11, marginTop: 2 }}>
               {formatFileSize(block.mediaSize)
                 ? `${formatFileSize(block.mediaSize)} • `
                 : ''}
