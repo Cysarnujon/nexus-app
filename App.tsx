@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   ActivityIndicator,
   Alert,
@@ -87,6 +89,7 @@ import {
   serializeBlocks,
 } from './src/editor/blocks';
 import { exportNoteToPdf, printNote } from './src/utils/media';
+import { createAutomaticNexusBackup, createNexusBackup, shareNexusBackup } from './src/utils/backup';
 
 type MainTab = 'home' | 'spaces' | 'graph' | 'tags' | 'tasks';
 
@@ -222,6 +225,7 @@ export default function App() {
   useEffect(() => {
     try {
       initDatabase();
+      void createAutomaticNexusBackup().catch((error) => console.warn('Backup automático Nexus:', error));
       setNodes(getAllNodes());
       reloadCoursesState();
 
@@ -1457,16 +1461,79 @@ export default function App() {
           <View style={styles.modalBackdrop}>
             <View style={[styles.modalBox, { maxHeight: '82%', backgroundColor: theme.surface, borderColor: theme.border }]}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>💾 Backup Completo</Text>
+              <Text style={{ color: theme.textDim, fontSize: 12, marginBottom: 10 }}>
+                Backup com notas, cursos, inscrições do YouTube, conexão Jellyfin e arquivos anexados. O arquivo contém o token de acesso do Jellyfin: mantenha-o privado.
+              </Text>
               <TouchableOpacity
                 style={styles.backupExportBtn}
-                onPress={() =>
-                  Share.share({ title: 'nexus-backup.json', message: exportBackupJson() })
-                }
+                onPress={async () => {
+                  try {
+                    const uri = await createNexusBackup(false);
+                    await shareNexusBackup(uri);
+                  } catch (error) {
+                    Alert.alert('Erro no backup', String(error));
+                  }
+                }}
               >
-                <Text style={styles.backupExportText}>📤 Exportar / Compartilhar Backup JSON</Text>
+                <Text style={styles.backupExportText}>📤 Criar e compartilhar backup completo</Text>
               </TouchableOpacity>
               <Text style={[styles.templateHeading, { color: theme.textDim }]}>
-                RESTAURAR BACKUP (COLAR JSON):
+                RESTAURAR BACKUP:
+              </Text>
+              <TouchableOpacity
+                style={styles.backupExportBtn}
+                onPress={async () => {
+                  try {
+                    const result = await DocumentPicker.getDocumentAsync({
+                      type: ['application/json', 'text/json', 'application/octet-stream'],
+                      copyToCacheDirectory: true,
+                      multiple: false,
+                    });
+                    if (result.canceled || !result.assets?.length) return;
+                    const selected = result.assets[0];
+                    const raw = await FileSystem.readAsStringAsync(selected.uri);
+                    let parsed: unknown;
+                    try {
+                      parsed = JSON.parse(raw);
+                    } catch {
+                      throw new Error('O arquivo selecionado não é um JSON válido.');
+                    }
+                    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { nodes?: unknown }).nodes)) {
+                      throw new Error('Este arquivo não parece ser um backup válido do Nexus.');
+                    }
+                    Alert.alert(
+                      'Restaurar backup?',
+                      'Os dados do backup serão adicionados ou atualizados no Nexus. Recomendamos criar um backup atual antes de continuar.',
+                      [
+                        { text: 'Cancelar', style: 'cancel' },
+                        {
+                          text: 'Restaurar',
+                          onPress: () => {
+                            try {
+                              const count = importBackupJson(raw);
+                              setNodes(getAllNodes());
+                              reloadCoursesState();
+                              setBackupModalVisible(false);
+                              Alert.alert('Backup restaurado', `${count} nota(s) recuperada(s).`);
+                            } catch (error) {
+                              Alert.alert('Erro ao restaurar', String(error));
+                            }
+                          },
+                        },
+                      ]
+                    );
+                  } catch (error) {
+                    Alert.alert('Não foi possível abrir o backup', String(error));
+                  }
+                }}
+              >
+                <Text style={styles.backupExportText}>📂 Selecionar backup no gerenciador de arquivos</Text>
+              </TouchableOpacity>
+              <Text style={{ color: theme.textDim, fontSize: 11, marginTop: 8, marginBottom: 8 }}>
+                Selecione o arquivo .json que você exportou anteriormente.
+              </Text>
+              <Text style={[styles.templateHeading, { color: theme.textDim }]}>
+                OU COLE O JSON MANUALMENTE:
               </Text>
               <TextInput
                 style={[styles.backupInput, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]}
