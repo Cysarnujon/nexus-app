@@ -127,24 +127,14 @@ export interface EditorTheme {
   accent: string;
 }
 
-export const DARK_THEME: EditorTheme = {
-  isDark: true,
-  bg: '#0B0F17',
-  surface: '#111827',
-  surfaceAlt: '#1E293B',
-  border: '#1E293B',
-  text: '#F8FAFC',
-  textMuted: '#CBD5E1',
-  textDim: '#64748B',
-  accent: '#6366F1',
-};
+export const DARK_THEME: EditorTheme = LIGHT_THEME;
 
 export const LIGHT_THEME: EditorTheme = {
   isDark: false,
   bg: '#FFFFFF',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F3F4F6',
-  border: '#E5E7EB',
+  surface: '#F3F4F6',
+  surfaceAlt: '#E5E7EB',
+  border: '#D1D5DB',
   text: '#000000',
   textMuted: '#262626',
   textDim: '#525252',
