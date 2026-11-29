@@ -387,11 +387,11 @@ export default function GraphView({ nodes, onOpenNode }: GraphViewProps) {
               const color =
                 edge.kind === 'link'
                   ? isHighlighted
-                    ? 'rgba(56, 189, 248, 0.85)'
-                    : 'rgba(56, 189, 248, 0.15)'
+                    ? '#000000'
+                    : 'rgba(0,0,0,0.08)'
                   : isHighlighted
-                  ? 'rgba(129, 140, 248, 0.55)'
-                  : 'rgba(129, 140, 248, 0.12)';
+                  ? 'rgba(0,0,0,0.25)'
+                  : 'rgba(0,0,0,0.06)';
 
               const thickness =
                 edge.kind === 'link' && selectedId && isHighlighted ? 2.4 : 1.5;
