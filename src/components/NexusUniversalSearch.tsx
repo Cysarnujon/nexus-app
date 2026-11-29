@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { getAppMeta, setAppMeta } from '../database/db';
+import { requireNativeModule } from 'expo-modules-core';
+
+const JellyfinNative = requireNativeModule<{ authenticate: (url: string, username: string, password: string, deviceId: string) => Promise<{ status: number; body: string }> }>('JellyfinNative');
 
 type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; textMuted?: string };
 type JellyfinItem = {
@@ -114,9 +117,14 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false,
     if(!username.trim()||!password){Alert.alert('Dados incompletos','Informe seu usuário e sua senha do Jellyfin.');return;}
     setLoading(true);
     try{
-      const response=await jellyfinRequest(url+'/Users/AuthenticateByName','POST',{'Content-Type':'application/json','Authorization':'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0"','X-Emby-Authorization':'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0"'},JSON.stringify({Username:username.trim(),Pw:password}));
-      if(response.status<200||response.status>=300) throw new Error(response.status===401?'Usuário ou senha incorretos.':'O Jellyfin respondeu com HTTP '+response.status+'. Confira o endereço e se o servidor está acessível.');
-      const data=response.data;
+      // Login executado pelo módulo Android nativo, reaproveitando o HttpURLConnection
+      // usado no aplicativo TV Canais que já autenticava nesse servidor.
+      const response = await JellyfinNative.authenticate(url, username.trim(), password, 'nexus-media');
+      let data: any = null;
+      try { data = response.body ? JSON.parse(response.body) : null; }
+      catch { throw new Error('O Jellyfin retornou uma resposta inválida (HTTP '+response.status+').'); }
+      if(response.status<200||response.status>=300) throw new Error(response.status===401?'O Jellyfin recusou a autenticação (HTTP 401). Confira se o usuário tem acesso ao servidor.':'O Jellyfin respondeu com HTTP '+response.status+'. '+(data?.Message||'Confira o endereço e as permissões da conta.'));
+
       if(!data.AccessToken||!data.User?.Id) throw new Error('O servidor não retornou um token de acesso válido.');
       const next={url,userId:data.User.Id,token:data.AccessToken,username:username.trim()};
       setAppMeta('nexus_jellyfin_config',JSON.stringify(next));
