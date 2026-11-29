@@ -116,6 +116,23 @@ interface BrowserSession {
 
 const ANDROID_BOTTOM_SAFE = Platform.OS === 'android' ? 48 : 0;
 
+type NexusThemeName = 'minimalista' | 'dark' | 'moderno' | 'futurista' | 'clean';
+const APP_THEME_PRESETS: Record<NexusThemeName, typeof DARK_THEME> = {
+ minimalista:{isDark:true,bg:'#111111',surface:'#1B1B1B',surfaceAlt:'#242424',border:'#333333',text:'#F5F5F5',textMuted:'#D4D4D4',textDim:'#A3A3A3',accent:'#D4D4D4'},
+ dark:{isDark:true,bg:'#09090B',surface:'#18181B',surfaceAlt:'#27272A',border:'#3F3F46',text:'#FAFAFA',textMuted:'#E4E4E7',textDim:'#A1A1AA',accent:'#A78BFA'},
+ moderno:{isDark:true,bg:'#101827',surface:'#192638',surfaceAlt:'#22364D',border:'#334A63',text:'#F8FAFC',textMuted:'#DCE7F2',textDim:'#A9B8C9',accent:'#38BDF8'},
+ futurista:{isDark:true,bg:'#070B18',surface:'#101A2D',surfaceAlt:'#172743',border:'#24506B',text:'#EAFBFF',textMuted:'#C9F4FA',textDim:'#8CA8C8',accent:'#22D3EE'},
+ clean:{isDark:false,bg:'#F4F6F8',surface:'#FFFFFF',surfaceAlt:'#E9EEF3',border:'#D7DEE6',text:'#17212B',textMuted:'#344454',textDim:'#647282',accent:'#2563EB'}
+};
+const THEME_OPTIONS:{id:NexusThemeName;title:string;description:string}[]=[
+ {id:'minimalista',title:'Minimalista',description:'Visual discreto e neutro'},
+ {id:'dark',title:'Dark',description:'Escuro com detalhes roxos'},
+ {id:'moderno',title:'Moderno',description:'Azul elegante e contemporâneo'},
+ {id:'futurista',title:'Futurista',description:'Tecnologia, neon e contraste'},
+ {id:'clean',title:'Clean',description:'Claro, leve e organizado'}
+];
+
+
 function extractTags(rawContent: string): string[] {
   const plain = extractPlainTextFromContent(rawContent);
   const matches = plain.match(/#[a-zA-Z0-9_À-ÿ]+/g) || [];
@@ -176,8 +193,10 @@ export default function App() {
   const [overlayScreen, setOverlayScreen] = useState<OverlayScreen>(null);
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [settingsDrawerVisible, setSettingsDrawerVisible] = useState(false);
+  const [settingsQuery, setSettingsQuery] = useState('');
+  const [expandedSettingsCategory, setExpandedSettingsCategory] = useState('appearance');
 
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [selectedTheme, setSelectedTheme] = useState<NexusThemeName>('dark');
   const [editorPrefs, setEditorPrefs] = useState<EditorPrefs>(
     DEFAULT_EDITOR_PREFS
   );
@@ -215,7 +234,8 @@ export default function App() {
   const [backupModalVisible, setBackupModalVisible] = useState(false);
   const [backupJsonInput, setBackupJsonInput] = useState('');
 
-  const theme = isDarkMode ? DARK_THEME : LIGHT_THEME;
+  const theme = APP_THEME_PRESETS[selectedTheme];
+  const isDarkMode = theme.isDark;
 
   const reloadCoursesState = () => {
     setCourses(getAllCourses());
@@ -231,7 +251,9 @@ export default function App() {
       reloadCoursesState();
 
       const savedTheme = getAppMeta('theme');
-      if (savedTheme === 'light') setIsDarkMode(false);
+      if (savedTheme && savedTheme in APP_THEME_PRESETS) setSelectedTheme(savedTheme as NexusThemeName);
+      else if (savedTheme === 'light') setSelectedTheme('clean');
+      else if (savedTheme === 'dark') setSelectedTheme('dark');
 
       const savedPrefs = getAppMeta('editor_prefs');
       if (savedPrefs) setEditorPrefs(JSON.parse(savedPrefs) as EditorPrefs);
@@ -486,10 +508,9 @@ export default function App() {
     }
   };
 
-  const toggleTheme = () => {
-    const nextDark = !isDarkMode;
-    setIsDarkMode(nextDark);
-    setAppMeta('theme', nextDark ? 'dark' : 'light');
+  const selectAppTheme = (nextTheme: NexusThemeName) => {
+    setSelectedTheme(nextTheme);
+    setAppMeta('theme', nextTheme);
   };
 
   const handlePrefsChange = (nextPrefs: EditorPrefs) => {
@@ -2028,51 +2049,67 @@ export default function App() {
         </View>
       )}
 
-      <Modal
-        visible={settingsDrawerVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSettingsDrawerVisible(false)}
-      >
-        <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)' }}>
-          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setSettingsDrawerVisible(false)} />
-          <View style={{ width: '84%', maxWidth: 380, height: '100%', backgroundColor: theme.surface, borderLeftWidth: 1, borderColor: theme.border, paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) + 12 : 24, paddingHorizontal: 18, paddingBottom: 24 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: theme.border }}>
-              <View>
-                <Text style={{ color: theme.text, fontSize: 20, fontWeight: '800' }}>Configurações</Text>
-                <Text style={{ color: theme.textDim, fontSize: 11, marginTop: 3 }}>Personalize seu Nexus</Text>
-              </View>
-              <TouchableOpacity onPress={() => setSettingsDrawerVisible(false)} style={{ padding: 10 }}>
-                <Text style={{ color: theme.text, fontSize: 22 }}>✕</Text>
-              </TouchableOpacity>
-            </View>
-            <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '800', letterSpacing: 1, marginTop: 22, marginBottom: 10 }}>APARÊNCIA</Text>
-            <TouchableOpacity onPress={toggleTheme} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.surfaceAlt, padding: 15, borderRadius: 13, marginBottom: 10 }}>
-              <View>
-                <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>Tema do aplicativo</Text>
-                <Text style={{ color: theme.textDim, fontSize: 11, marginTop: 4 }}>{isDarkMode ? 'Modo escuro ativado' : 'Modo claro ativado'}</Text>
-              </View>
-              <Text style={{ color: theme.accent, fontSize: 18 }}>{isDarkMode ? '☾' : '☀'}</Text>
-            </TouchableOpacity>
-            <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '800', letterSpacing: 1, marginTop: 18, marginBottom: 10 }}>DADOS E SEGURANÇA</Text>
-            <TouchableOpacity
-              onPress={() => { setSettingsDrawerVisible(false); setBackupModalVisible(true); }}
-              style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceAlt, padding: 15, borderRadius: 13, marginBottom: 10 }}
-            >
-              <Text style={{ fontSize: 21, marginRight: 12 }}>💾</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>Backup e restauração</Text>
-                <Text style={{ color: theme.textDim, fontSize: 11, marginTop: 4 }}>Exportar, compartilhar ou restaurar seus dados</Text>
-              </View>
-              <Text style={{ color: theme.textDim, fontSize: 22 }}>›</Text>
-            </TouchableOpacity>
-            <View style={{ marginTop: 16, padding: 13, borderRadius: 12, backgroundColor: theme.surfaceAlt }}>
-              <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>Backup automático</Text>
-              <Text style={{ color: theme.textDim, fontSize: 11, lineHeight: 17, marginTop: 5 }}>O Nexus verifica e cria backups automáticos ao abrir o aplicativo, respeitando o intervalo configurado no sistema.</Text>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <Modal visible={settingsDrawerVisible} transparent animationType="slide" onRequestClose={()=>setSettingsDrawerVisible(false)}>
+<View style={{flex:1,flexDirection:'row',backgroundColor:'rgba(0,0,0,0.55)'}}>
+<TouchableOpacity style={{flex:1}} activeOpacity={1} onPress={()=>setSettingsDrawerVisible(false)}/>
+<View style={{width:'88%',maxWidth:420,height:'100%',backgroundColor:theme.surface,borderLeftWidth:1,borderColor:theme.border,paddingTop:Platform.OS==='android'?(RNStatusBar.currentHeight??28)+12:24,paddingHorizontal:16,paddingBottom:18}}>
+<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingBottom:14,borderBottomWidth:1,borderBottomColor:theme.border}}>
+<View><Text style={{color:theme.text,fontSize:20,fontWeight:'800'}}>Configurações</Text><Text style={{color:theme.textDim,fontSize:11,marginTop:3}}>Central de controle do Nexus</Text></View>
+<TouchableOpacity onPress={()=>setSettingsDrawerVisible(false)} style={{padding:10}}><Text style={{color:theme.text,fontSize:22}}>✕</Text></TouchableOpacity>
+</View>
+<View style={{flexDirection:'row',alignItems:'center',backgroundColor:theme.surfaceAlt,borderRadius:12,paddingHorizontal:12,marginTop:14,marginBottom:10}}>
+<Text style={{color:theme.textDim,fontSize:17,marginRight:8}}>⌕</Text><TextInput value={settingsQuery} onChangeText={setSettingsQuery} placeholder="Pesquisar configurações..." placeholderTextColor={theme.textDim} style={{flex:1,color:theme.text,paddingVertical:11,fontSize:13}}/>
+{!!settingsQuery&&<TouchableOpacity onPress={()=>setSettingsQuery('')}><Text style={{color:theme.textDim,padding:5}}>✕</Text></TouchableOpacity>}
+</View>
+<ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:30}}>
+{[
+{id:'appearance',title:'Aparência',icon:'🎨',desc:'Tema global, cores e editor'},
+{id:'home',title:'Tela inicial',icon:'🏠',desc:'Pesquisa, cartões e atalhos'},
+{id:'navigation',title:'Navegação',icon:'🧭',desc:'Menus, categorias e abas'},
+{id:'notifications',title:'Notificações',icon:'🔔',desc:'Alertas e lembretes'},
+{id:'data',title:'Dados e backup',icon:'💾',desc:'Exportar, importar e restaurar'},
+{id:'privacy',title:'Privacidade e segurança',icon:'🔐',desc:'Bloqueio e permissões'},
+{id:'search',title:'Pesquisa',icon:'🔎',desc:'Histórico e pesquisa global'},
+{id:'ai',title:'Inteligência artificial',icon:'✨',desc:'Assistente e chave de API'},
+{id:'media',title:'Nexus Media',icon:'🎬',desc:'Player e integrações'},
+{id:'organization',title:'Organização',icon:'🗂️',desc:'Espaços, tags e modelos'},
+{id:'system',title:'Sistema e desempenho',icon:'⚙️',desc:'Armazenamento e diagnóstico'},
+{id:'language',title:'Idioma e região',icon:'🌐',desc:'Idioma, data e hora'},
+{id:'accessibility',title:'Acessibilidade',icon:'♿',desc:'Leitura e conforto visual'},
+{id:'about',title:'Ajuda e sobre',icon:'ⓘ',desc:'Informações do aplicativo'}
+].filter(x=>(x.title+' '+x.desc).toLocaleLowerCase('pt-BR').includes(settingsQuery.trim().toLocaleLowerCase('pt-BR'))).map(item=>{
+const open=expandedSettingsCategory===item.id||!!settingsQuery;
+return <View key={item.id} style={{marginBottom:8,borderRadius:13,borderWidth:1,borderColor:theme.border,overflow:'hidden'}}>
+<TouchableOpacity onPress={()=>setExpandedSettingsCategory(open&&!settingsQuery?'':item.id)} style={{flexDirection:'row',alignItems:'center',padding:13,backgroundColor:theme.surfaceAlt}}>
+<Text style={{fontSize:20,marginRight:11}}>{item.icon}</Text><View style={{flex:1}}><Text style={{color:theme.text,fontSize:13,fontWeight:'800'}}>{item.title}</Text><Text style={{color:theme.textDim,fontSize:10,marginTop:3}}>{item.desc}</Text></View><Text style={{color:theme.textDim,fontSize:17}}>{open?'⌄':'›'}</Text>
+</TouchableOpacity>
+{open&&<View style={{padding:12,backgroundColor:theme.surface}}>
+{item.id==='appearance'&&<>
+<Text style={{color:theme.textDim,fontSize:10,fontWeight:'800',marginBottom:9}}>TEMA GLOBAL — TODO O NEXUS</Text>
+{THEME_OPTIONS.map(o=>{const active=selectedTheme===o.id,p=APP_THEME_PRESETS[o.id];return <TouchableOpacity key={o.id} onPress={()=>selectAppTheme(o.id)} style={{flexDirection:'row',alignItems:'center',padding:10,marginBottom:7,borderRadius:11,borderWidth:active?2:1,borderColor:active?theme.accent:theme.border,backgroundColor:p.surface}}>
+<View style={{width:39,height:34,borderRadius:8,backgroundColor:p.bg,borderWidth:1,borderColor:p.border,alignItems:'center',justifyContent:'center',marginRight:10}}><View style={{width:23,height:4,borderRadius:4,backgroundColor:p.accent,marginBottom:4}}/><View style={{width:23,height:11,borderRadius:3,backgroundColor:p.surfaceAlt}}/></View>
+<View style={{flex:1}}><Text style={{color:p.text,fontWeight:'800',fontSize:13}}>{o.title}</Text><Text style={{color:p.textDim,fontSize:10,marginTop:2}}>{o.description}</Text></View><Text style={{color:active?theme.accent:p.textDim,fontWeight:'900',fontSize:16}}>{active?'✓':'○'}</Text></TouchableOpacity>})}
+<Text style={{color:theme.textDim,fontSize:10,marginTop:3}}>O tema é salvo automaticamente e compartilhado por todos os módulos.</Text><View style={{height:1,backgroundColor:theme.border,marginVertical:12}}/>
+<Text style={{color:theme.text,fontSize:12,fontWeight:'700',marginBottom:8}}>Tamanho do texto do editor</Text><View style={{flexDirection:'row',gap:6}}>{(['small','normal','large'] as const).map(size=><TouchableOpacity key={size} onPress={()=>handlePrefsChange({...editorPrefs,fontSize:size})} style={{flex:1,padding:9,borderRadius:9,alignItems:'center',backgroundColor:editorPrefs.fontSize===size?theme.accent:theme.surfaceAlt}}><Text style={{color:editorPrefs.fontSize===size?'#FFFFFF':theme.text,fontSize:11,fontWeight:'700'}}>{size==='small'?'Pequeno':size==='normal'?'Normal':'Grande'}</Text></TouchableOpacity>)}</View>
+</>}
+{item.id==='home'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>A pesquisa permanece centralizada. A personalização de widgets e cartões será adicionada em uma próxima etapa.</Text>}
+{item.id==='navigation'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>O menu lateral esquerdo continua disponível. As categorias começam recolhidas e abrem pela seta. Nexus Media permanece ao lado de Início na navegação inferior.</Text>}
+{item.id==='notifications'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>Central de alertas, horários silenciosos e notificações programadas ainda não estão conectados ao sistema do aparelho.</Text>}
+{item.id==='data'&&<><TouchableOpacity onPress={()=>{setSettingsDrawerVisible(false);setBackupModalVisible(true)}} style={{flexDirection:'row',alignItems:'center',backgroundColor:theme.surfaceAlt,padding:12,borderRadius:10}}><Text style={{fontSize:20,marginRight:10}}>💾</Text><View style={{flex:1}}><Text style={{color:theme.text,fontSize:12,fontWeight:'800'}}>Backup e restauração</Text><Text style={{color:theme.textDim,fontSize:10,marginTop:3}}>Exportar, compartilhar ou restaurar seus dados</Text></View><Text style={{color:theme.textDim,fontSize:19}}>›</Text></TouchableOpacity><View style={{marginTop:10,padding:11,borderRadius:10,backgroundColor:theme.surfaceAlt}}><Text style={{color:theme.text,fontSize:11,fontWeight:'700'}}>Backup automático</Text><Text style={{color:theme.textDim,fontSize:10,lineHeight:16,marginTop:4}}>O Nexus verifica e cria backups automáticos ao abrir o aplicativo, respeitando o intervalo configurado no sistema.</Text></View></>}
+{item.id==='privacy'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>Bloqueio por senha, biometria e proteção de sessões ainda precisam ser implementados. Nenhum controle fictício será exibido como ativo.</Text>}
+{item.id==='search'&&<><Text style={{color:theme.textDim,fontSize:11,marginBottom:9}}>Gerencie o histórico de pesquisas recentes.</Text><TouchableOpacity onPress={()=>Alert.alert('Limpar histórico?','As pesquisas recentes serão apagadas.',[{text:'Cancelar',style:'cancel'},{text:'Limpar',style:'destructive',onPress:handleClearRecentSearches}])} style={{padding:12,borderRadius:10,backgroundColor:theme.surfaceAlt}}><Text style={{color:theme.text,fontSize:12,fontWeight:'700'}}>Limpar pesquisas recentes ({recentSearches.length})</Text></TouchableOpacity></>}
+{item.id==='ai'&&<><Text style={{color:theme.textDim,fontSize:11,marginBottom:9}}>Configure a chave do Gemini usada pelo resumo inteligente.</Text><TouchableOpacity onPress={()=>{setApiKeyDraft(geminiApiKey);setSettingsDrawerVisible(false);setApiKeyModalVisible(true)}} style={{padding:12,borderRadius:10,backgroundColor:theme.surfaceAlt}}><Text style={{color:theme.text,fontSize:12,fontWeight:'700'}}>Configurar chave de API do Gemini</Text><Text style={{color:theme.textDim,fontSize:10,marginTop:3}}>{geminiApiKey?'Chave configurada neste aparelho':'Nenhuma chave configurada'}</Text></TouchableOpacity></>}
+{item.id==='media'&&<><Text style={{color:theme.textDim,fontSize:12,lineHeight:18,marginBottom:10}}>O Nexus Media utiliza automaticamente o tema global selecionado em Aparência. Não há temas separados nesta área.</Text><TouchableOpacity onPress={()=>{setSettingsDrawerVisible(false);setOverlayScreen({kind:'media'})}} style={{padding:12,borderRadius:10,backgroundColor:theme.surfaceAlt}}><Text style={{color:theme.text,fontSize:12,fontWeight:'700'}}>Abrir Nexus Media ›</Text></TouchableOpacity></>}
+{item.id==='organization'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>Organize seus conteúdos usando Espaços, tags, tarefas, cursos e modelos disponíveis no menu principal.</Text>}
+{item.id==='system'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>Diagnóstico, limpeza de cache e atualização automática ainda serão implementados. Seus dados não serão apagados por esta seção.</Text>}
+{item.id==='language'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>Idioma atual: Português (Brasil). Opções adicionais serão disponibilizadas futuramente.</Text>}
+{item.id==='accessibility'&&<><Text style={{color:theme.text,fontSize:12,fontWeight:'700',marginBottom:8}}>Fonte do editor</Text><View style={{flexDirection:'row',gap:6}}>{(['default','serif','mono'] as const).map(font=><TouchableOpacity key={font} onPress={()=>handlePrefsChange({...editorPrefs,fontFamily:font})} style={{flex:1,padding:9,borderRadius:9,alignItems:'center',backgroundColor:editorPrefs.fontFamily===font?theme.accent:theme.surfaceAlt}}><Text style={{color:editorPrefs.fontFamily===font?'#FFFFFF':theme.text,fontSize:11,fontWeight:'700'}}>{font==='default'?'Padrão':font==='serif'?'Serifada':'Monoespaço'}</Text></TouchableOpacity>)}</View><Text style={{color:theme.textDim,fontSize:10,marginTop:8}}>Estas preferências afetam o editor de páginas.</Text></>}
+{item.id==='about'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>Nexus — seu espaço pessoal de organização, conhecimento, produtividade e mídia.</Text>}
+</View>}
+</View>
+})}
+</ScrollView>
+</View></View></Modal>
 
       <AppDrawer
         visible={drawerVisible}
