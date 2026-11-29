@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { getAppMeta, setAppMeta } from '../database/db';
 import { VideoView, useVideoPlayer } from 'expo-video';
 
 type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; textMuted?: string };
@@ -16,6 +19,7 @@ const SOURCES: Source[] = [
   { label: 'Música', url: 'https://iptv-org.github.io/iptv/categories/music.m3u' },
 ];
 const DEFAULT_EPG = 'https://iptv-org.github.io/epg/guides/br/mi.tv.epg.xml';
+const CUSTOM_SOURCES_KEY = 'nexus_live_tv_custom_m3u_v1';
 const attr = (line: string, key: string) => {
   const m = line.match(new RegExp(key + '="([^"]*)"'));
   return m?.[1] || '';
@@ -69,6 +73,8 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [selected, setSelected] = useState<Channel | null>(null);
   const [source, setSource] = useState(SOURCES[0]);
+  const [customSources, setCustomSources] = useState<Source[]>(() => { try { const raw = getAppMeta(CUSTOM_SOURCES_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; } });
+  const [playlistUrl, setPlaylistUrl] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -76,7 +82,8 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
   const [epgXml, setEpgXml] = useState('');
   const [epgLoading, setEpgLoading] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const loadPlaylist = async (item: Source) => {
+  const saveCustomSources = (items: Source[]) => { setCustomSources(items); setAppMeta(CUSTOM_SOURCES_KEY, JSON.stringify(items)); };
+  const loadPlaylist = async (item: Source): Promise<boolean> => {
     setSource(item); setLoading(true); setError(''); setSelected(null);
     try {
       const response = await fetch(item.url);
@@ -85,8 +92,34 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
       const parsed = parseM3U(text);
       if (!parsed.length) throw new Error('A lista não retornou canais em formato M3U.');
       setChannels(parsed);
-    } catch (e) { setChannels([]); setError('Não foi possível carregar esta lista. Verifique a conexão ou tente outra fonte.'); }
+      return true;
+    } catch (e) { setChannels([]); setError('Não foi possível carregar esta lista. Verifique o endereço, a conexão ou o formato M3U.'); return false; }
     finally { setLoading(false); }
+  };
+  const addPlaylistUrl = async () => {
+    const url = playlistUrl.trim();
+    if (!/^https?:\\/\\//i.test(url)) { Alert.alert('Endereço inválido', 'Cole um endereço HTTP ou HTTPS de uma lista M3U.'); return; }
+    const item = { label: 'Minha lista ' + (customSources.length + 1), url };
+    const loaded = await loadPlaylist(item);
+    if (loaded) {
+      const exists = customSources.some(saved => saved.url === url);
+      if (!exists) saveCustomSources([...customSources, item]);
+      setPlaylistUrl('');
+    }
+  };
+  const importM3UFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: ['audio/x-mpegurl', 'application/vnd.apple.mpegurl', 'text/plain', '*/*'], copyToCacheDirectory: true });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const raw = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.UTF8 });
+      const parsed = parseM3U(raw);
+      if (!parsed.length) { Alert.alert('Lista inválida', 'Não encontrei canais. Verifique se o arquivo é uma lista M3U válida.'); return; }
+      setChannels(parsed);
+      setSelected(null);
+      setSource({ label: asset.name.replace(/\\.m3u8?$/i, '') || 'Lista importada', url: 'file://' + asset.name });
+      Alert.alert('Lista importada', parsed.length + ' canais carregados com sucesso.');
+    } catch (e) { Alert.alert('Erro ao importar', 'Não consegui abrir o arquivo M3U. ' + String(e)); }
   };
   const loadEpg = async () => {
     setEpgLoading(true);
@@ -113,8 +146,15 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
     <Text style={styles.title}>TV ao Vivo</Text>
     <Text style={styles.sub}>Canais públicos da comunidade IPTV-org. A disponibilidade pode variar por emissora, região e horário.</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-      {SOURCES.map(s => <TouchableOpacity key={s.label} onPress={() => loadPlaylist(s)} style={[styles.sourceChip, source.label === s.label && styles.sourceActive]}><Text style={[styles.sourceText, source.label === s.label && { color: '#FFF' }]}>{s.label}</Text></TouchableOpacity>)}
+      {[...SOURCES, ...customSources].map((s, index) => <TouchableOpacity key={s.url + index} onPress={() => loadPlaylist(s)} style={[styles.sourceChip, source.url === s.url && styles.sourceActive]}><Text style={[styles.sourceText, source.url === s.url && { color: '#FFF' }]}>{s.label}</Text></TouchableOpacity>)}
     </ScrollView>
+    <View style={styles.epgCard}>
+      <Text style={styles.section}>ADICIONAR MINHA LISTA M3U</Text>
+      <Text style={styles.sub}>Cole o link direto da sua lista M3U/M3U8 ou importe um arquivo salvo no aparelho.</Text>
+      <TextInput value={playlistUrl} onChangeText={setPlaylistUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://servidor.com/lista.m3u" placeholderTextColor="#8C8498" style={styles.input}/>
+      <TouchableOpacity onPress={addPlaylistUrl} style={styles.guideButton}><Text style={styles.guideButtonText}>Carregar lista pelo link</Text></TouchableOpacity>
+      <TouchableOpacity onPress={importM3UFile} style={[styles.guideButton,{backgroundColor:theme.surfaceAlt,borderWidth:1,borderColor:theme.border}]}><Text style={[styles.guideButtonText,{color:theme.text}]}>Importar arquivo M3U / M3U8</Text></TouchableOpacity>
+    </View>
     <View style={styles.sourceInfo}><Text style={styles.sourceLabel}>LISTA ATIVA</Text><Text style={styles.sourceName}>{source.label} • {channels.length} canais carregados</Text><Text style={styles.sourceUrl}>{source.url}</Text></View>
     {loading ? <View style={styles.loading}><ActivityIndicator color={theme.accent}/><Text style={styles.sub}>Carregando canais…</Text></View> : null}
     {!!error && <Text style={styles.error}>{error}</Text>}
