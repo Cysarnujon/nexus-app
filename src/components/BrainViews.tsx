@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   emptyBox: {
-    backgroundColor: '#000000',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E5E7EB',
@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   card: {
-    backgroundColor: '#000000',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 12,
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   progressCard: {
-    backgroundColor: '#000000',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 14,
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#000000',
+    backgroundColor: '#D1D5DB',
     borderRadius: 6,
   },
   filterRow: {
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   },
   filterBtn: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 10,
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
   taskCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: '#000000',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     borderRadius: 12,
