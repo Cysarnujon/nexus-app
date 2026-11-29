@@ -56,8 +56,8 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   ]);
 
   const nav = (key: typeof section, label: string, icon: string) => (
-    <TouchableOpacity onPress={() => setSection(key)} style={[styles.navItem, { backgroundColor: section === key ? palette.accent : palette.surfaceAlt }]}>
-      <Text style={styles.navIcon}>{icon}</Text><Text style={[styles.navText, { color: section === key ? '#FFFFFF' : palette.textDim }]}>{label}</Text>
+    <TouchableOpacity onPress={() => setSection(key)} style={[styles.navItem, { backgroundColor: section === key ? palette.surfaceAlt : palette.surface }]}>
+      <Text style={styles.navIcon}>{icon}</Text><Text style={[styles.navText, { color: section === key ? palette.text : palette.textDim }]}>{label}</Text>
     </TouchableOpacity>
   );
 
