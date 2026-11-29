@@ -1691,6 +1691,8 @@ export default function App() {
             setOverlayScreen(null);
             setActiveTab('spaces');
           }}
+          onGoToOffice={() => setOverlayScreen({ kind: 'office' })}
+          onGoToMemento={() => setOverlayScreen({ kind: 'memento' })}
           onOpenInBrowser={(url, title) =>
             setBrowserSession({
               url,
