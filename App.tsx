@@ -1960,7 +1960,7 @@ export default function App() {
             <TasksView nodes={nodes} onToggleTask={handleToggleGlobalTask} onOpenNode={openPage} />
           )}
 
-          <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+          <View style={[styles.bottomBar, { backgroundColor: '#FFFFFF', borderTopColor: theme.border }]}>
             {(
               [
                 { key: 'home', icon: '🏠', label: 'Início' },
@@ -1975,7 +1975,7 @@ export default function App() {
               return (
                 <TouchableOpacity
                   key={tab.key}
-                  style={styles.tabBtn}
+                  style={[styles.tabBtn, active && styles.tabBtnActive]}
                   onPress={() => {
                     if (tab.key === 'nexus') {
                       setPageHistory([]);
@@ -2139,8 +2139,9 @@ const styles = StyleSheet.create({
   iconActionBtn: { width: 28, height: 28, borderRadius: 8, justifyContent: 'center', alignItems: 'center', marginLeft: 6 },
   iconActionText: { fontSize: 15, fontWeight: '700' },
   tipText: { fontSize: 12, marginTop: 14, marginBottom: 24, lineHeight: 18, paddingHorizontal: 4 },
-  bottomBar: { flexDirection: 'row', borderTopWidth: 1, paddingVertical: 6 },
-  tabBtn: { flex: 1, alignItems: 'center', paddingVertical: 4 },
+  bottomBar: { flexDirection: 'row', borderTopWidth: 1, paddingHorizontal: 6, paddingVertical: 7, gap: 5 },
+  tabBtn: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 2, marginHorizontal: 1, borderRadius: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB', elevation: 1, shadowColor: '#000000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.08, shadowRadius: 1 },
+  tabBtnActive: { backgroundColor: '#F3F4F6', borderColor: '#D1D5DB' },
   tabIcon: { fontSize: 16, fontWeight: '700' },
   tabLabel: { fontSize: 10, fontWeight: '600', marginTop: 2 },
   pageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1 },
