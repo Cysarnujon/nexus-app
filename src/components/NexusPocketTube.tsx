@@ -88,7 +88,7 @@ function YouTubePlayer({ videoId, theme }: { videoId: string; theme: MediaTheme 
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="referrer" content="origin">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
     iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -96,11 +96,11 @@ function YouTubePlayer({ videoId, theme }: { videoId: string; theme: MediaTheme 
 </head>
 <body>
   <iframe
-    src="https://www.youtube.com/embed/${safeId}?playsinline=1&rel=0&controls=1&enablejsapi=1"
-    title="YouTube"
+    src="https://www.youtube-nocookie.com/embed/${safeId}?playsinline=1&rel=0&controls=1&enablejsapi=1"
+    title="Reprodutor de vídeo"
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
     allowfullscreen
-    referrerpolicy="origin">
+    referrerpolicy="strict-origin-when-cross-origin">
   </iframe>
 </body>
 </html>`;
@@ -108,8 +108,7 @@ function YouTubePlayer({ videoId, theme }: { videoId: string; theme: MediaTheme 
     <View style={styles.player}>
       <WebView
         style={styles.playerWebView}
-        source={{ html, baseUrl: 'https://www.youtube.com/' }}
-        userAgent="Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        source={{ html, baseUrl: 'https://www.youtube-nocookie.com/' }}
         originWhitelist={['*']}
         javaScriptEnabled
         domStorageEnabled
@@ -119,10 +118,20 @@ function YouTubePlayer({ videoId, theme }: { videoId: string; theme: MediaTheme 
         allowsInlineMediaPlayback
         mediaPlaybackRequiresUserAction
         mixedContentMode="always"
-        setSupportMultipleWindows={false}
+        setSupportMultipleWindows
+        onOpenWindow={() => {}}
+        onShouldStartLoadWithRequest={(request) => {
+          const url = request.url;
+          if (url === 'about:blank' || url.startsWith('data:')) return true;
+          if (url.startsWith('intent:') || url.startsWith('market:') || url.startsWith('vnd.youtube:')) return false;
+          if (/youtube\.com\/(watch|redirect|account|signin)/i.test(url)) return false;
+          if (/youtube-nocookie\.com\/embed\//i.test(url)) return true;
+          if (/youtube\.com\/(s\/player|iframe_api|youtubei\/)/i.test(url)) return true;
+          if (/googlevideo\.com|google\.com\/recaptcha/i.test(url)) return true;
+          return false;
+        }}
         scrollEnabled={false}
         bounces={false}
-        onShouldStartLoadWithRequest={(request) => request.url.startsWith('https://www.youtube.com/') || request.url.startsWith('https://youtube.com/') || request.url.startsWith('https://www.google.com/') || request.url === 'about:blank'}
       />
     </View>
   );
