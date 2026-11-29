@@ -5,6 +5,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { WebView } from 'react-native-webview';
 import { getAppMeta, setAppMeta } from '../database/db';
 
+type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; textMuted?: string };
 type Channel = { id: string; title: string; url: string };
 type Video = { id: string; title: string; url: string; published: string };
 const STORAGE_KEY = 'nexus_pocket_tube_channels_v1';
@@ -84,7 +85,8 @@ function YouTubePlayer({ videoId }: { videoId: string }) {
   return <View style={styles.player}><WebView style={styles.playerWebView} source={{ html, baseUrl: 'https://www.youtube.com' }} javaScriptEnabled domStorageEnabled allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} scrollEnabled={false} /></View>;
 }
 
-export default function NexusPocketTube() {
+export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
+  const styles = createStyles(theme);
   const [channels, setChannels] = useState<Channel[]>(() => {
     try { const raw = getAppMeta(STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
@@ -146,14 +148,14 @@ export default function NexusPocketTube() {
       </ScrollView> : selected ? <View style={{ flex: 1 }}>
         <TouchableOpacity onPress={() => { setSelected(null); setVideos([]); }} style={styles.back}><Text style={styles.backText}>‹  Todos os canais</Text></TouchableOpacity>
         <Text style={styles.title}>{selected.title}</Text>
-        {loading ? <ActivityIndicator color="#A78BFA" style={{ marginTop: 30 }} /> : error ? <Text style={styles.empty}>{error}</Text> : videos.length ? <ScrollView>{videos.map(video => <TouchableOpacity key={video.id} style={styles.video} onPress={() => setPlaying(video.id)}><View style={styles.thumb}><Text style={{ fontSize: 22 }}>▶</Text></View><View style={{ flex: 1 }}><Text style={styles.videoTitle}>{video.title}</Text><Text style={styles.muted}>{video.published}</Text></View></TouchableOpacity>)}</ScrollView> : <Text style={styles.empty}>Nenhum vídeo recente encontrado neste canal.</Text>}
+        {loading ? <ActivityIndicator color=theme.accent style={{ marginTop: 30 }} /> : error ? <Text style={styles.empty}>{error}</Text> : videos.length ? <ScrollView>{videos.map(video => <TouchableOpacity key={video.id} style={styles.video} onPress={() => setPlaying(video.id)}><View style={styles.thumb}><Text style={{ fontSize: 22 }}>▶</Text></View><View style={{ flex: 1 }}><Text style={styles.videoTitle}>{video.title}</Text><Text style={styles.muted}>{video.published}</Text></View></TouchableOpacity>)}</ScrollView> : <Text style={styles.empty}>Nenhum vídeo recente encontrado neste canal.</Text>}
       </View> : <ScrollView keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>▶ YouTube PocketTube</Text>
         <Text style={styles.subtitle}>Suas inscrições organizadas dentro do Nexus Media.</Text>
         <TouchableOpacity style={styles.importButton} onPress={handleImport}><Text style={styles.importText}>＋ Importar inscrições do Google Takeout (CSV)</Text></TouchableOpacity>
         <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal..." placeholderTextColor="#8E879B" style={styles.input} />
         <Text style={styles.count}>{channels.length} CANAIS SALVOS</Text>
-        {visibleChannels.slice(0, 5).map(channel => <TouchableOpacity key={channel.id} style={styles.channel} onPress={() => setSelected(channel)}><View style={styles.avatar}><Text style={{ color: '#C4B5FD', fontWeight: '900' }}>▶</Text></View><View style={{ flex: 1 }}><Text style={styles.videoTitle}>{channel.title}</Text><Text style={styles.muted}>Carregar vídeos recentes</Text></View><Text style={styles.arrow}>›</Text></TouchableOpacity>)}
+        {visibleChannels.slice(0, 5).map(channel => <TouchableOpacity key={channel.id} style={styles.channel} onPress={() => setSelected(channel)}><View style={styles.avatar}><Text style={{ color: theme.accent, fontWeight: '900' }}>▶</Text></View><View style={{ flex: 1 }}><Text style={styles.videoTitle}>{channel.title}</Text><Text style={styles.muted}>Carregar vídeos recentes</Text></View><Text style={styles.arrow}>›</Text></TouchableOpacity>)}
         {visibleChannels.length > 5 && <Text style={styles.muted}>Mostrando 5 canais por vez para manter o app leve. Use a busca para encontrar os demais.</Text>}
         {!channels.length && <Text style={styles.empty}>Importe o arquivo subscriptions.csv do Google Takeout para começar.</Text>}
       </ScrollView>}
@@ -161,27 +163,27 @@ export default function NexusPocketTube() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: MediaTheme) => StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0B0A12' },
-  title: { color: '#F7F4FC', fontSize: 21, fontWeight: '900', marginBottom: 8 },
-  subtitle: { color: '#A39AAF', fontSize: 12, marginBottom: 16, lineHeight: 18 },
-  importButton: { backgroundColor: '#5B21B6', borderRadius: 12, padding: 14, alignItems: 'center', marginBottom: 14 },
+  title: { color: theme.text, fontSize: 21, fontWeight: '900', marginBottom: 8 },
+  subtitle: { color: theme.textDim, fontSize: 12, marginBottom: 16, lineHeight: 18 },
+  importButton: { backgroundColor: theme.accent, borderRadius: 12, padding: 14, alignItems: 'center', marginBottom: 14 },
   importText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', textAlign: 'center' },
-  input: { color: '#FFFFFF', backgroundColor: '#191624', borderWidth: 1, borderColor: '#4B3470', borderRadius: 12, padding: 12, marginBottom: 14 },
-  count: { color: '#A78BFA', fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 10 },
-  channel: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#171421', borderWidth: 1, borderColor: '#2B2638', borderRadius: 12, padding: 12, marginBottom: 8 },
-  avatar: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#302247', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  video: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: '#171421', borderRadius: 12, marginBottom: 8 },
-  thumb: { width: 76, height: 48, backgroundColor: '#302247', borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  videoTitle: { color: '#F4F0FA', fontSize: 13, fontWeight: '800' },
-  muted: { color: '#92899F', fontSize: 10, marginTop: 4 },
-  arrow: { color: '#A78BFA', fontSize: 22 },
+  input: { color: '#FFFFFF', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, marginBottom: 14 },
+  count: { color: theme.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 10 },
+  channel: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, marginBottom: 8 },
+  avatar: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.surfaceAlt, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  video: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: theme.surfaceAlt, borderRadius: 12, marginBottom: 8 },
+  thumb: { width: 76, height: 48, backgroundColor: theme.surfaceAlt, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  videoTitle: { color: theme.text, fontSize: 13, fontWeight: '800' },
+  muted: { color: theme.textDim, fontSize: 10, marginTop: 4 },
+  arrow: { color: theme.accent, fontSize: 22 },
   back: { paddingVertical: 10, marginBottom: 10 },
-  backText: { color: '#C4B5FD', fontWeight: '800' },
-  empty: { color: '#A39AAF', textAlign: 'center', padding: 22, lineHeight: 19 },
+  backText: { color: theme.accent, fontWeight: '800' },
+  empty: { color: theme.textDim, textAlign: 'center', padding: 22, lineHeight: 19 },
   playingContent: { paddingBottom: 24 },
   playerFullBleed: { marginHorizontal: -16, width: 'auto' },
   player: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000' },
   playerWebView: { flex: 1, backgroundColor: '#000' },
-  playingTitle: { color: '#F7F4FC', fontSize: 17, fontWeight: '900', lineHeight: 24, paddingHorizontal: 16, paddingTop: 14 },
+  playingTitle: { color: theme.text, fontSize: 17, fontWeight: '900', lineHeight: 24, paddingHorizontal: 16, paddingTop: 14 },
 });
