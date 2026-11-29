@@ -194,7 +194,7 @@ export default function App() {
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [settingsDrawerVisible, setSettingsDrawerVisible] = useState(false);
   const [settingsQuery, setSettingsQuery] = useState('');
-  const [expandedSettingsCategory, setExpandedSettingsCategory] = useState('appearance');
+  const [expandedSettingsCategory, setExpandedSettingsCategory] = useState('');
 
   const [selectedTheme, setSelectedTheme] = useState<NexusThemeName>('dark');
   const [editorPrefs, setEditorPrefs] = useState<EditorPrefs>(
@@ -1908,7 +1908,7 @@ export default function App() {
             <View style={styles.headerActions}>
               <TouchableOpacity
                 style={[styles.secondaryBtn, { backgroundColor: theme.surfaceAlt }]}
-                onPress={() => setSettingsDrawerVisible(true)}
+                onPress={() => { setExpandedSettingsCategory(''); setSettingsDrawerVisible(true); }}
                 accessibilityLabel="Abrir configurações"
               >
                 <Text style={{ color: theme.text, fontSize: 19, fontWeight: '700' }}>⚙</Text>
@@ -2076,9 +2076,9 @@ export default function App() {
 {id:'accessibility',title:'Acessibilidade',icon:'♿',desc:'Leitura e conforto visual'},
 {id:'about',title:'Ajuda e sobre',icon:'ⓘ',desc:'Informações do aplicativo'}
 ].filter(x=>(x.title+' '+x.desc).toLocaleLowerCase('pt-BR').includes(settingsQuery.trim().toLocaleLowerCase('pt-BR'))).map(item=>{
-const open=expandedSettingsCategory===item.id||!!settingsQuery;
+const open=expandedSettingsCategory===item.id;
 return <View key={item.id} style={{marginBottom:8,borderRadius:13,borderWidth:1,borderColor:theme.border,overflow:'hidden'}}>
-<TouchableOpacity onPress={()=>setExpandedSettingsCategory(open&&!settingsQuery?'':item.id)} style={{flexDirection:'row',alignItems:'center',padding:13,backgroundColor:theme.surfaceAlt}}>
+<TouchableOpacity onPress={()=>setExpandedSettingsCategory(open?'':item.id)} style={{flexDirection:'row',alignItems:'center',padding:13,backgroundColor:theme.surfaceAlt}}>
 <Text style={{fontSize:20,marginRight:11}}>{item.icon}</Text><View style={{flex:1}}><Text style={{color:theme.text,fontSize:13,fontWeight:'800'}}>{item.title}</Text><Text style={{color:theme.textDim,fontSize:10,marginTop:3}}>{item.desc}</Text></View><Text style={{color:theme.textDim,fontSize:17}}>{open?'⌄':'›'}</Text>
 </TouchableOpacity>
 {open&&<View style={{padding:12,backgroundColor:theme.surface}}>
