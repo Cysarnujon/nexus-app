@@ -4,6 +4,7 @@ import { getAppMeta, setAppMeta } from '../database/db';
 import NexusWatchTracker from './NexusWatchTracker';
 import NexusLiveTV from './NexusLiveTV';
 import NexusUniversalSearch from './NexusUniversalSearch';
+import NexusPocketTube from './NexusPocketTube';
 
 type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string };
 type Props = { theme: MediaTheme; onBackHome: () => void };
@@ -23,7 +24,7 @@ const readLibrary = (): MediaItem[] => {
 };
 
 export default function NexusMediaView({ theme, onBackHome }: Props) {
-  const [section, setSection] = useState<'home' | 'search' | 'addons' | 'library' | 'journey' | 'live'>('home');
+  const [section, setSection] = useState<'home' | 'search' | 'addons' | 'library' | 'journey' | 'live' | 'youtube'>('home');
   const [query, setQuery] = useState('');
   const [library, setLibrary] = useState<MediaItem[]>(readLibrary);
   const [newTitle, setNewTitle] = useState('');
@@ -89,6 +90,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           <TouchableOpacity onPress={() => setSection('library')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🗂️</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Minha biblioteca</Text><Text style={styles.connectionSub}>{library.length} itens salvos neste aparelho</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSection('live')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>📡</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>TV ao Vivo</Text><Text style={styles.connectionSub}>Listas M3U públicas e guia de programação</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSection('journey')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🎯</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Minha Jornada</Text><Text style={styles.connectionSub}>Watchlist, progresso de episódios e avaliações</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setSection('youtube')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>▶️</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>YouTube PocketTube</Text><Text style={styles.connectionSub}>Importe e organize suas inscrições do YouTube</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <Text style={styles.footnote}>Sua biblioteca fica salva localmente no banco do Nexus. Integrações externas serão adicionadas em etapas.</Text>
         </ScrollView>}
 
@@ -108,6 +110,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
 
         {section === 'journey' && <NexusWatchTracker />}
         {section === 'live' && <NexusLiveTV />}
+        {section === 'youtube' && <NexusPocketTube />}
 
         {section === 'library' && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
           <Text style={styles.pageTitle}>Minha biblioteca</Text><Text style={styles.pageCopy}>Cadastre e organize mídias pessoais. Os dados ficam salvos no aparelho, mesmo ao fechar o aplicativo.</Text>
