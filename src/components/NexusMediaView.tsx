@@ -100,7 +100,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
         {section === 'search' && <NexusUniversalSearch theme={theme} />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
           <Text style={styles.pageTitle}>Busca do Nexus Media</Text><Text style={styles.pageCopy}>Pesquise nos itens que você já adicionou à sua biblioteca. A busca em catálogos externos será conectada nas próximas etapas.</Text>
-          <TextInput value={query} onChangeText={setQuery} placeholder="Ex.: Interestelar, Naruto, novela..." placeholderTextColor=theme.textDim style={styles.input} />
+          <TextInput value={query} onChangeText={setQuery} placeholder="Ex.: Interestelar, Naruto, novela..." placeholderTextColor={theme.textDim} style={styles.input} />
           <View style={styles.filterPill}><Text style={styles.filterText}>● Biblioteca local • {library.length} itens</Text></View>
           {query.trim() ? <><Text style={[styles.sectionTitle, { marginTop: 22 }]}>RESULTADOS ({results.length})</Text>{results.length ? results.map(itemCard) : <View style={styles.emptyState}><Text style={{ fontSize: 30 }}>⌕</Text><Text style={styles.emptyTitle}>Nenhum item encontrado</Text><Text style={styles.emptyCopy}>Adicione esse conteúdo à sua biblioteca ou tente outro termo.</Text><TouchableOpacity onPress={() => setSection('library')} style={styles.searchButton}><Text style={styles.searchButtonText}>Adicionar à biblioteca</Text></TouchableOpacity></View>}</> : <View style={styles.emptyState}><Text style={{ fontSize: 30 }}>⌕</Text><Text style={styles.emptyTitle}>Comece sua pesquisa</Text><Text style={styles.emptyCopy}>Os resultados da sua biblioteca aparecerão aqui.</Text></View>}
         </ScrollView>}
@@ -119,10 +119,10 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           <Text style={styles.pageTitle}>Minha biblioteca</Text><Text style={styles.pageCopy}>Cadastre e organize mídias pessoais. Os dados ficam salvos no aparelho, mesmo ao fechar o aplicativo.</Text>
           <View style={styles.formCard}>
             <Text style={styles.formTitle}>＋ Adicionar mídia</Text>
-            <TextInput value={newTitle} onChangeText={setNewTitle} placeholder="Nome do conteúdo *" placeholderTextColor=theme.textDim style={styles.input} />
+            <TextInput value={newTitle} onChangeText={setNewTitle} placeholder="Nome do conteúdo *" placeholderTextColor={theme.textDim} style={styles.input} />
             <Text style={styles.fieldLabel}>CATEGORIA</Text><View style={styles.categoryChoices}>{categories.map(c => <TouchableOpacity key={c.title} onPress={() => setNewCategory(c.title)} style={[styles.choice, newCategory === c.title && styles.choiceActive]}><Text style={[styles.choiceText, newCategory === c.title && { color: '#FFFFFF' }]}>{c.icon} {c.title}</Text></TouchableOpacity>)}</View>
-            <TextInput value={newDescription} onChangeText={setNewDescription} placeholder="Sinopse ou observações (opcional)" placeholderTextColor=theme.textDim style={[styles.input, { marginTop: 10 }]} />
-            <TextInput value={newUrl} onChangeText={setNewUrl} placeholder="Link da mídia (opcional)" placeholderTextColor=theme.textDim autoCapitalize="none" style={[styles.input, { marginTop: 10 }]} />
+            <TextInput value={newDescription} onChangeText={setNewDescription} placeholder="Sinopse ou observações (opcional)" placeholderTextColor={theme.textDim} style={[styles.input, { marginTop: 10 }]} />
+            <TextInput value={newUrl} onChangeText={setNewUrl} placeholder="Link da mídia (opcional)" placeholderTextColor={theme.textDim} autoCapitalize="none" style={[styles.input, { marginTop: 10 }]} />
             <TouchableOpacity onPress={addItem} style={styles.searchButton}><Text style={styles.searchButtonText}>Salvar na biblioteca</Text></TouchableOpacity>
           </View>
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>ITENS SALVOS</Text><Text style={styles.sectionMeta}>{library.length} ITENS</Text></View>
