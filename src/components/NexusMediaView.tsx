@@ -99,11 +99,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
         ].map(item => <TouchableOpacity key={item.label} onPress={() => { item.action(); setMenuOpen(false); }} style={[styles.topMenuItem, { borderBottomColor: palette.border }]}><Text style={styles.topMenuIcon}>{item.icon}</Text><Text style={[styles.topMenuLabel, { color: palette.text }]}>{item.label}</Text><Text style={{ color: palette.accent, fontSize: 20 }}>›</Text></TouchableOpacity>)}
       </View>}
       <View style={[styles.content, { backgroundColor: palette.bg }]}>
-        {section === 'home' && <View style={[styles.homeWelcome, { backgroundColor: palette.hero, borderColor: palette.border }]}>
-          <Text style={[styles.eyebrow, { color: palette.accent }]}>NEXUS MEDIA</Text>
-          <Text style={[styles.heroTitle, { color: palette.text }]}>Seu universo de entretenimento.</Text>
-          <Text style={[styles.heroCopy, { color: palette.textDim }]}>Toque no botão Menu, na parte superior, para acessar filmes, séries, animes, música, TV ao vivo e todas as suas ferramentas.</Text>
-        </View>}
+
 
         {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
