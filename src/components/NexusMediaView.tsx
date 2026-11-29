@@ -60,7 +60,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
       setHomeLoading(true); setHomeError('');
       try {
         const params = 'Recursive=true&IncludeItemTypes=Movie,Series&Fields=Genres,ProductionYear,CommunityRating&EnableImageTypes=Primary&ImageTypeLimit=1&SortBy=DateCreated&SortOrder=Descending&Limit=100';
-        const data = await mediaRequest(config.url.replace(/\\/+$/, '') + '/Users/' + encodeURIComponent(config.userId) + '/Items?' + params, config.token);
+        const data = await mediaRequest(config.url.replace(/\/+$/, '') + '/Users/' + encodeURIComponent(config.userId) + '/Items?' + params, config.token);
         if (active) setHomeItems(Array.isArray(data.Items) ? data.Items : []);
       } catch { if (active) setHomeError('Não foi possível carregar a biblioteca Jellyfin. Confira a conexão na opção Buscar.'); }
       finally { if (active) setHomeLoading(false); }
@@ -71,7 +71,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
 
   const openJellyfinItem = (item: JellyfinHomeItem) => { setSelectedSearchTitle(item.Name); setSection('search'); };
   const getHomeImage = (item: JellyfinHomeItem) => {
-    try { const raw = getAppMeta('nexus_jellyfin_config'); const config = raw ? JSON.parse(raw) : null; return config?.url && config?.token && item.ImageTags?.Primary ? config.url.replace(/\\/+$/, '') + '/Items/' + item.Id + '/Images/Primary?maxWidth=320&tag=' + encodeURIComponent(item.ImageTags.Primary) + '&api_key=' + encodeURIComponent(config.token) : ''; } catch { return ''; }
+    try { const raw = getAppMeta('nexus_jellyfin_config'); const config = raw ? JSON.parse(raw) : null; return config?.url && config?.token && item.ImageTags?.Primary ? config.url.replace(/\/+$/, '') + '/Items/' + item.Id + '/Images/Primary?maxWidth=320&tag=' + encodeURIComponent(item.ImageTags.Primary) + '&api_key=' + encodeURIComponent(config.token) : ''; } catch { return ''; }
   };
   const animeItems = homeItems.filter(item => item.Type === 'Series' && ((item.Genres || []).some(g => /anime|animação/i.test(g)) || /anime|naruto|one piece|dragon ball|jujutsu|demon slayer/i.test(item.Name)));
   const novelaItems = homeItems.filter(item => item.Type === 'Series' && ((item.Genres || []).some(g => /soap|telenovela|novela/i.test(g)) || /novela|capítulo/i.test(item.Name)));
