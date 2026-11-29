@@ -248,11 +248,12 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
           <TouchableOpacity style={styles.importButton} onPress={handleImport}><Text style={styles.importText}>＋ Importar inscrições do Google Takeout (CSV)</Text></TouchableOpacity>
           <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal..." placeholderTextColor={theme.textDim} style={styles.input} />
           <Text style={styles.count}>{channels.length} CANAIS SALVOS</Text>
-          {visibleChannels.map(channel => <TouchableOpacity key={channel.id} style={styles.channel} onPress={() => setSelected(channel)}>
+          {visibleChannels.slice(0, 80).map(channel => <TouchableOpacity key={channel.id} style={styles.channel} onPress={() => setSelected(channel)}>
             <View style={styles.avatar}><Text style={{ color: theme.accent, fontWeight: '900' }}>▶</Text></View>
             <View style={{ flex: 1 }}><Text style={styles.videoTitle}>{channel.title}</Text><Text style={styles.muted}>Abrir vídeos recentes</Text></View>
             <Text style={styles.arrow}>›</Text>
           </TouchableOpacity>)}
+          {visibleChannels.length > 80 && <Text style={styles.muted}>Mostrando os primeiros 80 resultados. Use a busca para localizar outros canais.</Text>}
           {!visibleChannels.length && <Text style={styles.empty}>Importe o arquivo subscriptions.csv do Google Takeout para começar.</Text>}
         </> : activeTab === 'feeds' ? <>
           <Text style={styles.sectionLabel}>ÚLTIMOS VÍDEOS DAS SUAS INSCRIÇÕES</Text>
@@ -283,7 +284,7 @@ const createStyles = (theme: MediaTheme) => StyleSheet.create({
   subtitle: { color: theme.textDim, fontSize: 12, marginBottom: 16, lineHeight: 18 },
   importButton: { backgroundColor: theme.accent, borderRadius: 12, padding: 14, alignItems: 'center', marginBottom: 14 },
   importText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', textAlign: 'center' },
-  input: { color: '#FFFFFF', backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, marginBottom: 14 },
+  input: { color: theme.text, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, marginBottom: 14 },
   count: { color: theme.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 10 },
   channel: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, marginBottom: 8 },
   avatar: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.surfaceAlt, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
@@ -300,4 +301,20 @@ const createStyles = (theme: MediaTheme) => StyleSheet.create({
   player: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000' },
   playerWebView: { flex: 1, backgroundColor: '#000' },
   playingTitle: { color: theme.text, fontSize: 17, fontWeight: '900', lineHeight: 24, paddingHorizontal: 16, paddingTop: 14 },
+  tabs: { flexDirection: 'row', backgroundColor: theme.surfaceAlt, borderRadius: 12, padding: 4, marginBottom: 16, borderWidth: 1, borderColor: theme.border },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 9 },
+  tabActive: { backgroundColor: theme.accent },
+  tabText: { color: theme.textDim, fontSize: 11, fontWeight: '800' },
+  tabTextActive: { color: '#FFFFFF' },
+  sectionLabel: { color: theme.textMuted || theme.textDim, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginTop: 5, marginBottom: 11 },
+  createGroupRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 18 },
+  createButton: { backgroundColor: theme.accent, borderRadius: 11, paddingHorizontal: 16, paddingVertical: 14, alignItems: 'center', justifyContent: 'center' },
+  groupCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 13, padding: 13, marginBottom: 9 },
+  groupIcon: { width: 40, height: 40, borderRadius: 11, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center', marginRight: 11 },
+  secondaryButton: { borderWidth: 1, borderColor: theme.accent, borderRadius: 10, padding: 12, alignItems: 'center', marginBottom: 15 },
+  secondaryText: { color: theme.accent, fontSize: 11, fontWeight: '900' },
+  groupChannelPanel: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 10, marginBottom: 16 },
+  check: { width: 25, height: 25, borderRadius: 8, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  checkActive: { backgroundColor: theme.accent, borderColor: theme.accent },
+  checkText: { color: '#FFFFFF', fontWeight: '900', fontSize: 12 },
 });
