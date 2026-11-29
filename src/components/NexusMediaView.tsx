@@ -142,6 +142,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
       </View>
       {menuOpen && <View style={[styles.topMenu, { backgroundColor: palette.surface, borderColor: palette.border }]}>
         <Text style={[styles.topMenuHeading, { color: palette.textDim }]}>NAVEGAR NO NEXUS MEDIA</Text>
+        <ScrollView style={{ maxHeight: 285 }} nestedScrollEnabled showsVerticalScrollIndicator>
         {[
           { label: 'Filmes', icon: '🎬', action: () => { setQuery('Filmes'); setSection('search'); } },
           { label: 'Séries', icon: '📺', action: () => { setQuery('Séries'); setSection('search'); } },
@@ -156,6 +157,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           { label: 'Minha Jornada', icon: '🎯', action: () => setSection('journey') },
           { label: 'YouTube PocketTube', icon: '▶️', action: () => setSection('youtube') },
         ].map(item => <TouchableOpacity key={item.label} onPress={() => { item.action(); setMenuOpen(false); }} style={[styles.topMenuItem, { borderBottomColor: palette.border }]}><Text style={styles.topMenuIcon}>{item.icon}</Text><Text style={[styles.topMenuLabel, { color: palette.text }]}>{item.label}</Text><Text style={{ color: palette.accent, fontSize: 20 }}>›</Text></TouchableOpacity>)}
+        </ScrollView>
       </View>}
       <View style={[styles.content, { backgroundColor: palette.bg }]}>
 
