@@ -177,7 +177,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
               { label: 'Animes', icon: '🍥', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setSection('search'); } },
               { label: 'Novelas', icon: '🎭', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setSection('search'); } },
               { label: 'Vídeo', icon: '▶️', action: () => setSection('youtube') },
-            ].map(item => <TouchableOpacity key={item.label} onPress={item.action} activeOpacity={0.82} style={{ width: '31.5%', minHeight: 82, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: palette.border, borderRadius: 13, paddingVertical: 12, paddingHorizontal: 5 }}>
+            ].map(item => <TouchableOpacity key={item.label} onPress={item.action} activeOpacity={0.82} style={{ width: '31%', minHeight: 82, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: palette.border, borderRadius: 13, paddingVertical: 12, paddingHorizontal: 5 }}>
               <Text style={{ fontSize: 23, marginBottom: 7 }}>{item.icon}</Text>
               <Text style={{ color: palette.text, fontSize: 11, fontWeight: '800' }}>{item.label}</Text>
             </TouchableOpacity>)}
