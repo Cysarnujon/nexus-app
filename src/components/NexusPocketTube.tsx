@@ -7,8 +7,10 @@ import { getAppMeta, setAppMeta } from '../database/db';
 
 type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; textMuted?: string };
 type Channel = { id: string; title: string; url: string };
-type Video = { id: string; title: string; url: string; published: string };
+type Video = { id: string; title: string; url: string; published: string; channelTitle?: string };
+type ChannelGroup = { id: string; name: string; channelIds: string[] };
 const STORAGE_KEY = 'nexus_pocket_tube_channels_v1';
+const GROUPS_KEY = 'nexus_pocket_tube_groups_v1';
 
 function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
@@ -92,6 +94,16 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
     try { const raw = getAppMeta(STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
   const [selected, setSelected] = useState<Channel | null>(null);
+  const [activeTab, setActiveTab] = useState<'channels' | 'feeds' | 'groups'>('channels');
+  const [groups, setGroups] = useState<ChannelGroup[]>(() => { try { const raw = getAppMeta(GROUPS_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; } });
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [groupName, setGroupName] = useState('');
+  const [showGroupChannels, setShowGroupChannels] = useState(false);
+  const [feedVideos, setFeedVideos] = useState<Video[]>([]);
+  const [groupVideos, setGroupVideos] = useState<Video[]>([]);
+  const [feedLoading, setFeedLoading] = useState(false);
+  const [feedError, setFeedError] = useState('');
+  const [playingTitle, setPlayingTitle] = useState('');
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -99,6 +111,30 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
   const [search, setSearch] = useState('');
 
   const saveChannels = (items: Channel[]) => { setChannels(items); setAppMeta(STORAGE_KEY, JSON.stringify(items)); };
+  const saveGroups = (items: ChannelGroup[]) => { setGroups(items); setAppMeta(GROUPS_KEY, JSON.stringify(items)); };
+  const selectedGroup = groups.find(group => group.id === selectedGroupId) || null;
+  const createGroup = () => {
+    const name = groupName.trim();
+    if (!name) { Alert.alert('Nome do grupo', 'Digite um nome para criar o grupo.'); return; }
+    if (groups.some(group => group.name.toLocaleLowerCase() === name.toLocaleLowerCase())) { Alert.alert('Grupo existente', 'Já existe um grupo com esse nome.'); return; }
+    saveGroups([...groups, { id: 'grp_' + Date.now().toString(36), name, channelIds: [] }]);
+    setGroupName('');
+  };
+  const toggleGroupChannel = (channelId: string) => {
+    if (!selectedGroup) return;
+    saveGroups(groups.map(group => group.id !== selectedGroup.id ? group : { ...group, channelIds: group.channelIds.includes(channelId) ? group.channelIds.filter(id => id !== channelId) : [...group.channelIds, channelId] }));
+  };
+  const loadChannelsFeed = async (list: Channel[]) => {
+    const limited = list.slice(0, 25);
+    const results = await Promise.all(limited.map(async channel => {
+      try {
+        const response = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + encodeURIComponent(channel.id));
+        if (!response.ok) return [] as Video[];
+        return parseFeed(await response.text()).map(video => ({ ...video, channelTitle: channel.title }));
+      } catch { return [] as Video[]; }
+    }));
+    return results.flat().sort((a, b) => b.published.localeCompare(a.published));
+  };
   const visibleChannels = useMemo(() => channels.filter(item => item.title.toLowerCase().includes(search.toLowerCase())), [channels, search]);
 
   useEffect(() => {
@@ -110,7 +146,7 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
         const response = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + encodeURIComponent(selected.id));
         if (!response.ok) throw new Error('O YouTube não respondeu (' + response.status + ').');
         const xml = await response.text();
-        if (active) setVideos(parseFeed(xml));
+        if (active) setVideos(parseFeed(xml).map(video => ({ ...video, channelTitle: selected.title })));
       } catch (err) {
         if (active) setError('Não foi possível carregar o feed deste canal. Verifique a internet e tente novamente.');
       } finally { if (active) setLoading(false); }
@@ -118,6 +154,23 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
     load();
     return () => { active = false; };
   }, [selected]);
+
+  useEffect(() => {
+    let active = true;
+    if (activeTab !== 'feeds') return () => { active = false; };
+    setFeedLoading(true); setFeedError('');
+    loadChannelsFeed(channels).then(items => { if (active) setFeedVideos(items); }).catch(() => { if (active) setFeedError('Não foi possível carregar o feed.'); }).finally(() => { if (active) setFeedLoading(false); });
+    return () => { active = false; };
+  }, [activeTab, channels]);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedGroup) { setGroupVideos([]); return () => { active = false; }; }
+    const groupChannels = channels.filter(channel => selectedGroup.channelIds.includes(channel.id));
+    setFeedLoading(true); setFeedError('');
+    loadChannelsFeed(groupChannels).then(items => { if (active) setGroupVideos(items); }).catch(() => { if (active) setFeedError('Não foi possível carregar o feed deste grupo.'); }).finally(() => { if (active) setFeedLoading(false); });
+    return () => { active = false; };
+  }, [selectedGroupId, groups, channels]);
 
   const handleImport = async () => {
     try {
