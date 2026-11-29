@@ -612,12 +612,12 @@ export default function RoutineView({
           }}
           style={[
             styles.fabBtn,
-            { backgroundColor: theme.isDark ? '#312E81' : '#EDE9FE' },
+            { backgroundColor: theme.isDark ? '#F3F4F6' : '#F3F4F6' },
           ]}
         >
           <Text
             style={{
-              color: theme.isDark ? '#E0E7FF' : '#31105E',
+              color: theme.isDark ? '#000000' : '#000000',
               fontSize: 14,
               fontWeight: '700',
             }}
