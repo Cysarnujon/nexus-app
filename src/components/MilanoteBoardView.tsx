@@ -151,11 +151,11 @@ const SKETCH_HTML = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { background: #0f172a; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-    .bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #1e293b; flex-wrap: wrap; }
+    body { background: #ffffff; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f3f4f6; flex-wrap: wrap; }
     .dot { width: 24px; height: 24px; border-radius: 12px; border: 2px solid #fff; }
-    .btn { background: #334155; color: #fff; border: none; padding: 6px 10px; border-radius: 8px; font-weight: bold; font-size: 12px; }
-    .save { background: #6366f1; margin-left: auto; }
+    .btn { background: #e5e7eb; color: #000; border: none; padding: 6px 10px; border-radius: 8px; font-weight: bold; font-size: 12px; }
+    .save { background: #000000; margin-left: auto; }
     canvas { flex: 1; background: #ffffff; touch-action: none; width: 100%; height: 100%; }
   </style>
 </head>
@@ -309,7 +309,7 @@ function createStarterMilanoteState(): MilanoteState {
         fromId: c1,
         toId: c2,
         label: 'Ações',
-        color: '#38BDF8',
+        color: '#000000',
       },
     ],
   };
@@ -801,7 +801,7 @@ export default function MilanoteBoardView({
         fromId: connectSourceId,
         toId: targetId,
         label: '',
-        color: '#38BDF8',
+        color: '#000000',
       };
       persistState({
         ...state,
@@ -876,7 +876,7 @@ export default function MilanoteBoardView({
         },
       ];
       newConns = [
-        { id: makeId('cn'), boardId: bId, fromId: a, toId: c, label: 'Plano', color: '#38BDF8' },
+        { id: makeId('cn'), boardId: bId, fromId: a, toId: c, label: 'Plano', color: '#000000' },
       ];
     } else if (templateId === 'moodboard') {
       newCards = [
@@ -1088,11 +1088,11 @@ export default function MilanoteBoardView({
       >
         {connectSourceId ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-            <Text style={{ color: '#38BDF8', fontSize: 12, fontWeight: '700', flex: 1 }}>
+            <Text style={{ color: '#000000', fontSize: 12, fontWeight: '700', flex: 1 }}>
               ↗ Toque em outro cartão para conectar a seta!
             </Text>
             <TouchableOpacity onPress={() => setConnectSourceId(null)}>
-              <Text style={{ color: '#F87171', fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: '#6B7280', fontSize: 12, fontWeight: '700' }}>
                 Cancelar
               </Text>
             </TouchableOpacity>
@@ -1313,7 +1313,7 @@ export default function MilanoteBoardView({
                           setNewTodoInputs((p) => ({ ...p, [card.id]: '' }));
                         }}
                       >
-                        <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 15 }}>
+                        <Text style={{ color: '#000000', fontWeight: '800', fontSize: 15 }}>
                           +
                         </Text>
                       </TouchableOpacity>
@@ -1363,7 +1363,7 @@ export default function MilanoteBoardView({
                                 updateCard(card.id, { columnItems: nextItems });
                               }}
                             >
-                              <Text style={{ color: '#F87171', fontSize: 11 }}>✕</Text>
+                              <Text style={{ color: '#6B7280', fontSize: 11 }}>✕</Text>
                             </TouchableOpacity>
                           </View>
                         ))}
@@ -1390,7 +1390,7 @@ export default function MilanoteBoardView({
                               setNewTodoInputs((p) => ({ ...p, [card.id]: '' }));
                             }}
                           >
-                            <Text style={{ color: '#38BDF8', fontWeight: '800', fontSize: 15 }}>
+                            <Text style={{ color: '#000000', fontWeight: '800', fontSize: 15 }}>
                               +
                             </Text>
                           </TouchableOpacity>
@@ -1417,7 +1417,7 @@ export default function MilanoteBoardView({
                     >
                       {card.title}
                     </Text>
-                    <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '700' }}>
+                    <Text style={{ color: '#000000', fontSize: 11, fontWeight: '700' }}>
                       Abrir Sub-Quadro →
                     </Text>
                   </TouchableOpacity>
@@ -1466,7 +1466,7 @@ export default function MilanoteBoardView({
                     <Text style={[styles.cardTitle, { color: textColor }]}>
                       🌐 {card.title}
                     </Text>
-                    <Text style={{ color: '#38BDF8', fontSize: 11 }} numberOfLines={2}>
+                    <Text style={{ color: '#000000', fontSize: 11 }} numberOfLines={2}>
                       {card.url || 'Toque para configurar URL'}
                     </Text>
                   </TouchableOpacity>
@@ -1496,7 +1496,7 @@ export default function MilanoteBoardView({
                     <Text style={[styles.cardTitle, { color: textColor }]}>
                       📎 {card.mediaName || card.title}
                     </Text>
-                    <Text style={{ color: '#38BDF8', fontSize: 11 }}>
+                    <Text style={{ color: '#000000', fontSize: 11 }}>
                       {card.mediaSize ? `${formatFileSize(card.mediaSize)} • ` : ''}
                       Toque para abrir
                     </Text>
@@ -1513,7 +1513,7 @@ export default function MilanoteBoardView({
                       </Text>
                     )}
                     {card.commentText ? (
-                      <Text style={{ color: '#FBBF24', fontSize: 10, marginTop: 2 }}>
+                      <Text style={{ color: '#525252', fontSize: 10, marginTop: 2 }}>
                         💬 {card.commentText}
                       </Text>
                     ) : null}
@@ -1646,7 +1646,7 @@ export default function MilanoteBoardView({
                 setMenuCardId(null);
               }}
             >
-              <Text style={{ color: '#38BDF8', fontWeight: '700' }}>
+              <Text style={{ color: '#000000', fontWeight: '700' }}>
                 ↗ Conectar com seta a outro cartão
               </Text>
             </TouchableOpacity>
@@ -1733,7 +1733,7 @@ export default function MilanoteBoardView({
                 <TextInput
                   style={[
                     styles.input,
-                    { backgroundColor: theme.bg, borderColor: theme.border, color: '#38BDF8' },
+                    { backgroundColor: theme.bg, borderColor: theme.border, color: '#000000' },
                   ]}
                   value={editingCard.url ?? ''}
                   onChangeText={(u) =>
@@ -1794,7 +1794,7 @@ export default function MilanoteBoardView({
               <TextInput
                 style={[
                   styles.input,
-                  { backgroundColor: theme.bg, borderColor: theme.border, color: '#FBBF24' },
+                  { backgroundColor: theme.bg, borderColor: theme.border, color: '#525252' },
                 ]}
                 value={editingCard?.commentText ?? ''}
                 onChangeText={(cm) =>
@@ -1906,7 +1906,7 @@ export default function MilanoteBoardView({
                 }}
                 style={{ padding: 8 }}
               >
-                <Text style={{ color: '#F87171', fontWeight: '700' }}>
+                <Text style={{ color: '#6B7280', fontWeight: '700' }}>
                   🗑 Excluir Seta
                 </Text>
               </TouchableOpacity>
@@ -2048,7 +2048,7 @@ export default function MilanoteBoardView({
               ✏️ Lousa de Desenho Livre
             </Text>
             <TouchableOpacity onPress={() => setSketchModalVisible(false)}>
-              <Text style={{ color: '#F87171', fontSize: 15, fontWeight: '700' }}>
+              <Text style={{ color: '#6B7280', fontSize: 15, fontWeight: '700' }}>
                 ✕ Fechar
               </Text>
             </TouchableOpacity>
