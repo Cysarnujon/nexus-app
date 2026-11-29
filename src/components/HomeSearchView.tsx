@@ -307,7 +307,7 @@ export default function HomeSearchView({
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
       nestedScrollEnabled
-      scrollEnabled
+      scrollEnabled={!dropdownOpen}
       directionalLockEnabled
       showsVerticalScrollIndicator={false}
       overScrollMode="always"
