@@ -304,9 +304,13 @@ export default function HomeSearchView({
   return (
     <ScrollView
       style={styles.scrollArea}
+      contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
       nestedScrollEnabled
-      contentContainerStyle={styles.scrollContent}
+      scrollEnabled
+      directionalLockEnabled
+      showsVerticalScrollIndicator={false}
+      overScrollMode="always"
     >
       <View style={styles.searchSection}>
       <View style={styles.searchAnchor}>
@@ -691,15 +695,17 @@ export default function HomeSearchView({
 const styles = StyleSheet.create({
   scrollArea: {
     flex: 1,
+    minHeight: 0,
   },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 16,
     paddingTop: 14,
-    paddingBottom: 24,
+    paddingBottom: 40,
   },
   searchSection: {
-    flexGrow: 1,
+    flexGrow: 0,
+    flexShrink: 0,
     justifyContent: 'center',
     paddingVertical: 18,
   },
