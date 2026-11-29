@@ -67,7 +67,6 @@ import ProductivityHubView from './src/components/ProductivityHubView';
 import InfoHubView, { InfoSubTab } from './src/components/InfoHubView';
 import RoutineView from './src/components/RoutineView';
 import MediaTrackerView, { TrackerTab } from './src/components/MediaTrackerView';
-import NexusMediaView from './src/components/NexusMediaView';
 import BookmarksView from './src/components/BookmarksView';
 import MementoDbView from './src/components/MementoDbView';
 import AppDrawer, { DrawerDestination } from './src/components/AppDrawer';
@@ -99,7 +98,7 @@ type OverlayScreen =
   | { kind: 'routine' }
   | { kind: 'bookmarks' }
   | { kind: 'tracker'; tab: TrackerTab }
-  | { kind: 'media' };
+;
 
 interface BrowserSession {
   url: string;
@@ -371,8 +370,6 @@ export default function App() {
       setOverlayScreen({ kind: 'bookmarks' });
     } else if (dest.kind === 'tracker') {
       setOverlayScreen({ kind: 'tracker', tab: dest.tab });
-    } else if (dest.kind === 'media') {
-      setOverlayScreen({ kind: 'media' });
     }
   };
 
@@ -1574,12 +1571,6 @@ export default function App() {
               query: title,
             })
           }
-        />
-      ) : overlayScreen?.kind === 'media' ? (
-        <NexusMediaView
-          theme={theme}
-          onOpenDrawer={() => setDrawerVisible(true)}
-          onBackHome={() => { setOverlayScreen(null); setActiveTab('home'); }}
         />
       ) : overlayScreen?.kind === 'tracker' ? (
         <MediaTrackerView
