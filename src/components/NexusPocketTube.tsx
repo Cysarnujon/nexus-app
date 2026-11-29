@@ -79,7 +79,8 @@ function parseFeed(xml: string): Video[] {
   }).filter(video => video.id);
 }
 
-function YouTubePlayer({ videoId }: { videoId: string }) {
+function YouTubePlayer({ videoId, theme }: { videoId: string; theme: MediaTheme }) {
+  const styles = createStyles(theme);
   const safeId = videoId.replace(/[^a-zA-Z0-9_-]/g, '');
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000"><div id="p" style="width:100%;height:100%"></div><script src="https://www.youtube.com/iframe_api"></script><script>function onYouTubeIframeAPIReady(){new YT.Player('p',{width:'100%',height:'100%',videoId:'${safeId}',playerVars:{playsinline:1,rel:0}})}</script></body></html>`;
   return <View style={styles.player}><WebView style={styles.playerWebView} source={{ html, baseUrl: 'https://www.youtube.com' }} javaScriptEnabled domStorageEnabled allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} scrollEnabled={false} /></View>;
@@ -143,7 +144,7 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
     <View style={styles.root}>
       {playing ? <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.playingContent}>
         <TouchableOpacity onPress={() => setPlaying(null)} style={styles.back}><Text style={styles.backText}>‹  Voltar aos vídeos</Text></TouchableOpacity>
-        <View style={styles.playerFullBleed}><YouTubePlayer videoId={playing} /></View>
+        <View style={styles.playerFullBleed}><YouTubePlayer videoId={playing} theme={theme} /></View>
         <Text style={styles.playingTitle}>{videos.find(video => video.id === playing)?.title || 'Vídeo do YouTube'}</Text>
       </ScrollView> : selected ? <View style={{ flex: 1 }}>
         <TouchableOpacity onPress={() => { setSelected(null); setVideos([]); }} style={styles.back}><Text style={styles.backText}>‹  Todos os canais</Text></TouchableOpacity>
@@ -164,7 +165,7 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
 }
 
 const createStyles = (theme: MediaTheme) => StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0B0A12' },
+  root: { flex: 1, backgroundColor: theme.bg },
   title: { color: theme.text, fontSize: 21, fontWeight: '900', marginBottom: 8 },
   subtitle: { color: theme.textDim, fontSize: 12, marginBottom: 16, lineHeight: 18 },
   importButton: { backgroundColor: theme.accent, borderRadius: 12, padding: 14, alignItems: 'center', marginBottom: 14 },
