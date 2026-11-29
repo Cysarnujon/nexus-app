@@ -181,8 +181,8 @@ export default function ProductivityHubView({
             style={[
               styles.milanoteBanner,
               {
-                backgroundColor: theme.isDark ? '#4A044E' : '#FCE7F3',
-                borderColor: '#EC4899',
+                backgroundColor: theme.isDark ? '#F3F4F6' : '#F3F4F6',
+                borderColor: '#D1D5DB',
               },
             ]}
           >
@@ -190,7 +190,7 @@ export default function ProductivityHubView({
             <View style={{ flex: 1 }}>
               <Text
                 style={{
-                  color: theme.isDark ? '#FBCFE8' : '#831843',
+                  color: theme.isDark ? '#000000' : '#000000',
                   fontSize: 15,
                   fontWeight: '800',
                 }}
@@ -199,7 +199,7 @@ export default function ProductivityHubView({
               </Text>
               <Text
                 style={{
-                  color: theme.isDark ? '#F472B6' : '#9D174D',
+                  color: theme.isDark ? '#000000' : '#000000',
                   fontSize: 11,
                 }}
               >
@@ -208,7 +208,7 @@ export default function ProductivityHubView({
             </View>
             <Text
               style={{
-                color: theme.isDark ? '#FBCFE8' : '#831843',
+                color: theme.isDark ? '#000000' : '#000000',
                 fontSize: 18,
                 fontWeight: '800',
               }}
