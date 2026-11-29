@@ -12,7 +12,9 @@ export type ProductivityToolKind =
   | 'tasks_link'
   | 'spaces_link'
   | 'framework'
-  | 'audit5s';
+  | 'audit5s'
+  | 'office_link'
+  | 'memento_link';
 
 export interface FrameworkSectionDef {
   key: string;
@@ -450,7 +452,23 @@ export const PRODUCTIVITY_CATEGORIES: ProductivityCategoryDef[] = [
         kind: 'milanote',
       },
       {
-        id: 'mindmap',
+        id: 'office_hub',
+        title: 'Office',
+        icon: '📑',
+        color: '#2563EB',
+        subtitle: 'Word, Excel, Slides, PDF e Formulários',
+        kind: 'office_link',
+      },
+      {
+        id: 'memento_hub',
+        title: 'Memento Database',
+        icon: '🗄',
+        color: '#0D9488',
+        subtitle: 'Bancos de dados e coleções',
+        kind: 'memento_link',
+      },
+      {
+id: 'mindmap',
         title: 'Mapa Mental',
         icon: '🧠',
         color: '#A855F7',
