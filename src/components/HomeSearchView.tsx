@@ -135,16 +135,16 @@ export default function HomeSearchView({
   const [query, setQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const searchPillRef = useRef<View>(null);
-  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 16, width: 320 });
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 16, width: 320, triggerTop: 0, triggerHeight: 0 });
 
   const sourceListMaxHeight = Math.max(
     64,
-    Math.min(230, Dimensions.get('window').height - dropdownPosition.top - 150)
+    Math.min(230, Dimensions.get('window').height - dropdownPosition.top - 210)
   );
 
   const openSourceDropdown = () => {
     searchPillRef.current?.measureInWindow((x, y, width, height) => {
-      setDropdownPosition({ top: y + height + 6, left: x, width });
+      setDropdownPosition({ top: y + height + 6, left: x, width, triggerTop: y, triggerHeight: height });
       setDropdownOpen(true);
     });
   };
@@ -391,6 +391,19 @@ export default function HomeSearchView({
             activeOpacity={1}
             style={styles.sourceModalBackdrop}
             onPress={() => setDropdownOpen(false)}
+          />
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => setDropdownOpen(false)}
+            style={[
+              styles.sourceTriggerCloseOverlay,
+              {
+                top: dropdownPosition.triggerTop,
+                left: dropdownPosition.left,
+                width: dropdownPosition.width,
+                height: dropdownPosition.triggerHeight,
+              },
+            ]}
           />
           <View
             style={[
@@ -767,6 +780,11 @@ const styles = StyleSheet.create({
   },
   sourceModalBackdrop: {
     ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'transparent',
+  },
+  sourceTriggerCloseOverlay: {
+    position: 'absolute',
+    zIndex: 60,
     backgroundColor: 'transparent',
   },
   dropdownCard: {
