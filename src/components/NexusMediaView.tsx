@@ -84,10 +84,9 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
     <View style={{ marginBottom: 22 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 11 }}>
         <Text style={{ color: palette.text, fontSize: 15, fontWeight: '900' }}>{icon}  {title}</Text>
-        <TouchableOpacity onPress={() => { setSelectedSearchTitle(''); setSection('search'); }}><Text style={{ color: palette.textDim, fontSize: 11, fontWeight: '700' }}>Ver biblioteca ›</Text></TouchableOpacity>
       </View>
       {items.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-        {items.slice(0, 12).map(item => { const image = getHomeImage(item); return <TouchableOpacity key={item.Id} onPress={() => openJellyfinItem(item)} style={{ width: 112 }} activeOpacity={0.85}>
+        {items.map(item => { const image = getHomeImage(item); return <TouchableOpacity key={item.Id} onPress={() => openJellyfinItem(item)} style={{ width: 112 }} activeOpacity={0.85}>
           <View style={{ width: 112, height: 158, borderRadius: 11, overflow: 'hidden', backgroundColor: '#F1F2F4', borderWidth: 1, borderColor: palette.border, alignItems: 'center', justifyContent: 'center' }}>
             {image ? <Image source={{ uri: image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Text style={{ fontSize: 30 }}>{icon}</Text>}
           </View>
@@ -176,10 +175,10 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
               {mediaPickerOpen && <View style={{ borderTopWidth: 1, borderTopColor: '#E5E7EB', padding: 8, backgroundColor: '#FFFFFF' }}>
                 {[
                   { label: 'TV ao vivo', icon: '📡', action: () => { setMediaPickerLabel('TV ao vivo'); setSection('live'); } },
-                  { label: 'Filmes', icon: '🎬', action: () => { setMediaPickerLabel('Filmes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Filmes'); setSection('search'); } },
-                  { label: 'Séries', icon: '📺', action: () => { setMediaPickerLabel('Séries'); setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setSection('search'); } },
-                  { label: 'Animes', icon: '🍥', action: () => { setMediaPickerLabel('Animes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setSection('search'); } },
-                  { label: 'Novelas', icon: '🎭', action: () => { setMediaPickerLabel('Novelas'); setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setSection('search'); } },
+                  { label: 'Filmes', icon: '🎬', action: () => { setMediaPickerLabel('Filmes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Filmes'); setSection('home'); } },
+                  { label: 'Séries', icon: '📺', action: () => { setMediaPickerLabel('Séries'); setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setSection('home'); } },
+                  { label: 'Animes', icon: '🍥', action: () => { setMediaPickerLabel('Animes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setSection('home'); } },
+                  { label: 'Novelas', icon: '🎭', action: () => { setMediaPickerLabel('Novelas'); setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setSection('home'); } },
                   { label: 'YouTube Pocket', icon: '▶️', action: () => { setMediaPickerLabel('YouTube Pocket'); setSection('youtube'); } },
                 ].map(item => <TouchableOpacity key={item.label} onPress={() => { item.action(); setMediaPickerOpen(false); }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 9, borderRadius: 8 }}>
                   <Text style={{ width: 30, fontSize: 17 }}>{item.icon}</Text>
@@ -191,10 +190,10 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           {homeLoading && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}><ActivityIndicator color={palette.accent} /><Text style={{ color: palette.textDim, fontSize: 11, marginLeft: 8 }}>Carregando Jellyfin…</Text></View>}
           {!!homeError && <Text style={{ color: palette.textDim, fontSize: 11, marginBottom: 14 }}>{homeError}</Text>}
           {!jellyfinConnected && <View style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 12, padding: 13, marginBottom: 18, backgroundColor: palette.surface }}><Text style={{ color: palette.text, fontSize: 12, fontWeight: '800' }}>Conecte seu Jellyfin</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 4, lineHeight: 15 }}>Filmes, séries, animes e novelas aparecerão aqui depois de conectar seu servidor.</Text><TouchableOpacity onPress={() => { setOpenJellyfinConfig(true); setSelectedSearchTitle(''); setSection('search'); }} style={{ marginTop: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#111827', fontSize: 10, fontWeight: '800' }}>Conectar Jellyfin</Text></TouchableOpacity></View>}
-          {posterSection('FILMES', '🎬', movieItems, 'Os filmes da sua biblioteca Jellyfin aparecerão aqui.')}
-          {posterSection('SÉRIES', '📺', seriesItems, 'As séries da sua biblioteca Jellyfin aparecerão aqui.')}
-          {posterSection('ANIMES', '🍥', animeItems, 'Animes identificados por gênero ou nome aparecerão aqui.')}
-          {posterSection('NOVELAS', '🎭', novelaItems, 'Novelas identificadas por gênero ou nome aparecerão aqui.')}
+          {(!selectedMediaCategory || selectedMediaCategory === 'Todos' || selectedMediaCategory === 'Filmes') && posterSection('FILMES', '🎬', movieItems, 'Os filmes da sua biblioteca Jellyfin aparecerão aqui.')}
+          {(!selectedMediaCategory || selectedMediaCategory === 'Todos' || selectedMediaCategory === 'Séries') && posterSection('SÉRIES', '📺', seriesItems, 'As séries da sua biblioteca Jellyfin aparecerão aqui.')}
+          {(!selectedMediaCategory || selectedMediaCategory === 'Todos' || selectedMediaCategory === 'Animes') && posterSection('ANIMES', '🍥', animeItems, 'Animes identificados por gênero ou nome aparecerão aqui.')}
+          {(!selectedMediaCategory || selectedMediaCategory === 'Todos' || selectedMediaCategory === 'Novelas') && posterSection('NOVELAS', '🎭', novelaItems, 'Novelas identificadas por gênero ou nome aparecerão aqui.')}
         </ScrollView>}
 
         {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} initialQuery={selectedSearchTitle} initialCategory={selectedMediaCategory} />}
