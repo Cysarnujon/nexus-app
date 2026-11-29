@@ -46,7 +46,7 @@ const STORAGE_KEY = 'smarter_bookmarks_v1';
 
 const STATUS_META: Record<BookmarkStatus, { label: string; color: string }> = {
   unread: { label: 'Não Lido', color: '#64748B' },
-  read: { label: 'Lido', color: '#38BDF8' },
+  read: { label: 'Lido', color: '#000000' },
   in_progress: { label: 'Em Andamento', color: '#F59E0B' },
   completed: { label: 'Concluído', color: '#10B981' },
 };
@@ -459,7 +459,7 @@ export default function BookmarksView({
             {selectedIds.length} selecionado(s)
           </Text>
           <TouchableOpacity onPress={handleBatchDelete}>
-            <Text style={{ color: '#F87171', fontSize: 12, fontWeight: '800' }}>
+            <Text style={{ color: '#6B7280', fontSize: 12, fontWeight: '800' }}>
               🗑 Mover p/ Lixeira
             </Text>
           </TouchableOpacity>
@@ -654,7 +654,7 @@ export default function BookmarksView({
                     <Text style={{ color: theme.text, fontWeight: '700', fontSize: 14 }}>
                       {bm.title}
                     </Text>
-                    <Text style={{ color: '#38BDF8', fontSize: 11 }} numberOfLines={1}>
+                    <Text style={{ color: '#000000', fontSize: 11 }} numberOfLines={1}>
                       {bm.url}
                     </Text>
                   </TouchableOpacity>
@@ -823,7 +823,7 @@ export default function BookmarksView({
                             )}
                             {bm.tags.map((tg) => (
                               <View key={tg} style={[styles.tinyChip, { borderColor: theme.border }]}>
-                                <Text style={{ color: '#A855F7', fontSize: 10, fontWeight: '600' }}>
+                                <Text style={{ color: '#000000', fontSize: 10, fontWeight: '600' }}>
                                   {tg}
                                 </Text>
                               </View>
@@ -915,7 +915,7 @@ export default function BookmarksView({
                             })
                           }
                         >
-                          <Text style={{ color: '#F87171' }}>🗑</Text>
+                          <Text style={{ color: '#6B7280' }}>🗑</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -1083,7 +1083,7 @@ export default function BookmarksView({
                   {
                     backgroundColor: theme.bg,
                     borderColor: theme.border,
-                    color: '#38BDF8',
+                    color: '#000000',
                     minHeight: editingBmId ? 44 : 68,
                     textAlignVertical: 'top',
                   },
@@ -1212,7 +1212,7 @@ export default function BookmarksView({
                   </ScrollView>
 
                   <TextInput
-                    style={[styles.input, { marginBottom: 4, backgroundColor: theme.bg, borderColor: theme.border, color: '#A855F7' }]}
+                    style={[styles.input, { marginBottom: 4, backgroundColor: theme.bg, borderColor: theme.border, color: '#000000' }]}
                     value={bmTagInput}
                     onChangeText={setBmTagInput}
                     placeholder="Adicionar etiquetas (ex: estudo, filmes)..."
@@ -1294,7 +1294,7 @@ export default function BookmarksView({
                 openBookmarkUrl(t, true);
               }}
             >
-              <Text style={{ color: '#38BDF8', fontWeight: '700' }}>↗ Abrir em App Externo</Text>
+              <Text style={{ color: '#000000', fontWeight: '700' }}>↗ Abrir em App Externo</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.menuRow, { backgroundColor: theme.surfaceAlt }]}
@@ -1429,7 +1429,7 @@ export default function BookmarksView({
                 });
               }}
             >
-              <Text style={{ color: '#38BDF8', fontWeight: '700' }}>📤 Exportar CSV</Text>
+              <Text style={{ color: '#000000', fontWeight: '700' }}>📤 Exportar CSV</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.menuRow, { backgroundColor: theme.surfaceAlt }]}
