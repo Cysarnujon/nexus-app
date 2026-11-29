@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -100,10 +100,22 @@ export default function AppDrawer({
   });
 
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({
-    info: true,
-    personal: true,
-    management: true,
+    info: false,
+    personal: false,
+    management: false,
   });
+
+  // Sempre que a barra lateral abrir, inicia todas as categorias recolhidas.
+  useEffect(() => {
+    if (visible) {
+      setExpandedMap({
+        info: false,
+        personal: false,
+        management: false,
+      });
+      setMenuCatId(null);
+    }
+  }, [visible]);
 
   const [menuCatId, setMenuCatId] = useState<string | null>(null);
 
