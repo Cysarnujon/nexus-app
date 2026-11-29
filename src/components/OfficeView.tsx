@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Alert, Platform, ScrollView, StatusBar as RNStatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -119,7 +119,7 @@ export default function OfficeView({ theme, initialTool, onBackHome, onOpenDrawe
     text: '#000000', muted: '#444444', soft: '#F3F4F6', accent: '#000000',
   };
   const styles = useMemo(() => StyleSheet.create({
-    root: { flex: 1, backgroundColor: c.bg },
+    root: { flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) + 6 : 14 },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 15, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.border },
     heading: { color: c.text, fontSize: 20, fontWeight: '800' },
     sub: { color: c.muted, fontSize: 12, marginTop: 2 },
