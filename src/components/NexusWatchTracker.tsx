@@ -46,12 +46,12 @@ export default function NexusWatchTracker({ theme }: { theme: MediaTheme }) {
     </View>
     <View style={styles.panel}>
       <Text style={styles.panelTitle}>＋ Adicionar conteúdo</Text>
-      <TextInput value={title} onChangeText={setTitle} placeholder="Nome do filme, série ou anime" placeholderTextColor=theme.textDim style={styles.input}/>
+      <TextInput value={title} onChangeText={setTitle} placeholder="Nome do filme, série ou anime" placeholderTextColor={theme.textDim} style={styles.input}/>
       <Text style={styles.label}>TIPO</Text><View style={styles.wrap}>{categories.map(x => chip(x, category === x, () => setCategory(x)))}</View>
       <Text style={styles.label}>STATUS</Text><View style={styles.wrap}>{statuses.map(x => chip(x, status === x, () => setStatus(x)))}</View>
-      <View style={styles.row}><TextInput value={season} onChangeText={setSeason} placeholder="Temporada" placeholderTextColor=theme.textDim style={[styles.input, styles.half]}/><TextInput value={episode} onChangeText={setEpisode} placeholder="Episódio" placeholderTextColor=theme.textDim style={[styles.input, styles.half]}/></View>
-      <TextInput value={rating} onChangeText={setRating} placeholder="Sua nota (ex.: 9/10)" placeholderTextColor=theme.textDim style={styles.input}/>
-      <TextInput value={notes} onChangeText={setNotes} placeholder="Anotações (opcional)" placeholderTextColor=theme.textDim style={[styles.input, { minHeight: 72, textAlignVertical: 'top' }]}/>
+      <View style={styles.row}><TextInput value={season} onChangeText={setSeason} placeholder="Temporada" placeholderTextColor={theme.textDim} style={[styles.input, styles.half]}/><TextInput value={episode} onChangeText={setEpisode} placeholder="Episódio" placeholderTextColor={theme.textDim} style={[styles.input, styles.half]}/></View>
+      <TextInput value={rating} onChangeText={setRating} placeholder="Sua nota (ex.: 9/10)" placeholderTextColor={theme.textDim} style={styles.input}/>
+      <TextInput value={notes} onChangeText={setNotes} placeholder="Anotações (opcional)" placeholderTextColor={theme.textDim} style={[styles.input, { minHeight: 72, textAlignVertical: 'top' }]}/>
       <TouchableOpacity onPress={add} style={styles.primary}><Text style={styles.primaryText}>Salvar na Minha Jornada</Text></TouchableOpacity>
     </View>
     <Text style={styles.section}>MINHA LISTA</Text><View style={styles.wrap}>{chip('Todos', filter === 'Todos', () => setFilter('Todos'))}{statuses.map(x => chip(x, filter === x, () => setFilter(x)))}</View>
