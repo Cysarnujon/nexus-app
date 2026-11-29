@@ -141,14 +141,14 @@ export const DARK_THEME: EditorTheme = {
 
 export const LIGHT_THEME: EditorTheme = {
   isDark: false,
-  bg: '#F8FAFC',
+  bg: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceAlt: '#E2E8F0',
-  border: '#CBD5E1',
-  text: '#0F172A',
-  textMuted: '#334155',
-  textDim: '#64748B',
-  accent: '#4F46E5',
+  surfaceAlt: '#F3F4F6',
+  border: '#E5E7EB',
+  text: '#000000',
+  textMuted: '#262626',
+  textDim: '#525252',
+  accent: '#000000',
 };
 
 export interface EditorPrefs {
