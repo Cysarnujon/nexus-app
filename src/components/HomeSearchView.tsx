@@ -158,11 +158,6 @@ export default function HomeSearchView({
     });
   }, [nodes, query]);
 
-  const favoriteNodes = useMemo(
-    () => nodes.filter((n) => n.isFavorite),
-    [nodes]
-  );
-
   const savedTagsList = useMemo(() => {
     const set = new Set<string>();
     for (const s of savedSearches) {
@@ -442,35 +437,6 @@ export default function HomeSearchView({
         </View>
       )}
 
-      {/* Botões Resumo do Dia e Chave API */}
-      <View style={styles.aiSummaryRow}>
-        <TouchableOpacity
-          onPress={onOpenDailySummary}
-          style={[
-            styles.summaryBtn,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={{ color: theme.accent, fontSize: 15 }}>✦</Text>
-          <Text style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>
-            Resumo do Dia
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={onOpenApiKeyModal}
-          style={[
-            styles.apiKeyBtn,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={{ fontSize: 14 }}>🔑</Text>
-          <Text style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>
-            {hasApiKey ? 'API ✓' : 'Chave API'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       {/* Botões rápidos abaixo da barra */}
       <View style={styles.quickActionRow}>
         {selectedSource.id !== 'nexus' && (
@@ -544,153 +510,6 @@ export default function HomeSearchView({
         </View>
       )}
 
-      <View style={{ marginBottom: 18 }}>
-        <View style={styles.rowBetween}>
-          <Text style={[styles.sectionHeading, { color: theme.textDim }]}>
-            PESQUISAS SALVAS ({savedSearches.length})
-          </Text>
-          <TouchableOpacity
-            onPress={() => {
-              setManualTitle('');
-              setManualUrl('');
-              setManualTags('');
-              setNewLinkModalVisible(true);
-            }}
-          >
-            <Text style={{ color: '#2563EB', fontSize: 13, fontWeight: '700', marginBottom: 8 }}>
-              + Novo Link
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {savedTagsList.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, marginBottom: 10 }}
-          >
-            <TouchableOpacity
-              onPress={() => setSelectedSavedTag('all')}
-              style={[
-                styles.tagFilterPill,
-                {
-                  backgroundColor:
-                    selectedSavedTag === 'all' ? '#EDE9FE' : theme.surface,
-                  borderColor:
-                    selectedSavedTag === 'all' ? '#C4B5FD' : theme.border,
-                },
-              ]}
-            >
-              <Text
-                style={{
-                  color:
-                    selectedSavedTag === 'all' ? '#31105E' : theme.textMuted,
-                  fontSize: 12,
-                  fontWeight: '700',
-                }}
-              >
-                Todas
-              </Text>
-            </TouchableOpacity>
-
-            {savedTagsList.map((tg) => {
-              const active = selectedSavedTag === tg;
-              return (
-                <TouchableOpacity
-                  key={tg}
-                  onPress={() => setSelectedSavedTag(tg)}
-                  style={[
-                    styles.tagFilterPill,
-                    {
-                      backgroundColor: active ? '#EDE9FE' : theme.surface,
-                      borderColor: active ? '#C4B5FD' : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      color: active ? '#31105E' : theme.textMuted,
-                      fontSize: 12,
-                      fontWeight: '700',
-                    }}
-                  >
-                    {tg}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-
-        {filteredSavedSearches.length === 0 ? (
-          <View
-            style={[
-              styles.emptyCard,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-          >
-            <Text style={{ color: theme.textDim, fontSize: 12, lineHeight: 18 }}>
-              Pesquise algo e toque em "💾 Salvar pesquisa" ou adicione com "+ Novo Link".
-            </Text>
-          </View>
-        ) : (
-          filteredSavedSearches.map((item) => (
-            <View
-              key={item.id}
-              style={[
-                styles.savedItemCard,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-              ]}
-            >
-              <TouchableOpacity
-                style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
-                onPress={() => handleOpenSavedOrRecent(item)}
-              >
-                <Text
-                  style={{
-                    fontSize: 16,
-                    color: '#1E40AF',
-                    fontWeight: '800',
-                    width: 24,
-                    textAlign: 'center',
-                  }}
-                >
-                  {item.sourceIcon}
-                </Text>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}
-                    numberOfLines={1}
-                  >
-                    {item.query}
-                  </Text>
-                  <Text
-                    style={{ color: '#2563EB', fontSize: 11, marginTop: 1 }}
-                    numberOfLines={1}
-                  >
-                    {item.url}
-                  </Text>
-                  {item.tags ? (
-                    <View style={styles.savedTagBadge}>
-                      <Text style={{ color: '#334155', fontSize: 10, fontWeight: '700' }}>
-                        {item.tags}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => onDeleteSavedSearch(item.id)}
-                style={{ paddingHorizontal: 8, paddingVertical: 4 }}
-              >
-                <Text style={{ color: '#F87171', fontSize: 14 }}>🗑</Text>
-              </TouchableOpacity>
-            </View>
-          ))
-        )}
-      </View>
-
       {recentSearches.length > 0 && (
         <View style={{ marginBottom: 18 }}>
           <View style={styles.rowBetween}>
@@ -725,34 +544,6 @@ export default function HomeSearchView({
               </TouchableOpacity>
             ))}
           </View>
-        </View>
-      )}
-
-      {favoriteNodes.length > 0 && (
-        <View style={{ marginBottom: 26 }}>
-          <Text style={[styles.sectionHeading, { color: theme.textDim }]}>
-            ★ NOTAS FAVORITAS
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8 }}
-          >
-            {favoriteNodes.map((fav) => (
-              <TouchableOpacity
-                key={fav.id}
-                style={[
-                  styles.favChip,
-                  { backgroundColor: theme.surface, borderColor: theme.border },
-                ]}
-                onPress={() => onOpenNode(fav.id)}
-              >
-                <Text style={{ color: '#F59E0B', fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
-                  ★ {fav.title}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
         </View>
       )}
 
