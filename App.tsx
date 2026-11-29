@@ -175,6 +175,7 @@ export default function App() {
   const [pageHistory, setPageHistory] = useState<string[]>([]);
   const [overlayScreen, setOverlayScreen] = useState<OverlayScreen>(null);
   const [drawerVisible, setDrawerVisible] = useState(false);
+  const [settingsDrawerVisible, setSettingsDrawerVisible] = useState(false);
 
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [editorPrefs, setEditorPrefs] = useState<EditorPrefs>(
@@ -288,6 +289,10 @@ export default function App() {
         setApiKeyModalVisible(false);
         return true;
       }
+      if (settingsDrawerVisible) {
+        setSettingsDrawerVisible(false);
+        return true;
+      }
       if (drawerVisible) {
         setDrawerVisible(false);
         return true;
@@ -343,6 +348,7 @@ export default function App() {
     summaryModalVisible,
     apiKeyModalVisible,
     drawerVisible,
+    settingsDrawerVisible,
     overlayScreen,
     backupModalVisible,
     historyModalNodeId,
@@ -1881,31 +1887,13 @@ export default function App() {
               </View>
             </View>
             <View style={styles.headerActions}>
-              {activeTab === 'home' && (
-                <TouchableOpacity
-                  style={[styles.secondaryBtn, { backgroundColor: '#302247' }]}
-                  onPress={() => setOverlayScreen({ kind: 'media' })}
-                  accessibilityLabel="Abrir Nexus Media"
-                >
-                  <Text style={{ color: '#C4B5FD', fontWeight: '900', fontSize: 14 }}>▶</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity style={[styles.secondaryBtn, { backgroundColor: theme.surfaceAlt }]} onPress={toggleTheme}>
-                <Text style={{ fontSize: 13 }}>{isDarkMode ? '☀' : '🌙'}</Text>
+              <TouchableOpacity
+                style={[styles.secondaryBtn, { backgroundColor: theme.surfaceAlt }]}
+                onPress={() => setSettingsDrawerVisible(true)}
+                accessibilityLabel="Abrir configurações"
+              >
+                <Text style={{ color: theme.text, fontSize: 19, fontWeight: '700' }}>⚙</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.secondaryBtn, { backgroundColor: theme.surfaceAlt }]} onPress={() => setBackupModalVisible(true)}>
-                <Text style={{ color: theme.text, fontWeight: '600', fontSize: 13 }}>⚙</Text>
-              </TouchableOpacity>
-              {activeTab === 'spaces' && (
-                <TouchableOpacity style={[styles.secondaryBtn, { backgroundColor: theme.surfaceAlt }]} onPress={toggleExpandAll}>
-                  <Text style={{ color: theme.text, fontWeight: '600', fontSize: 13 }}>{anyExpanded ? '▸' : '▾'}</Text>
-                </TouchableOpacity>
-              )}
-              {activeTab !== 'home' && (
-                <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: theme.accent }]} onPress={() => openCreateModal(null)}>
-                  <Text style={styles.primaryBtnText}>+ Espaço</Text>
-                </TouchableOpacity>
-              )}
             </View>
           </View>
 
@@ -1971,15 +1959,28 @@ export default function App() {
             {(
               [
                 { key: 'home', icon: '🏠', label: 'Início' },
+                { key: 'nexus', icon: '▶', label: 'Nexus' },
                 { key: 'spaces', icon: '☰', label: 'Espaços' },
                 { key: 'graph', icon: '🕸', label: 'Grafo' },
                 { key: 'tags', icon: '#', label: 'Tags' },
                 { key: 'tasks', icon: '☑', label: 'Tarefas' },
-              ] as { key: MainTab; icon: string; label: string }[]
+              ] as { key: MainTab | 'nexus'; icon: string; label: string }[]
             ).map((tab) => {
-              const active = activeTab === tab.key;
+              const active = tab.key === 'nexus' ? overlayScreen?.kind === 'media' : activeTab === tab.key;
               return (
-                <TouchableOpacity key={tab.key} style={styles.tabBtn} onPress={() => setActiveTab(tab.key)}>
+                <TouchableOpacity
+                  key={tab.key}
+                  style={styles.tabBtn}
+                  onPress={() => {
+                    if (tab.key === 'nexus') {
+                      setPageHistory([]);
+                      setOverlayScreen({ kind: 'media' });
+                    } else {
+                      setOverlayScreen(null);
+                      setActiveTab(tab.key);
+                    }
+                  }}
+                >
                   <Text style={[styles.tabIcon, { color: active ? theme.accent : theme.textDim }]}>{tab.icon}</Text>
                   <Text style={[styles.tabLabel, { color: active ? theme.accent : theme.textDim }]}>{tab.label}</Text>
                 </TouchableOpacity>
@@ -2026,6 +2027,52 @@ export default function App() {
           />
         </View>
       )}
+
+      <Modal
+        visible={settingsDrawerVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSettingsDrawerVisible(false)}
+      >
+        <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={() => setSettingsDrawerVisible(false)} />
+          <View style={{ width: '84%', maxWidth: 380, height: '100%', backgroundColor: theme.surface, borderLeftWidth: 1, borderColor: theme.border, paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) + 12 : 24, paddingHorizontal: 18, paddingBottom: 24 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+              <View>
+                <Text style={{ color: theme.text, fontSize: 20, fontWeight: '800' }}>Configurações</Text>
+                <Text style={{ color: theme.textDim, fontSize: 11, marginTop: 3 }}>Personalize seu Nexus</Text>
+              </View>
+              <TouchableOpacity onPress={() => setSettingsDrawerVisible(false)} style={{ padding: 10 }}>
+                <Text style={{ color: theme.text, fontSize: 22 }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '800', letterSpacing: 1, marginTop: 22, marginBottom: 10 }}>APARÊNCIA</Text>
+            <TouchableOpacity onPress={toggleTheme} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.surfaceAlt, padding: 15, borderRadius: 13, marginBottom: 10 }}>
+              <View>
+                <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>Tema do aplicativo</Text>
+                <Text style={{ color: theme.textDim, fontSize: 11, marginTop: 4 }}>{isDarkMode ? 'Modo escuro ativado' : 'Modo claro ativado'}</Text>
+              </View>
+              <Text style={{ color: theme.accent, fontSize: 18 }}>{isDarkMode ? '☾' : '☀'}</Text>
+            </TouchableOpacity>
+            <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '800', letterSpacing: 1, marginTop: 18, marginBottom: 10 }}>DADOS E SEGURANÇA</Text>
+            <TouchableOpacity
+              onPress={() => { setSettingsDrawerVisible(false); setBackupModalVisible(true); }}
+              style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceAlt, padding: 15, borderRadius: 13, marginBottom: 10 }}
+            >
+              <Text style={{ fontSize: 21, marginRight: 12 }}>💾</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>Backup e restauração</Text>
+                <Text style={{ color: theme.textDim, fontSize: 11, marginTop: 4 }}>Exportar, compartilhar ou restaurar seus dados</Text>
+              </View>
+              <Text style={{ color: theme.textDim, fontSize: 22 }}>›</Text>
+            </TouchableOpacity>
+            <View style={{ marginTop: 16, padding: 13, borderRadius: 12, backgroundColor: theme.surfaceAlt }}>
+              <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>Backup automático</Text>
+              <Text style={{ color: theme.textDim, fontSize: 11, lineHeight: 17, marginTop: 5 }}>O Nexus verifica e cria backups automáticos ao abrir o aplicativo, respeitando o intervalo configurado no sistema.</Text>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <AppDrawer
         visible={drawerVisible}
