@@ -57,7 +57,8 @@ function parseXmltv(xml: string, tvgId: string): Programme[] {
   }
   return out.sort((a,b)=>a.start-b.start);
 }
-function LivePlayer({ channel }: { channel: Channel }) {
+function LivePlayer({ channel, theme }: { channel: Channel; theme: MediaTheme }) {
+  const styles = createStyles(theme);
   const player = useVideoPlayer(channel.url, p => { p.play(); });
   return <View style={styles.player}><VideoView player={player} style={{ width: '100%', height: '100%' }} nativeControls contentFit="contain" /></View>;
 }
@@ -119,7 +120,7 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
     {!!error && <Text style={styles.error}>{error}</Text>}
     {selected ? <View style={styles.nowPlaying}>
       <View style={styles.rowBetween}><Text style={styles.section}>REPRODUZINDO</Text><TouchableOpacity onPress={() => setSelected(null)}><Text style={styles.link}>Fechar player ✕</Text></TouchableOpacity></View>
-      <Text style={styles.channelTitle}>{selected.name}</Text><LivePlayer channel={selected}/>
+      <Text style={styles.channelTitle}>{selected.name}</Text><LivePlayer channel={selected} theme={theme}/>
       <TouchableOpacity onPress={() => setGuideOpen(v=>!v)} style={styles.guideButton}><Text style={styles.guideButtonText}>▦ {guideOpen ? 'Ocultar guia de programação' : 'Abrir guia de programação'}</Text></TouchableOpacity>
       {guideOpen ? <View style={styles.guideBox}>
         <Text style={styles.section}>AGORA</Text>
