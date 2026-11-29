@@ -1641,7 +1641,7 @@ export default function BookmarksView({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) : 0,
+    paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) + 6 : 14,
   },
   header: {
     flexDirection: 'row',
