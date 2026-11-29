@@ -704,8 +704,9 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   searchSection: {
-    flexGrow: 0,
+    flexGrow: 1,
     flexShrink: 0,
+    minHeight: 280,
     justifyContent: 'center',
     paddingVertical: 18,
   },
