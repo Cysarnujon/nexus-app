@@ -436,8 +436,8 @@ export default function HomeSearchView({
                       styles.dropdownRow,
                       active && {
                         backgroundColor: theme.isDark
-                          ? 'rgba(99, 102, 241, 0.2)'
-                          : 'rgba(99, 102, 241, 0.12)',
+                          ? 'rgba(0, 0, 0, 0.08)'
+                          : 'rgba(0, 0, 0, 0.05)',
                       },
                     ]}
                   >
@@ -685,7 +685,7 @@ export default function HomeSearchView({
                 {
                   backgroundColor: theme.bg,
                   borderColor: theme.border,
-                  color: '#A855F7',
+                  color: '#000000',
                   fontWeight: '700',
                 },
               ]}
