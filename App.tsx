@@ -1604,6 +1604,7 @@ export default function App() {
       style={{
         flex: 1,
         backgroundColor: theme.bg,
+        paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) : 0,
         paddingBottom: ANDROID_BOTTOM_SAFE,
       }}
     >
@@ -2125,7 +2126,6 @@ return <View key={item.id} style={{marginBottom:8,borderRadius:13,borderWidth:1,
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 28) : 0,
   },
   header: {
     flexDirection: 'row',
