@@ -88,42 +88,41 @@ function YouTubePlayer({ videoId, theme }: { videoId: string; theme: MediaTheme 
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="referrer" content="origin">
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-    #player { position: absolute; inset: 0; width: 100%; height: 100%; }
-    iframe { width: 100%; height: 100%; border: 0; }
+    iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   </style>
 </head>
 <body>
-  <div id="player">
-    <iframe
-      src="https://www.youtube.com/embed/${safeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=https%3A%2F%2Fwww.youtube.com"
-      title="YouTube video player"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-      allowfullscreen
-      referrerpolicy="strict-origin-when-cross-origin">
-    </iframe>
-  </div>
+  <iframe
+    src="https://www.youtube.com/embed/${safeId}?playsinline=1&rel=0&controls=1&enablejsapi=1"
+    title="YouTube"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowfullscreen
+    referrerpolicy="origin">
+  </iframe>
 </body>
 </html>`;
   return (
     <View style={styles.player}>
       <WebView
         style={styles.playerWebView}
-        source={{ html, baseUrl: 'https://www.youtube.com' }}
+        source={{ html, baseUrl: 'https://www.youtube.com/' }}
+        userAgent="Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         originWhitelist={['*']}
         javaScriptEnabled
         domStorageEnabled
         thirdPartyCookiesEnabled
+        sharedCookiesEnabled
         allowsFullscreenVideo
         allowsInlineMediaPlayback
-        mediaPlaybackRequiresUserAction={false}
+        mediaPlaybackRequiresUserAction
         mixedContentMode="always"
         setSupportMultipleWindows={false}
         scrollEnabled={false}
         bounces={false}
-        onShouldStartLoadWithRequest={(request) => request.url.startsWith('https://www.youtube.com/') || request.url.startsWith('https://youtube.com/') || request.url === 'about:blank'}
+        onShouldStartLoadWithRequest={(request) => request.url.startsWith('https://www.youtube.com/') || request.url.startsWith('https://youtube.com/') || request.url.startsWith('https://www.google.com/') || request.url === 'about:blank'}
       />
     </View>
   );
