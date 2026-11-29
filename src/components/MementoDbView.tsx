@@ -546,7 +546,7 @@ export default function MementoDbView({
             <TextInput
               style={[
                 styles.codeEditor,
-                { backgroundColor: '#020617', borderColor: theme.border, color: '#38BDF8' },
+                { backgroundColor: '#020617', borderColor: theme.border, color: '#000000' },
               ]}
               value={codeDraft}
               onChangeText={setCodeDraft}
@@ -574,7 +574,7 @@ export default function MementoDbView({
                 });
                 setVibeTab('run');
               }}
-              style={[styles.saveBtn, { backgroundColor: '#10B981', alignItems: 'center', marginTop: 10 }]}
+              style={[styles.saveBtn, { backgroundColor: '#000000', alignItems: 'center', marginTop: 10 }]}
             >
               <Text style={{ color: '#FFF', fontWeight: '800' }}>💾 Salvar & Executar</Text>
             </TouchableOpacity>
@@ -651,7 +651,7 @@ export default function MementoDbView({
               setAiAnswer('');
               setAiChatModalVisible(true);
             }}
-            style={[styles.miniBtn, { backgroundColor: '#6D28D9' }]}
+            style={[styles.miniBtn, { backgroundColor: '#000000' }]}
           >
             <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>🤖 IA</Text>
           </TouchableOpacity>
@@ -707,7 +707,7 @@ export default function MementoDbView({
               }}
               style={[styles.subChip, { backgroundColor: theme.surfaceAlt }]}
             >
-              <Text style={{ color: '#38BDF8', fontSize: 11, fontWeight: '700' }}>📥/📤 CSV</Text>
+              <Text style={{ color: '#000000', fontSize: 11, fontWeight: '700' }}>📥/📤 CSV</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -828,7 +828,7 @@ export default function MementoDbView({
                       📊 Agregação: {nf.label}
                     </Text>
                     <Text style={{ color: '#10B981', fontWeight: '700' }}>Soma: {pre}{sum.toFixed(2)}</Text>
-                    <Text style={{ color: '#38BDF8', fontWeight: '700' }}>Média: {pre}{avg.toFixed(2)}</Text>
+                    <Text style={{ color: '#000000', fontWeight: '700' }}>Média: {pre}{avg.toFixed(2)}</Text>
                     <Text style={{ color: '#F59E0B', fontWeight: '700' }}>Máximo: {pre}{max.toFixed(2)}</Text>
                   </View>
                 );
@@ -1370,7 +1370,7 @@ export default function MementoDbView({
                   })
                 }
               >
-                <Text style={{ color: '#38BDF8', fontWeight: '700' }}>📤 Exportar CSV</Text>
+                <Text style={{ color: '#000000', fontWeight: '700' }}>📤 Exportar CSV</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.menuRow, { backgroundColor: theme.surfaceAlt }]}
@@ -1428,7 +1428,7 @@ export default function MementoDbView({
                   });
                   setCsvModalVisible(false);
                 }}
-                style={[styles.saveBtn, { backgroundColor: '#10B981', alignItems: 'center' }]}
+                style={[styles.saveBtn, { backgroundColor: '#000000', alignItems: 'center' }]}
               >
                 <Text style={{ color: '#FFF', fontWeight: '700' }}>📥 Importar CSV</Text>
               </TouchableOpacity>
@@ -1629,7 +1629,7 @@ export default function MementoDbView({
               />
               <TouchableOpacity
                 onPress={handleAiBuildDatabase}
-                style={[styles.saveBtn, { backgroundColor: '#6D28D9', alignItems: 'center', marginBottom: 14 }]}
+                style={[styles.saveBtn, { backgroundColor: '#000000', alignItems: 'center', marginBottom: 14 }]}
               >
                 {aiDbLoading ? (
                   <ActivityIndicator size="small" color="#FFF" />
