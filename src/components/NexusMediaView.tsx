@@ -11,7 +11,6 @@ type Props = { theme: MediaTheme; onBackHome: () => void };
 type MediaItem = { id: string; title: string; category: string; description: string; url: string; createdAt: number };
 
 
-type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; textMuted?: string };
 const categories = [
   { icon: '🎬', title: 'Filmes', subtitle: 'Descubra filmes' },
   { icon: '📺', title: 'Séries', subtitle: 'Continue de onde parou' },
