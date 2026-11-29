@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { WebView } from 'react-native-webview';
@@ -194,9 +194,12 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
   };
 
   const renderFeed = (items: Video[]) => items.map(video => (
-    <TouchableOpacity key={video.id} style={styles.video} onPress={() => { setVideos(items); setPlayingTitle(video.title); setPlaying(video.id); }}>
-      <View style={styles.thumb}><Text style={{ fontSize: 22 }}>▶</Text></View>
-      <View style={{ flex: 1 }}>
+    <TouchableOpacity key={video.id} style={styles.videoCard} activeOpacity={0.88} onPress={() => { setVideos(items); setPlayingTitle(video.title); setPlaying(video.id); }}>
+      <View style={styles.videoWideThumb}>
+        <Image source={{ uri: 'https://i.ytimg.com/vi/' + video.id + '/hqdefault.jpg' }} style={styles.videoThumbImage} resizeMode="cover" />
+        <View style={styles.playOverlay}><Text style={styles.playOverlayText}>▶</Text></View>
+      </View>
+      <View style={styles.videoInfo}>
         <Text style={styles.videoTitle}>{video.title}</Text>
         {!!video.channelTitle && <Text style={styles.muted}>{video.channelTitle}</Text>}
         <Text style={styles.muted}>{video.published}</Text>
@@ -288,8 +291,12 @@ const createStyles = (theme: MediaTheme) => StyleSheet.create({
   count: { color: theme.accent, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 10 },
   channel: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 12, marginBottom: 8 },
   avatar: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.surfaceAlt, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  video: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: theme.surfaceAlt, borderRadius: 12, marginBottom: 8 },
-  thumb: { width: 76, height: 48, backgroundColor: theme.surfaceAlt, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  videoCard: { width: '100%', backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 12, overflow: 'hidden', marginBottom: 14 },
+  videoWideThumb: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' },
+  videoThumbImage: { width: '100%', height: '100%', position: 'absolute' },
+  playOverlay: { width: 52, height: 36, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.78)', alignItems: 'center', justifyContent: 'center' },
+  playOverlayText: { color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
+  videoInfo: { padding: 12 },
   videoTitle: { color: theme.text, fontSize: 13, fontWeight: '800' },
   muted: { color: theme.textDim, fontSize: 10, marginTop: 4 },
   arrow: { color: theme.accent, fontSize: 22 },
@@ -297,7 +304,7 @@ const createStyles = (theme: MediaTheme) => StyleSheet.create({
   backText: { color: theme.accent, fontWeight: '800' },
   empty: { color: theme.textDim, textAlign: 'center', padding: 22, lineHeight: 19 },
   playingContent: { paddingBottom: 24 },
-  playerFullBleed: { marginHorizontal: -16, width: 'auto' },
+  playerFullBleed: { marginHorizontal: -16, width: 'auto', backgroundColor: '#000' },
   player: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000' },
   playerWebView: { flex: 1, backgroundColor: '#000' },
   playingTitle: { color: theme.text, fontSize: 17, fontWeight: '900', lineHeight: 24, paddingHorizontal: 16, paddingTop: 14 },
