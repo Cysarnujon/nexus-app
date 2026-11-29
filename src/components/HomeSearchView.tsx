@@ -305,6 +305,7 @@ export default function HomeSearchView({
     <ScrollView
       style={styles.scrollArea}
       keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
       contentContainerStyle={styles.scrollContent}
     >
       <View style={styles.searchSection}>
@@ -368,10 +369,12 @@ export default function HomeSearchView({
           ]}
         >
           <ScrollView
-            style={styles.sourceOptionsScroll}
+            style={[styles.sourceOptionsScroll, { height: Math.min(allSources.length * 48, 230) }]}
             nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
             showsVerticalScrollIndicator
+            scrollEnabled={allSources.length > 5}
+            directionalLockEnabled
           >
             {allSources.map((src) => {
               const active = src.id === selectedSource.id;
@@ -755,6 +758,8 @@ const styles = StyleSheet.create({
   },
   sourceOptionsScroll: {
     maxHeight: 230,
+    flexGrow: 0,
+    flexShrink: 0,
   },
   dropdownRow: {
     flexDirection: 'row',
