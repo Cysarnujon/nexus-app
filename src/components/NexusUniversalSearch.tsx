@@ -24,14 +24,14 @@ const readJourney = (): any[] => { try { const v=getAppMeta('nexus_media_journey
 const cleanUrl = (value:string) => value.trim().replace(/\/+$/,'');
 const authHeader = (token:string) => 'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0", Token="'+token+'"';
 
-export default function NexusUniversalSearch({ theme }: { theme: MediaTheme }) {
+export default function NexusUniversalSearch({ theme, openConfigOnMount = false }: { theme: MediaTheme; openConfigOnMount?: boolean }) {
   const styles = createStyles(theme);
   const saved=readConfig();
   const [serverUrl,setServerUrl]=useState(saved.url);
   const [username,setUsername]=useState(saved.username);
   const [password,setPassword]=useState('');
   const [config,setConfig]=useState<ServerConfig>(saved);
-  const [showConfig,setShowConfig]=useState(!saved.token);
+  const [showConfig,setShowConfig]=useState(openConfigOnMount || !saved.token);
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<'Todos'|'Filmes'|'Séries'|'Episódios'>('Todos');
   const [results,setResults]=useState<JellyfinItem[]>([]);
