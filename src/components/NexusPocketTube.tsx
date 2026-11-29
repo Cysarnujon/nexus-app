@@ -154,7 +154,7 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
         <Text style={styles.title}>▶ YouTube PocketTube</Text>
         <Text style={styles.subtitle}>Suas inscrições organizadas dentro do Nexus Media.</Text>
         <TouchableOpacity style={styles.importButton} onPress={handleImport}><Text style={styles.importText}>＋ Importar inscrições do Google Takeout (CSV)</Text></TouchableOpacity>
-        <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal..." placeholderTextColor="#8E879B" style={styles.input} />
+        <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal..." placeholderTextColor=theme.textDim style={styles.input} />
         <Text style={styles.count}>{channels.length} CANAIS SALVOS</Text>
         {visibleChannels.slice(0, 5).map(channel => <TouchableOpacity key={channel.id} style={styles.channel} onPress={() => setSelected(channel)}><View style={styles.avatar}><Text style={{ color: theme.accent, fontWeight: '900' }}>▶</Text></View><View style={{ flex: 1 }}><Text style={styles.videoTitle}>{channel.title}</Text><Text style={styles.muted}>Carregar vídeos recentes</Text></View><Text style={styles.arrow}>›</Text></TouchableOpacity>)}
         {visibleChannels.length > 5 && <Text style={styles.muted}>Mostrando 5 canais por vez para manter o app leve. Use a busca para encontrar os demais.</Text>}
