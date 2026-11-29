@@ -770,7 +770,7 @@ export default function InfoHubView({
                 >
                   <Text
                     style={{
-                      color: activeQuote.pctChange >= 0 ? '#10B981' : '#EF4444',
+                      color: activeQuote.pctChange >= 0 ? '#6B7280' : '#6B7280',
                       fontWeight: '800',
                       fontSize: 12,
                     }}
@@ -799,7 +799,7 @@ export default function InfoHubView({
                           width: 14,
                           height: `${hPct}%`,
                           backgroundColor:
-                            activeQuote.pctChange >= 0 ? '#10B981' : '#EF4444',
+                            activeQuote.pctChange >= 0 ? '#6B7280' : '#6B7280',
                           borderRadius: 4,
                         }}
                       />
@@ -893,7 +893,7 @@ export default function InfoHubView({
                   </Text>
                   <Text
                     style={{
-                      color: q.pctChange >= 0 ? '#10B981' : '#EF4444',
+                      color: q.pctChange >= 0 ? '#6B7280' : '#6B7280',
                       fontSize: 11,
                       fontWeight: '700',
                     }}
