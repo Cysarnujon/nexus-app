@@ -1772,9 +1772,6 @@ export default function App() {
               </View>
               <View style={styles.pageHeaderRight}>
                 <Text style={styles.savedBadge}>Salvo ✓ {formatTime(selectedNode.updatedAt)}</Text>
-                <TouchableOpacity onPress={toggleTheme} style={[styles.favBtn, { backgroundColor: theme.surfaceAlt }]}>
-                  <Text style={{ fontSize: 13 }}>{isDarkMode ? '☀' : '🌙'}</Text>
-                </TouchableOpacity>
                 <TouchableOpacity onPress={() => toggleFavorite(selectedNode.id)} style={[styles.favBtn, { backgroundColor: theme.surfaceAlt }]}>
                   <Text style={styles.favBtnText}>{selectedNode.isFavorite ? '★' : '☆'}</Text>
                 </TouchableOpacity>
