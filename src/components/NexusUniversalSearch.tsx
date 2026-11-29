@@ -91,7 +91,7 @@ const getConnectionErrorMessage = (error: unknown) => {
 };
 const authHeader = (token:string) => 'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0", Token="'+token+'"';
 
-export default function NexusUniversalSearch({ theme, openConfigOnMount = false, initialQuery = '' }: { theme: MediaTheme; openConfigOnMount?: boolean; initialQuery?: string }) {
+export default function NexusUniversalSearch({ theme, openConfigOnMount = false, initialQuery = '', initialCategory = 'Todos' }: { theme: MediaTheme; openConfigOnMount?: boolean; initialQuery?: string; initialCategory?: 'Todos' | 'Filmes' | 'Séries' | 'Animes' | 'Novelas' }) {
   const styles = createStyles(theme);
   const savedRaw=readConfig();
   const saved={...savedRaw,url:cleanUrl(savedRaw.url)};
@@ -101,12 +101,13 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false,
   const [config,setConfig]=useState<ServerConfig>(saved);
   const [showConfig,setShowConfig]=useState(openConfigOnMount || !saved.token);
   const [query,setQuery]=useState('');
-  const [filter,setFilter]=useState<'Todos'|'Filmes'|'Séries'|'Episódios'>('Todos');
+  const [filter,setFilter]=useState<'Todos'|'Filmes'|'Séries'|'Episódios'|'Animes'|'Novelas'>(initialCategory);
   const [results,setResults]=useState<JellyfinItem[]>([]);
   const [loading,setLoading]=useState(false);
   const [searched,setSearched]=useState(false);
   const [selected,setSelected]=useState<JellyfinItem|null>(null);
   useEffect(() => { if (initialQuery) { setQuery(initialQuery); setSearched(false); setSelected(null); } }, [initialQuery]);
+  useEffect(() => { setFilter(initialCategory); setSearched(false); setResults([]); }, [initialCategory]);
 
   const connect=async()=>{
     const url = cleanUrl(serverUrl);
@@ -148,13 +149,19 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false,
     if(!query.trim()){Alert.alert('Digite uma pesquisa','Informe o nome de um filme, série ou episódio.');return;}
     setLoading(true);setSearched(true);setSelected(null);
     try{
-      const types=filter==='Filmes'?'Movie':filter==='Séries'?'Series':filter==='Episódios'?'Episode':'Movie,Series,Episode';
+      const types=filter==='Filmes'?'Movie':filter==='Séries'||filter==='Animes'||filter==='Novelas'?'Series':filter==='Episódios'?'Episode':'Movie,Series,Episode';
       const params='Recursive=true&SearchTerm='+encodeURIComponent(query.trim())+'&IncludeItemTypes='+encodeURIComponent(types)+'&Fields=Overview,Genres,DateCreated,ProviderIds&ImageTypeLimit=1&EnableImageTypes=Primary,Backdrop&Limit=60';
       const response=await jellyfinRequest(config.url+'/Users/'+encodeURIComponent(config.userId)+'/Items?'+params,'GET',{'Authorization':authHeader(config.token),'X-Emby-Token':config.token,'X-Emby-Authorization':authHeader(config.token),Accept:'application/json'});
       if(response.status===401||response.status===403) throw new Error('A sessão do Jellyfin expirou ou não tem permissão. Desconecte e conecte novamente.');
       if(response.status<200||response.status>=300) throw new Error('Erro ao consultar a biblioteca (HTTP '+response.status+').');
       const data=response.data;
-      setResults(Array.isArray(data.Items)?data.Items:[]);
+      const found = Array.isArray(data.Items) ? data.Items : [];
+      const categoryResults = filter === 'Animes'
+        ? found.filter((item: JellyfinItem) => ((item as any).Genres || []).some((g: string) => /anime|animação/i.test(g)) || /anime|naruto|one piece|dragon ball|jujutsu|demon slayer/i.test(item.Name))
+        : filter === 'Novelas'
+          ? found.filter((item: JellyfinItem) => ((item as any).Genres || []).some((g: string) => /soap|telenovela|novela/i.test(g)) || /novela|capítulo/i.test(item.Name))
+          : found;
+      setResults(categoryResults);
     }catch(e:any){Alert.alert('Falha na busca',e?.message||'Verifique se o servidor está online.');setResults([]);}
     finally{setLoading(false);}
   };
@@ -189,7 +196,7 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false,
       {!!config.token&&<TouchableOpacity onPress={disconnect} style={styles.disconnect}><Text style={styles.disconnectText}>Desconectar e apagar acesso salvo</Text></TouchableOpacity>}
     </View>:null}
     <View style={styles.searchRow}><TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" placeholder="Buscar na sua biblioteca…" placeholderTextColor={theme.textDim} style={styles.searchInput}/><TouchableOpacity onPress={search} disabled={loading} style={styles.searchButton}><Text style={styles.searchButtonText}>⌕</Text></TouchableOpacity></View>
-    <View style={styles.filters}>{(['Todos','Filmes','Séries','Episódios'] as const).map(x=><TouchableOpacity key={x} onPress={()=>setFilter(x)} style={[styles.filter,x===filter&&styles.filterActive]}><Text style={[styles.filterText,x===filter&&styles.filterTextActive]}>{x}</Text></TouchableOpacity>)}</View>
+    <View style={styles.filters}>{(['Todos','Filmes','Séries','Animes','Novelas','Episódios'] as const).map(x=><TouchableOpacity key={x} onPress={()=>setFilter(x)} style={[styles.filter,x===filter&&styles.filterActive]}><Text style={[styles.filterText,x===filter&&styles.filterTextActive]}>{x}</Text></TouchableOpacity>)}</View>
     {loading?<View style={styles.loading}><ActivityIndicator color={theme.accent}/><Text style={styles.copy}>Consultando seu Jellyfin…</Text></View>:null}
     {searched&&!loading?<Text style={styles.section}>RESULTADOS • {results.length}</Text>:null}
     {results.map(item=><TouchableOpacity key={item.Id} onPress={()=>setSelected(item)} style={styles.result}>
