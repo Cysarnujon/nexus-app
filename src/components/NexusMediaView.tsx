@@ -45,9 +45,9 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [homeError, setHomeError] = useState('');
   const [selectedSearchTitle, setSelectedSearchTitle] = useState('');
   const [selectedMediaCategory, setSelectedMediaCategory] = useState<'Todos' | 'Filmes' | 'Séries' | 'Animes' | 'Novelas'>('Todos');
-  const [homeSelection, setHomeSelection] = useState<'Filmes' | 'Séries' | 'Animes' | 'Novelas' | 'live' | 'youtube' | null>(null);
+  const [homeSelection, setHomeSelection] = useState<'Filmes' | 'Séries' | 'Animes' | 'Novelas' | 'live' | 'youtube'>('youtube');
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
-  const [mediaPickerLabel, setMediaPickerLabel] = useState('Escolher conteúdo');
+  const [mediaPickerLabel, setMediaPickerLabel] = useState('YouTube Pocket');
   const [youtubeChannelCount] = useState(() => { try { const raw = getAppMeta('nexus_pocket_tube_channels_v1'); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed.length : 0; } catch { return 0; } });
   const [library, setLibrary] = useState<MediaItem[]>(readLibrary);
   const [newTitle, setNewTitle] = useState('');
