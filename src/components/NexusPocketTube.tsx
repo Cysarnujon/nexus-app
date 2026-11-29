@@ -1,0 +1,181 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { WebView } from 'react-native-webview';
+import { getAppMeta, setAppMeta } from '../database/db';
+
+type Channel = { id: string; title: string; url: string };
+type Video = { id: string; title: string; url: string; published: string };
+const STORAGE_KEY = 'nexus_pocket_tube_channels_v1';
+
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = '', quoted = false;
+  const source = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (ch === '"') {
+      if (quoted && source[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = !quoted;
+    } else if (ch === ',' && !quoted) { row.push(cell.trim()); cell = ''; }
+    else if ((ch === '\n' || ch === '\r') && !quoted) {
+      if (ch === '\r' && source[i + 1] === '\n') i++;
+      row.push(cell.trim()); cell = '';
+      if (row.some(value => value.length)) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell.trim());
+  if (row.some(value => value.length)) rows.push(row);
+  return rows;
+}
+
+function channelIdFrom(value: string): string {
+  const raw = value.trim();
+  if (/^UC[a-zA-Z0-9_-]{20,}$/.test(raw)) return raw;
+  const patterns = [
+    /youtube\.com\/channel\/(UC[a-zA-Z0-9_-]+)/i,
+    /youtube\.com\/@([^/?#]+)/i,
+  ];
+  for (const pattern of patterns) {
+    const match = raw.match(pattern);
+    if (match) return pattern.source.includes('channel') ? match[1] : '';
+  }
+  return '';
+}
+
+function importChannels(csv: string): Channel[] {
+  const rows = parseCsv(csv);
+  if (rows.length < 2) return [];
+  const headers = rows[0].map(value => value.toLocaleLowerCase('pt-BR').replace(/[ _-]/g, ''));
+  const idIndex = headers.findIndex(value => ['channelid', 'idcanal'].includes(value));
+  const urlIndex = headers.findIndex(value => ['channelurl', 'urlcanal'].includes(value));
+  const nameIndex = headers.findIndex(value => ['channelname', 'channeltitle', 'nomecanal', 'titulocanal'].includes(value));
+  const result: Channel[] = [];
+  const seen = new Set<string>();
+  for (const values of rows.slice(1)) {
+    const idCell = idIndex >= 0 ? values[idIndex] || '' : '';
+    const urlCell = urlIndex >= 0 ? values[urlIndex] || '' : '';
+    const fallback = values.find(value => /youtube\.com\/(channel|@)/i.test(value)) || '';
+    const id = channelIdFrom(idCell) || channelIdFrom(urlCell) || channelIdFrom(fallback);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const name = nameIndex >= 0 ? values[nameIndex] : '';
+    result.push({ id, title: name || 'Canal do YouTube', url: 'https://www.youtube.com/channel/' + id });
+  }
+  return result;
+}
+
+function parseFeed(xml: string): Video[] {
+  const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+  return entries.slice(0, 3).map(entry => {
+    const get = (tag: string) => (entry.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)<\\/' + tag + '>')) || [])[1] || '';
+    const id = get('yt:videoId');
+    const title = get('title').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    const published = get('published').slice(0, 10);
+    return { id, title, url: 'https://www.youtube.com/watch?v=' + id, published };
+  }).filter(video => video.id);
+}
+
+function YouTubePlayer({ videoId }: { videoId: string }) {
+  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;background:#000"><div id="p"></div><script src="https://www.youtube.com/iframe_api"></script><script>function onYouTubeIframeAPIReady(){new YT.Player('p',{width:'100%',height:'220',videoId:'${videoId.replace(/[^a-zA-Z0-9_-]/g, '')}',playerVars:{playsinline:1,rel:0}})}</script></body></html>`;
+  return <View style={styles.player}><WebView source={{ html, baseUrl: 'https://www.youtube.com' }} javaScriptEnabled domStorageEnabled allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} /></View>;
+}
+
+export default function NexusPocketTube() {
+  const [channels, setChannels] = useState<Channel[]>(() => {
+    try { const raw = getAppMeta(STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
+  });
+  const [selected, setSelected] = useState<Channel | null>(null);
+  const [videos, setVideos] = useState<Video[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+
+  const saveChannels = (items: Channel[]) => { setChannels(items); setAppMeta(STORAGE_KEY, JSON.stringify(items)); };
+  const visibleChannels = useMemo(() => channels.filter(item => item.title.toLowerCase().includes(search.toLowerCase())), [channels, search]);
+
+  useEffect(() => {
+    let active = true;
+    if (!selected) { setVideos([]); return; }
+    const load = async () => {
+      setLoading(true); setError('');
+      try {
+        const response = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + encodeURIComponent(selected.id));
+        if (!response.ok) throw new Error('O YouTube não respondeu (' + response.status + ').');
+        const xml = await response.text();
+        if (active) setVideos(parseFeed(xml));
+      } catch (err) {
+        if (active) setError('Não foi possível carregar o feed deste canal. Verifique a internet e tente novamente.');
+      } finally { if (active) setLoading(false); }
+    };
+    load();
+    return () => { active = false; };
+  }, [selected]);
+
+  const handleImport = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain', '*/*'], copyToCacheDirectory: true });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const csv = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.UTF8 });
+      const imported = importChannels(csv);
+      if (!imported.length) {
+        Alert.alert('CSV não reconhecido', 'Não encontrei IDs de canais. Selecione o arquivo subscriptions.csv do Google Takeout (Inscrições do YouTube).');
+        return;
+      }
+      const merged = [...channels];
+      const known = new Set(merged.map(item => item.id));
+      imported.forEach(item => { if (!known.has(item.id)) merged.push(item); });
+      saveChannels(merged);
+      Alert.alert('Importação concluída', imported.length + ' canais reconhecidos. Total salvo: ' + merged.length + '.');
+    } catch (err) {
+      Alert.alert('Falha na importação', 'Não consegui ler esse CSV. ' + String(err));
+    }
+  };
+
+  return (
+    <View style={styles.root}>
+      {playing ? <View style={{ flex: 1 }}>
+        <TouchableOpacity onPress={() => setPlaying(null)} style={styles.back}><Text style={styles.backText}>‹  Voltar aos vídeos</Text></TouchableOpacity>
+        <YouTubePlayer videoId={playing} />
+      </View> : selected ? <View style={{ flex: 1 }}>
+        <TouchableOpacity onPress={() => { setSelected(null); setVideos([]); }} style={styles.back}><Text style={styles.backText}>‹  Todos os canais</Text></TouchableOpacity>
+        <Text style={styles.title}>{selected.title}</Text>
+        {loading ? <ActivityIndicator color="#A78BFA" style={{ marginTop: 30 }} /> : error ? <Text style={styles.empty}>{error}</Text> : videos.length ? <ScrollView>{videos.map(video => <TouchableOpacity key={video.id} style={styles.video} onPress={() => setPlaying(video.id)}><View style={styles.thumb}><Text style={{ fontSize: 22 }}>▶</Text></View><View style={{ flex: 1 }}><Text style={styles.videoTitle}>{video.title}</Text><Text style={styles.muted}>{video.published}</Text></View></TouchableOpacity>)}</ScrollView> : <Text style={styles.empty}>Nenhum vídeo recente encontrado neste canal.</Text>}
+      </View> : <ScrollView keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>▶ YouTube PocketTube</Text>
+        <Text style={styles.subtitle}>Suas inscrições organizadas dentro do Nexus Media.</Text>
+        <TouchableOpacity style={styles.importButton} onPress={handleImport}><Text style={styles.importText}>＋ Importar inscrições do Google Takeout (CSV)</Text></TouchableOpacity>
+        <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal..." placeholderTextColor="#8E879B" style={styles.input} />
+        <Text style={styles.count}>{channels.length} CANAIS SALVOS</Text>
+        {visibleChannels.slice(0, 5).map(channel => <TouchableOpacity key={channel.id} style={styles.channel} onPress={() => setSelected(channel)}><View style={styles.avatar}><Text style={{ color: '#C4B5FD', fontWeight: '900' }}>▶</Text></View><View style={{ flex: 1 }}><Text style={styles.videoTitle}>{channel.title}</Text><Text style={styles.muted}>Carregar vídeos recentes</Text></View><Text style={styles.arrow}>›</Text></TouchableOpacity>)}
+        {visibleChannels.length > 5 && <Text style={styles.muted}>Mostrando 5 canais por vez para manter o app leve. Use a busca para encontrar os demais.</Text>}
+        {!channels.length && <Text style={styles.empty}>Importe o arquivo subscriptions.csv do Google Takeout para começar.</Text>}
+      </ScrollView>}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#0B0A12' },
+  title: { color: '#F7F4FC', fontSize: 21, fontWeight: '900', marginBottom: 8 },
+  subtitle: { color: '#A39AAF', fontSize: 12, marginBottom: 16, lineHeight: 18 },
+  importButton: { backgroundColor: '#5B21B6', borderRadius: 12, padding: 14, alignItems: 'center', marginBottom: 14 },
+  importText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', textAlign: 'center' },
+  input: { color: '#FFFFFF', backgroundColor: '#191624', borderWidth: 1, borderColor: '#4B3470', borderRadius: 12, padding: 12, marginBottom: 14 },
+  count: { color: '#A78BFA', fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 10 },
+  channel: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#171421', borderWidth: 1, borderColor: '#2B2638', borderRadius: 12, padding: 12, marginBottom: 8 },
+  avatar: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#302247', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  video: { flexDirection: 'row', alignItems: 'center', padding: 12, backgroundColor: '#171421', borderRadius: 12, marginBottom: 8 },
+  thumb: { width: 76, height: 48, backgroundColor: '#302247', borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  videoTitle: { color: '#F4F0FA', fontSize: 13, fontWeight: '800' },
+  muted: { color: '#92899F', fontSize: 10, marginTop: 4 },
+  arrow: { color: '#A78BFA', fontSize: 22 },
+  back: { paddingVertical: 10, marginBottom: 10 },
+  backText: { color: '#C4B5FD', fontWeight: '800' },
+  empty: { color: '#A39AAF', textAlign: 'center', padding: 22, lineHeight: 19 },
+  player: { flex: 1, minHeight: 230, backgroundColor: '#000' },
+});
