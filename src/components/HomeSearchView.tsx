@@ -423,7 +423,7 @@ export default function HomeSearchView({
               nestedScrollEnabled
               keyboardShouldPersistTaps="always"
               showsVerticalScrollIndicator
-              scrollEnabled={allSources.length > 5}
+              scrollEnabled
               directionalLockEnabled
               bounces={false}
             >
