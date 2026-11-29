@@ -31,7 +31,7 @@ interface AdvancedBlockProps {
   onRunButtonAction: (block: EditorBlock) => void;
 }
 
-const CHART_COLORS = ['#6366F1', '#38BDF8', '#34D399', '#F59E0B', '#A855F7', '#F43F5E'];
+const CHART_COLORS = ['#6366F1', '#000000', '#34D399', '#F59E0B', '#000000', '#F43F5E'];
 
 export default function AdvancedBlockView({
   block,
@@ -99,7 +99,7 @@ export default function AdvancedBlockView({
                 onPress={() => onFocusTargetBlock(h.id)}
                 style={{ paddingLeft: level * 14, paddingVertical: 3 }}
               >
-                <Text style={{ color: '#38BDF8', fontSize: 13, fontWeight: '600' }}>
+                <Text style={{ color: '#000000', fontSize: 13, fontWeight: '600' }}>
                   • {h.text || '(Título vazio)'}
                 </Text>
               </TouchableOpacity>
@@ -294,13 +294,13 @@ export default function AdvancedBlockView({
               style={[styles.ctrlBtn, { backgroundColor: theme.surfaceAlt }]}
               onPress={sortTableByFirstCol}
             >
-              <Text style={[styles.ctrlText, { color: '#38BDF8' }]}>↕ Ordenar</Text>
+              <Text style={[styles.ctrlText, { color: '#000000' }]}>↕ Ordenar</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.ctrlBtn, { backgroundColor: theme.surfaceAlt }]}
               onPress={cycleAlign}
             >
-              <Text style={[styles.ctrlText, { color: '#A855F7' }]}>
+              <Text style={[styles.ctrlText, { color: '#000000' }]}>
                 ⇄ {align === 'left' ? 'Esq' : align === 'center' ? 'Centro' : 'Dir'}
               </Text>
             </TouchableOpacity>
@@ -450,7 +450,7 @@ export default function AdvancedBlockView({
                               style={[
                                 styles.kanbanActionText,
                                 {
-                                  color: colIdx === 0 ? theme.textDim : '#38BDF8',
+                                  color: colIdx === 0 ? theme.textDim : '#000000',
                                 },
                               ]}
                             >
@@ -468,7 +468,7 @@ export default function AdvancedBlockView({
                                   color:
                                     colIdx === columns.length - 1
                                       ? theme.textDim
-                                      : '#38BDF8',
+                                      : '#000000',
                                 },
                               ]}
                             >
@@ -920,7 +920,7 @@ export default function AdvancedBlockView({
                 style={[
                   styles.miniSearch,
                   {
-                    color: '#38BDF8',
+                    color: '#000000',
                     backgroundColor: theme.surface,
                     borderColor: theme.border,
                     marginBottom: 0,
@@ -994,7 +994,7 @@ export default function AdvancedBlockView({
             style={[
               styles.miniSearch,
               {
-                color: '#38BDF8',
+                color: '#000000',
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
                 marginBottom: 4,
@@ -1020,7 +1020,7 @@ export default function AdvancedBlockView({
         <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>
           🌐 {block.text || 'Abrir Link Externo'}
         </Text>
-        <Text style={{ color: '#38BDF8', fontSize: 12, marginTop: 2 }} numberOfLines={1}>
+        <Text style={{ color: '#000000', fontSize: 12, marginTop: 2 }} numberOfLines={1}>
           {block.url || 'https://'}
         </Text>
       </TouchableOpacity>
