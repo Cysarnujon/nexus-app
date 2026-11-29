@@ -1575,6 +1575,12 @@ export default function App() {
             })
           }
         />
+      ) : overlayScreen?.kind === 'media' ? (
+        <NexusMediaView
+          theme={theme}
+          onOpenDrawer={() => setDrawerVisible(true)}
+          onBackHome={() => { setOverlayScreen(null); setActiveTab('home'); }}
+        />
       ) : overlayScreen?.kind === 'tracker' ? (
         <MediaTrackerView
           initialTab={overlayScreen.tab}
