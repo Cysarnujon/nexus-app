@@ -52,22 +52,9 @@ const CATEGORIES_BY_ID: Record<string, DrawerCategory> = {
     title: 'Organização Pessoal',
     items: [
       { icon: '✅', label: 'Minha Rotina', dest: { kind: 'routine' } },
-      { icon: '🗄', label: 'Memento Database', dest: { kind: 'memento' } },
       { icon: '🎓', label: 'Meus Cursos', dest: { kind: 'courses' } },
       { icon: '🧰', label: 'Ferramentas Flow', dest: { kind: 'productivity' } },
       { icon: '🧠', label: 'Espaços (Notas)', dest: { kind: 'spaces' } },
-    ],
-  },
-  office: {
-    id: 'office',
-    icon: '📑',
-    title: 'Office',
-    items: [
-      { icon: '📝', label: 'Word', dest: { kind: 'office', tool: 'word' } },
-      { icon: '📊', label: 'Excel', dest: { kind: 'office', tool: 'excel' } },
-      { icon: '📽️', label: 'Slides', dest: { kind: 'office', tool: 'slides' } },
-      { icon: '📄', label: 'PDF', dest: { kind: 'office', tool: 'pdf' } },
-      { icon: '📋', label: 'Formulários', dest: { kind: 'office', tool: 'forms' } },
     ],
   },
   management: {
@@ -104,18 +91,17 @@ export default function AppDrawer({
       const raw = getAppMeta('drawer_cat_order');
       if (raw) {
         const parsed = JSON.parse(raw) as string[];
-        if (Array.isArray(parsed)) return [...parsed.filter((id) => id in CATEGORIES_BY_ID), ...['info', 'personal', 'office', 'management'].filter((id) => !parsed.includes(id))];
+        if (Array.isArray(parsed)) return [...parsed.filter((id) => id in CATEGORIES_BY_ID), ...['info', 'personal', 'management'].filter((id) => !parsed.includes(id))];
       }
     } catch {
       // default
     }
-    return ['info', 'personal', 'office', 'management'];
+    return ['info', 'personal', 'management'];
   });
 
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({
     info: false,
     personal: false,
-    office: false,
     management: false,
   });
 
@@ -125,7 +111,6 @@ export default function AppDrawer({
       setExpandedMap({
         info: false,
         personal: false,
-        office: false,
         management: false,
       });
       setMenuCatId(null);
