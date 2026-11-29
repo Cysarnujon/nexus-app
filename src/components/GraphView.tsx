@@ -334,7 +334,7 @@ export default function GraphView({ nodes, onOpenNode }: GraphViewProps) {
           <Text style={styles.legendText}>Citações [[Link]]</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.legendLine, { backgroundColor: '#6366F1' }]} />
+          <View style={[styles.legendLine, { backgroundColor: '#E5E7EB' }]} />
           <Text style={styles.legendText}>Subtópicos</Text>
         </View>
         <Text style={styles.legendCount}>
@@ -423,12 +423,12 @@ export default function GraphView({ nodes, onOpenNode }: GraphViewProps) {
               const size = baseSize * Math.max(0.78, zoom);
 
               const nodeBg = isSelected
-                ? '#38BDF8'
+                ? '#000000'
                 : node.isFavorite
-                ? '#F59E0B'
+                ? '#6B7280'
                 : pos.degree >= 3
-                ? '#A855F7'
-                : '#6366F1';
+                ? '#9CA3AF'
+                : '#D1D5DB';
 
               return (
                 <TouchableOpacity
@@ -455,7 +455,7 @@ export default function GraphView({ nodes, onOpenNode }: GraphViewProps) {
                         borderRadius: size / 2,
                         backgroundColor: nodeBg,
                         borderWidth: isSelected ? 2.5 : 1.5,
-                        borderColor: isSelected ? '#FFFFFF' : '#0B0F17',
+                        borderColor: isSelected ? '#000000' : '#9CA3AF',
                       },
                     ]}
                   />
@@ -518,24 +518,24 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   filterPill: {
-    backgroundColor: '#111827',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#E5E7EB',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 16,
   },
   filterPillActive: {
-    backgroundColor: '#6366F1',
-    borderColor: '#6366F1',
+    backgroundColor: '#E5E7EB',
+    borderColor: '#D1D5DB',
   },
   filterText: {
-    color: '#94A3B8',
+    color: '#4B5563',
     fontSize: 12,
     fontWeight: '600',
   },
   filterTextActive: {
-    color: '#FFFFFF',
+    color: '#000000',
   },
   zoomGroup: {
     flexDirection: 'row',
@@ -545,12 +545,12 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 8,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F3F4F6',
     justifyContent: 'center',
     alignItems: 'center',
   },
   zoomBtnText: {
-    color: '#E2E8F0',
+    color: '#000000',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -571,20 +571,20 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   legendText: {
-    color: '#94A3B8',
+    color: '#4B5563',
     fontSize: 11,
   },
   legendCount: {
     marginLeft: 'auto',
-    color: '#64748B',
+    color: '#6B7280',
     fontSize: 11,
   },
   canvas: {
     flex: 1,
-    backgroundColor: '#070A10',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#E5E7EB',
     overflow: 'hidden',
     marginBottom: 8,
   },
@@ -595,7 +595,7 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   emptyText: {
-    color: '#64748B',
+    color: '#6B7280',
     textAlign: 'center',
     fontSize: 14,
   },
@@ -612,28 +612,28 @@ const styles = StyleSheet.create({
   },
   nodeLabel: {
     marginTop: 4,
-    color: '#CBD5E1',
+    color: '#000000',
     fontSize: 11,
     fontWeight: '600',
-    backgroundColor: 'rgba(11, 15, 23, 0.78)',
+    backgroundColor: '#F3F4F6',
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
     textAlign: 'center',
   },
   nodeLabelSelected: {
-    color: '#FFFFFF',
-    backgroundColor: 'rgba(2, 132, 199, 0.85)',
+    color: '#000000',
+    backgroundColor: '#E5E7EB',
   },
   selectedCard: {
     position: 'absolute',
     left: 10,
     right: 10,
     bottom: 10,
-    backgroundColor: '#111827',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E7EB',
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -643,23 +643,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   selectedTitle: {
-    color: '#F8FAFC',
+    color: '#000000',
     fontSize: 15,
     fontWeight: '700',
   },
   selectedMeta: {
-    color: '#94A3B8',
+    color: '#4B5563',
     fontSize: 12,
     marginTop: 2,
   },
   openBtn: {
-    backgroundColor: '#6366F1',
+    backgroundColor: '#E5E7EB',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
   },
   openBtnText: {
-    color: '#FFFFFF',
+    color: '#000000',
     fontSize: 13,
     fontWeight: '700',
   },
