@@ -161,13 +161,13 @@ function renderFormattedInline(
       );
     } else if (token.startsWith('~') && token.endsWith('~')) {
       parts.push(
-        <Text key={`sub-${keyIdx++}`} style={{ fontSize: 11, color: '#38BDF8' }}>
+        <Text key={`sub-${keyIdx++}`} style={{ fontSize: 11, color: '#000000' }}>
           {token.slice(1, -1)}
         </Text>
       );
     } else if (token.startsWith('^') && token.endsWith('^')) {
       parts.push(
-        <Text key={`sup-${keyIdx++}`} style={{ fontSize: 11, color: '#A855F7' }}>
+        <Text key={`sup-${keyIdx++}`} style={{ fontSize: 11, color: '#000000' }}>
           {token.slice(1, -1)}
         </Text>
       );
@@ -178,7 +178,7 @@ function renderFormattedInline(
           style={{
             fontFamily: 'monospace',
             backgroundColor: theme.surfaceAlt,
-            color: '#38BDF8',
+            color: '#000000',
           }}
         >
           {token.slice(1, -1)}
@@ -188,7 +188,7 @@ function renderFormattedInline(
       parts.push(
         <Text
           key={`tag-${keyIdx++}`}
-          style={{ color: '#A855F7', fontWeight: '700' }}
+          style={{ color: '#000000', fontWeight: '700' }}
         >
           {token}
         </Text>
@@ -1003,7 +1003,7 @@ export default function BlockEditor({
                 : block.type === 'preformatted'
                 ? 'PRÉ-FORMATADO'
                 : 'CÓDIGO';
-            const codeColor = block.type === 'math' ? '#D8B4FE' : '#38BDF8';
+            const codeColor = block.type === 'math' ? '#000000' : '#000000';
             return (
               <View
                 key={block.id}
@@ -2038,7 +2038,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   inlineLink: {
-    color: '#38BDF8',
+    color: '#000000',
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
