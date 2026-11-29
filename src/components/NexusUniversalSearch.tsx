@@ -21,7 +21,49 @@ const readConfig = (): ServerConfig => {
   catch { return {url:'',userId:'',token:'',username:''}; }
 };
 const readJourney = (): any[] => { try { const v=getAppMeta('nexus_media_journey'); const p=v?JSON.parse(v):[]; return Array.isArray(p)?p:[]; } catch { return []; } };
-const cleanUrl = (value:string) => value.trim().replace(/\/+$/,'');
+const cleanUrl = (value: string) => {
+  let input = value.trim().replace(/^["']|["']$/g, '').trim();
+  if (!input) return '';
+
+  // Remove pontos finais digitados por engano no endereço.
+  input = input.replace(/\.+$/, '');
+  if (!/^https?:\/\//i.test(input)) input = 'http://' + input;
+
+  const match = input.match(/^(https?):\/\/([^/?#]+)(.*)$/i);
+  if (!match) return '';
+
+  const protocol = match[1].toLowerCase();
+  let authority = match[2].trim();
+  const suffix = match[3] || '';
+
+  // Remove ponto final do hostname, inclusive quando a porta já foi informada.
+  if (authority.startsWith('[')) {
+    const end = authority.indexOf(']');
+    if (end !== -1) {
+      const host = authority.slice(0, end + 1);
+      const port = authority.slice(end + 1).replace(/\.+$/, '');
+      authority = host + port;
+    }
+  } else {
+    const colon = authority.lastIndexOf(':');
+    const hasPort = colon > -1 && /^\d+$/.test(authority.slice(colon + 1));
+    if (hasPort) {
+      authority = authority.slice(0, colon).replace(/\.+$/, '') + authority.slice(colon);
+    } else {
+      authority = authority.replace(/\.+$/, '') + ':8096';
+    }
+  }
+
+  return (protocol + '://' + authority + suffix).replace(/\/+$/, '');
+};
+
+const getConnectionErrorMessage = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error || '');
+  if (/UnknownHostException|Unable to resolve host|Network request failed|fetch failed|Failed to fetch/i.test(message)) {
+    return 'Endereço IP inválido ou servidor offline. Confira o IP, a porta 8096 e se o celular está na mesma rede Wi-Fi do Jellyfin.';
+  }
+  return message || 'Verifique o endereço, a rede e se o servidor Jellyfin está ligado.';
+};
 const authHeader = (token:string) => 'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0", Token="'+token+'"';
 
 export default function NexusUniversalSearch({ theme, openConfigOnMount = false }: { theme: MediaTheme; openConfigOnMount?: boolean }) {
@@ -40,8 +82,11 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false 
   const [selected,setSelected]=useState<JellyfinItem|null>(null);
 
   const connect=async()=>{
-    const url=cleanUrl(serverUrl);
-    if(!/^https?:\/\//i.test(url)){Alert.alert('Endereço inválido','Informe o endereço completo do Jellyfin, começando com http:// ou https://.');return;}
+    const url = cleanUrl(serverUrl);
+    if (!url) {
+      Alert.alert('Endereço inválido', 'Informe um IP ou endereço válido do Jellyfin. Exemplo: 192.168.0.127');
+      return;
+    }
     if(!username.trim()||!password){Alert.alert('Dados incompletos','Informe seu usuário e sua senha do Jellyfin.');return;}
     setLoading(true);
     try{
@@ -53,7 +98,9 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false 
       setAppMeta('nexus_jellyfin_config',JSON.stringify(next));
       setConfig(next);setPassword('');setShowConfig(false);
       Alert.alert('Jellyfin conectado','Conexão realizada. Agora você pode pesquisar sua biblioteca.');
-    }catch(e:any){Alert.alert('Não foi possível conectar',e?.message||'Verifique a rede e os dados do servidor.');}
+    } catch (e: unknown) {
+      Alert.alert('Não foi possível conectar', getConnectionErrorMessage(e));
+    }
     finally{setLoading(false);}
   };
 
