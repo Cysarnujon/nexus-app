@@ -27,7 +27,8 @@
           "recordAudioAndroid": true
         }
       ],
-      "expo-video"
+      "expo-video",
+      "./plugins/with-android-network-security"
     ]
   }
 }
