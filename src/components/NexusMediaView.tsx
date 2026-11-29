@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Alert, Platform, StatusBar as RNStatusBar, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Platform, StatusBar as RNStatusBar, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { getAppMeta, setAppMeta } from '../database/db';
 import NexusWatchTracker from './NexusWatchTracker';
 import NexusLiveTV from './NexusLiveTV';
@@ -9,6 +9,14 @@ import NexusPocketTube from './NexusPocketTube';
 type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; textMuted?: string };
 type Props = { theme: MediaTheme; onBackHome: () => void };
 type MediaItem = { id: string; title: string; category: string; description: string; url: string; createdAt: number };
+type JellyfinHomeItem = { Id: string; Name: string; Type: string; ProductionYear?: number; Genres?: string[]; ImageTags?: { Primary?: string } };
+const mediaRequest = (url: string, token: string) => new Promise<any>((resolve, reject) => {
+  const request = new XMLHttpRequest(); request.open('GET', url, true); request.timeout = 12000;
+  request.setRequestHeader('Accept', 'application/json'); request.setRequestHeader('X-Emby-Token', token);
+  request.setRequestHeader('Authorization', 'MediaBrowser Client="Nexus Media", Device="Android", DeviceId="nexus-media-home", Version="1.0", Token="' + token + '"');
+  request.onload = () => { try { const data = request.responseText ? JSON.parse(request.responseText) : {}; if (request.status < 200 || request.status >= 300) reject(new Error('HTTP ' + request.status)); else resolve(data); } catch (error) { reject(error); } };
+  request.onerror = () => reject(new Error('Falha de rede')); request.ontimeout = () => reject(new Error('Tempo limite')); request.send();
+});
 
 
 const categories = [
@@ -32,12 +40,60 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   const styles = createStyles(theme);
   const palette = { ...theme, textDim: theme.textDim || theme.textMuted || '#64748B', hero: theme.surfaceAlt, nav: theme.surface };
   const [query, setQuery] = useState('');
+  const [homeItems, setHomeItems] = useState<JellyfinHomeItem[]>([]);
+  const [homeLoading, setHomeLoading] = useState(false);
+  const [homeError, setHomeError] = useState('');
+  const [selectedSearchTitle, setSelectedSearchTitle] = useState('');
+  const [youtubeChannelCount] = useState(() => { try { const raw = getAppMeta('nexus_pocket_tube_channels_v1'); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed.length : 0; } catch { return 0; } });
   const [library, setLibrary] = useState<MediaItem[]>(readLibrary);
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState('Filmes');
   const [newDescription, setNewDescription] = useState('');
   const [newUrl, setNewUrl] = useState('');
 
+  useEffect(() => {
+    let active = true;
+    const loadHomeLibrary = async () => {
+      let config: any = null;
+      try { const raw = getAppMeta('nexus_jellyfin_config'); config = raw ? JSON.parse(raw) : null; } catch {}
+      if (!config?.url || !config?.userId || !config?.token) { setHomeItems([]); return; }
+      setHomeLoading(true); setHomeError('');
+      try {
+        const params = 'Recursive=true&IncludeItemTypes=Movie,Series&Fields=Genres,ProductionYear,CommunityRating&EnableImageTypes=Primary&ImageTypeLimit=1&SortBy=DateCreated&SortOrder=Descending&Limit=100';
+        const data = await mediaRequest(config.url.replace(/\\/+$/, '') + '/Users/' + encodeURIComponent(config.userId) + '/Items?' + params, config.token);
+        if (active) setHomeItems(Array.isArray(data.Items) ? data.Items : []);
+      } catch { if (active) setHomeError('Não foi possível carregar a biblioteca Jellyfin. Confira a conexão na opção Buscar.'); }
+      finally { if (active) setHomeLoading(false); }
+    };
+    if (section === 'home') loadHomeLibrary();
+    return () => { active = false; };
+  }, [section, jellyfinConnected]);
+
+  const openJellyfinItem = (item: JellyfinHomeItem) => { setSelectedSearchTitle(item.Name); setSection('search'); };
+  const getHomeImage = (item: JellyfinHomeItem) => {
+    try { const raw = getAppMeta('nexus_jellyfin_config'); const config = raw ? JSON.parse(raw) : null; return config?.url && config?.token && item.ImageTags?.Primary ? config.url.replace(/\\/+$/, '') + '/Items/' + item.Id + '/Images/Primary?maxWidth=320&tag=' + encodeURIComponent(item.ImageTags.Primary) + '&api_key=' + encodeURIComponent(config.token) : ''; } catch { return ''; }
+  };
+  const animeItems = homeItems.filter(item => item.Type === 'Series' && ((item.Genres || []).some(g => /anime|animação/i.test(g)) || /anime|naruto|one piece|dragon ball|jujutsu|demon slayer/i.test(item.Name)));
+  const novelaItems = homeItems.filter(item => item.Type === 'Series' && ((item.Genres || []).some(g => /soap|telenovela|novela/i.test(g)) || /novela|capítulo/i.test(item.Name)));
+  const movieItems = homeItems.filter(item => item.Type === 'Movie');
+  const seriesItems = homeItems.filter(item => item.Type === 'Series' && !animeItems.includes(item) && !novelaItems.includes(item));
+  const posterSection = (title: string, icon: string, items: JellyfinHomeItem[], emptyText: string) => (
+    <View style={{ marginBottom: 22 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 11 }}>
+        <Text style={{ color: palette.text, fontSize: 15, fontWeight: '900' }}>{icon}  {title}</Text>
+        <TouchableOpacity onPress={() => { setSelectedSearchTitle(''); setSection('search'); }}><Text style={{ color: palette.textDim, fontSize: 11, fontWeight: '700' }}>Ver biblioteca ›</Text></TouchableOpacity>
+      </View>
+      {items.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+        {items.slice(0, 12).map(item => { const image = getHomeImage(item); return <TouchableOpacity key={item.Id} onPress={() => openJellyfinItem(item)} style={{ width: 112 }} activeOpacity={0.85}>
+          <View style={{ width: 112, height: 158, borderRadius: 11, overflow: 'hidden', backgroundColor: '#F1F2F4', borderWidth: 1, borderColor: palette.border, alignItems: 'center', justifyContent: 'center' }}>
+            {image ? <Image source={{ uri: image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <Text style={{ fontSize: 30 }}>{icon}</Text>}
+          </View>
+          <Text numberOfLines={2} style={{ color: palette.text, fontSize: 11, fontWeight: '700', marginTop: 6 }}>{item.Name}</Text>
+          <Text style={{ color: palette.textDim, fontSize: 9, marginTop: 2 }}>{item.ProductionYear || item.Type === 'Series' ? (item.ProductionYear || 'Série') : 'Filme'}</Text>
+        </TouchableOpacity>; })}
+      </ScrollView> : <View style={{ padding: 14, borderRadius: 12, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border }}><Text style={{ color: palette.textDim, fontSize: 11 }}>{emptyText}</Text></View>}
+    </View>
+  );
   const persist = (items: MediaItem[]) => { setLibrary(items); setAppMeta('nexus_media_library', JSON.stringify(items)); };
   const results = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('pt-BR');
@@ -101,7 +157,34 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
       <View style={[styles.content, { backgroundColor: palette.bg }]}>
 
 
-        {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} />}
+        {section === 'home' && <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 28 }}>
+          <View style={{ marginBottom: 18 }}>
+            <Text style={{ color: palette.text, fontSize: 21, fontWeight: '900' }}>O que vamos assistir?</Text>
+            <Text style={{ color: palette.textDim, fontSize: 11, marginTop: 4 }}>Sua central de entretenimento</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 13, paddingHorizontal: 12, marginTop: 13 }}>
+              <Text style={{ color: '#64748B', fontSize: 17, marginRight: 8 }}>⌕</Text>
+              <TextInput value={query} onChangeText={setQuery} onSubmitEditing={() => { setSelectedSearchTitle(query.trim()); setSection('search'); }} returnKeyType="search" placeholder="Buscar filmes, séries, canais..." placeholderTextColor="#94A3B8" style={{ flex: 1, color: '#111827', paddingVertical: 12, fontSize: 13 }} />
+              <TouchableOpacity onPress={() => { setSelectedSearchTitle(query.trim()); setSection('search'); }}><Text style={{ color: '#111827', fontWeight: '800', fontSize: 12 }}>Buscar</Text></TouchableOpacity>
+            </View>
+          </View>
+          <TouchableOpacity onPress={() => setSection('live')} activeOpacity={0.88} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: palette.border, borderRadius: 15, padding: 15, marginBottom: 22 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ fontSize: 25, marginRight: 12 }}>📡</Text><View style={{ flex: 1 }}><Text style={{ color: palette.text, fontSize: 15, fontWeight: '900' }}>TV AO VIVO</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 3 }}>Abra seus canais e listas de transmissão</Text></View><Text style={{ color: palette.text, fontSize: 21 }}>›</Text></View>
+            <View style={{ backgroundColor: '#F3F4F6', borderRadius: 9, padding: 9, marginTop: 12 }}><Text style={{ color: '#374151', fontSize: 10, fontWeight: '700' }}>Assistir canais e programação</Text></View>
+          </TouchableOpacity>
+          {homeLoading && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}><ActivityIndicator color={palette.accent} /><Text style={{ color: palette.textDim, fontSize: 11, marginLeft: 8 }}>Carregando Jellyfin…</Text></View>}
+          {!!homeError && <Text style={{ color: palette.textDim, fontSize: 11, marginBottom: 14 }}>{homeError}</Text>}
+          {!jellyfinConnected && <View style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 12, padding: 13, marginBottom: 18, backgroundColor: palette.surface }}><Text style={{ color: palette.text, fontSize: 12, fontWeight: '800' }}>Conecte seu Jellyfin</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 4, lineHeight: 15 }}>Filmes, séries, animes e novelas aparecerão aqui depois de conectar seu servidor.</Text><TouchableOpacity onPress={() => { setOpenJellyfinConfig(true); setSelectedSearchTitle(''); setSection('search'); }} style={{ marginTop: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#111827', fontSize: 10, fontWeight: '800' }}>Conectar Jellyfin</Text></TouchableOpacity></View>}
+          {posterSection('FILMES', '🎬', movieItems, 'Os filmes da sua biblioteca Jellyfin aparecerão aqui.')}
+          {posterSection('SÉRIES', '📺', seriesItems, 'As séries da sua biblioteca Jellyfin aparecerão aqui.')}
+          {posterSection('ANIMES', '🍥', animeItems, 'Animes identificados por gênero ou nome aparecerão aqui.')}
+          {posterSection('NOVELAS', '🎭', novelaItems, 'Novelas identificadas por gênero ou nome aparecerão aqui.')}
+          <TouchableOpacity onPress={() => setSection('youtube')} activeOpacity={0.88} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: palette.border, borderRadius: 15, padding: 15, marginBottom: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ fontSize: 25, marginRight: 12 }}>▶️</Text><View style={{ flex: 1 }}><Text style={{ color: palette.text, fontSize: 15, fontWeight: '900' }}>YOUTUBE • ESTILO TV</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 3 }}>{youtubeChannelCount} canais inscritos salvos no PocketTube</Text></View><Text style={{ color: palette.text, fontSize: 21 }}>›</Text></View>
+            <Text style={{ color: palette.textDim, fontSize: 10, marginTop: 10 }}>Canais, vídeos recentes, feeds e playlists</Text>
+          </TouchableOpacity>
+        </ScrollView>}
+
+        {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} initialQuery={selectedSearchTitle} />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
           <Text style={styles.pageTitle}>Busca do Nexus Media</Text><Text style={styles.pageCopy}>Pesquise nos itens que você já adicionou à sua biblioteca. A busca em catálogos externos será conectada nas próximas etapas.</Text>
           <TextInput value={query} onChangeText={setQuery} placeholder="Ex.: Interestelar, Naruto, novela..." placeholderTextColor={theme.textDim} style={styles.input} />
