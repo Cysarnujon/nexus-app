@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -133,6 +133,15 @@ export default function HomeSearchView({
   const [selectedSourceId, setSelectedSourceId] = useState<string>('google');
   const [query, setQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const searchPillRef = useRef<View>(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 16, width: 320 });
+
+  const openSourceDropdown = () => {
+    searchPillRef.current?.measureInWindow((x, y, width, height) => {
+      setDropdownPosition({ top: y + height + 6, left: x, width });
+      setDropdownOpen(true);
+    });
+  };
   const [selectedSavedTag, setSelectedSavedTag] = useState<string>('all');
 
   const [addSourceVisible, setAddSourceVisible] = useState(false);
@@ -315,6 +324,8 @@ export default function HomeSearchView({
       <View style={styles.searchSection}>
       <View style={styles.searchAnchor}>
       <View
+        ref={searchPillRef}
+        collapsable={false}
         style={[
           styles.searchPill,
           {
@@ -351,7 +362,7 @@ export default function HomeSearchView({
             styles.sourcePillBtn,
             { backgroundColor: theme.surfaceAlt },
           ]}
-          onPress={() => setDropdownOpen((o) => !o)}
+          onPress={() => dropdownOpen ? setDropdownOpen(false) : openSourceDropdown()}
         >
           <Text style={[styles.sourcePillIcon, { color: theme.accent }]}>
             {selectedSource.icon}
@@ -362,97 +373,94 @@ export default function HomeSearchView({
         </TouchableOpacity>
       </View>
 
-      {dropdownOpen && (
-        <View
-          style={[
-            styles.dropdownCard,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
-        >
-          <ScrollView
-            style={[styles.sourceOptionsScroll, { height: Math.min(allSources.length * 48, 230) }]}
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="always"
-            showsVerticalScrollIndicator
-            scrollEnabled={allSources.length > 5}
-            directionalLockEnabled
-          >
-            {allSources.map((src) => {
-              const active = src.id === selectedSource.id;
-              return (
-                <View
-                  key={src.id}
-                  style={[
-                    styles.dropdownRow,
-                    active && {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(99, 102, 241, 0.2)'
-                        : 'rgba(99, 102, 241, 0.12)',
-                    },
-                  ]}
-                >
-                  <TouchableOpacity
-                    style={styles.dropdownItemTouch}
-                    onPress={() => {
-                      setSelectedSourceId(src.id);
-                      setDropdownOpen(false);
-                    }}
-                  >
-                    <Text style={[styles.dropdownIcon, { color: theme.accent }]}>
-                      {src.icon}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.dropdownLabel,
-                        { color: theme.text },
-                        active && { fontWeight: '800' },
-                      ]}
-                    >
-                      {src.name}
-                    </Text>
-                  </TouchableOpacity>
-
-                  {src.isCustom && (
-                    <TouchableOpacity
-                      onPress={() => {
-                        if (selectedSourceId === src.id) {
-                          setSelectedSourceId('google');
-                        }
-                        onDeleteCustomSource(src.id);
-                      }}
-                      style={{ paddingHorizontal: 8 }}
-                    >
-                      <Text style={{ color: '#F87171', fontSize: 12 }}>✕</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              );
-            })}
-          </ScrollView>
-
-          <View
-            style={[styles.dropdownDivider, { backgroundColor: theme.border }]}
-          />
-
+      <Modal
+        visible={dropdownOpen}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={() => setDropdownOpen(false)}
+      >
+        <View style={styles.sourceModalRoot}>
           <TouchableOpacity
-            style={styles.addSourceRow}
-            onPress={() => {
-              setDropdownOpen(false);
-              setAddSourceVisible(true);
-            }}
+            activeOpacity={1}
+            style={styles.sourceModalBackdrop}
+            onPress={() => setDropdownOpen(false)}
+          />
+          <View
+            style={[
+              styles.dropdownCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                top: dropdownPosition.top,
+                left: dropdownPosition.left,
+                width: dropdownPosition.width,
+              },
+            ]}
           >
-            <Text style={{ color: theme.accent, fontSize: 17, fontWeight: '700' }}>
-              ⊕
-            </Text>
-            <Text style={{ color: theme.accent, fontSize: 14, fontWeight: '700' }}>
-              Adicionar nova fonte
-            </Text>
-          </TouchableOpacity>
+            <ScrollView
+              style={[styles.sourceOptionsScroll, { height: Math.min(allSources.length * 48, 230) }]}
+              contentContainerStyle={{ flexGrow: 0 }}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="always"
+              showsVerticalScrollIndicator
+              scrollEnabled={allSources.length > 5}
+              directionalLockEnabled
+              bounces={false}
+            >
+              {allSources.map((src) => {
+                const active = src.id === selectedSource.id;
+                return (
+                  <View
+                    key={src.id}
+                    style={[
+                      styles.dropdownRow,
+                      active && {
+                        backgroundColor: theme.isDark
+                          ? 'rgba(99, 102, 241, 0.2)'
+                          : 'rgba(99, 102, 241, 0.12)',
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      style={styles.dropdownItemTouch}
+                      onPress={() => {
+                        setSelectedSourceId(src.id);
+                        setDropdownOpen(false);
+                      }}
+                    >
+                      <Text style={[styles.dropdownIcon, { color: theme.accent }]}>{src.icon}</Text>
+                      <Text style={[styles.dropdownLabel, { color: theme.text }, active && { fontWeight: '800' }]}>{src.name}</Text>
+                    </TouchableOpacity>
+                    {src.isCustom && (
+                      <TouchableOpacity
+                        onPress={() => {
+                          if (selectedSourceId === src.id) setSelectedSourceId('google');
+                          onDeleteCustomSource(src.id);
+                        }}
+                        style={{ paddingHorizontal: 8 }}
+                      >
+                        <Text style={{ color: '#F87171', fontSize: 12 }}>✕</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })}
+            </ScrollView>
+            <View style={[styles.dropdownDivider, { backgroundColor: theme.border }]} />
+            <TouchableOpacity
+              style={styles.addSourceRow}
+              onPress={() => {
+                setDropdownOpen(false);
+                setAddSourceVisible(true);
+              }}
+            >
+              <Text style={{ color: theme.accent, fontSize: 17, fontWeight: '700' }}>⊕</Text>
+              <Text style={{ color: theme.accent, fontSize: 14, fontWeight: '700' }}>Adicionar nova fonte</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      )}
+      </Modal>
 
       </View>
       </View>
@@ -748,9 +756,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
   },
+  sourceModalRoot: {
+    flex: 1,
+  },
+  sourceModalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'transparent',
+  },
   dropdownCard: {
     position: 'absolute',
-    top: '100%',
     left: 0,
     right: 0,
     zIndex: 50,
