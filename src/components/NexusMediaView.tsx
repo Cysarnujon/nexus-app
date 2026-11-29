@@ -45,6 +45,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [homeError, setHomeError] = useState('');
   const [selectedSearchTitle, setSelectedSearchTitle] = useState('');
   const [selectedMediaCategory, setSelectedMediaCategory] = useState<'Todos' | 'Filmes' | 'Séries' | 'Animes' | 'Novelas'>('Todos');
+  const [homeSelection, setHomeSelection] = useState<'Filmes' | 'Séries' | 'Animes' | 'Novelas' | 'live' | 'youtube' | null>(null);
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [mediaPickerLabel, setMediaPickerLabel] = useState('Escolher conteúdo');
   const [youtubeChannelCount] = useState(() => { try { const raw = getAppMeta('nexus_pocket_tube_channels_v1'); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed.length : 0; } catch { return 0; } });
@@ -159,8 +160,8 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
       <View style={[styles.content, { backgroundColor: palette.bg }]}>
 
 
-        {section === 'home' && <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 28 }}>
-          <View style={{ marginBottom: 18 }}>
+        {section === 'home' && <View style={{ flex: 1 }}>
+          <View style={{ marginBottom: 12 }}>
             <Text style={{ color: palette.text, fontSize: 21, fontWeight: '900' }}>O que você quer assistir?</Text>
             <Text style={{ color: palette.textDim, fontSize: 11, marginTop: 4 }}>Pesquise ou escolha uma categoria na barra</Text>
             <View style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 13, marginTop: 13, overflow: 'hidden' }}>
@@ -174,12 +175,12 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
               </View>
               {mediaPickerOpen && <View style={{ borderTopWidth: 1, borderTopColor: '#E5E7EB', padding: 8, backgroundColor: '#FFFFFF' }}>
                 {[
-                  { label: 'TV ao vivo', icon: '📡', action: () => { setMediaPickerLabel('TV ao vivo'); setSection('live'); } },
-                  { label: 'Filmes', icon: '🎬', action: () => { setMediaPickerLabel('Filmes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Filmes'); setSection('home'); } },
-                  { label: 'Séries', icon: '📺', action: () => { setMediaPickerLabel('Séries'); setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setSection('home'); } },
-                  { label: 'Animes', icon: '🍥', action: () => { setMediaPickerLabel('Animes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setSection('home'); } },
-                  { label: 'Novelas', icon: '🎭', action: () => { setMediaPickerLabel('Novelas'); setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setSection('home'); } },
-                  { label: 'YouTube Pocket', icon: '▶️', action: () => { setMediaPickerLabel('YouTube Pocket'); setSection('youtube'); } },
+                  { label: 'TV ao vivo', icon: '📡', action: () => { setMediaPickerLabel('TV ao vivo'); setHomeSelection('live'); setSection('home'); } },
+                  { label: 'Filmes', icon: '🎬', action: () => { setMediaPickerLabel('Filmes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Filmes'); setHomeSelection('Filmes'); setSection('home'); } },
+                  { label: 'Séries', icon: '📺', action: () => { setMediaPickerLabel('Séries'); setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setHomeSelection('Séries'); setSection('home'); } },
+                  { label: 'Animes', icon: '🍥', action: () => { setMediaPickerLabel('Animes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setHomeSelection('Animes'); setSection('home'); } },
+                  { label: 'Novelas', icon: '🎭', action: () => { setMediaPickerLabel('Novelas'); setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setHomeSelection('Novelas'); setSection('home'); } },
+                  { label: 'YouTube Pocket', icon: '▶️', action: () => { setMediaPickerLabel('YouTube Pocket'); setHomeSelection('youtube'); setSection('home'); } },
                 ].map(item => <TouchableOpacity key={item.label} onPress={() => { item.action(); setMediaPickerOpen(false); }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 9, borderRadius: 8 }}>
                   <Text style={{ width: 30, fontSize: 17 }}>{item.icon}</Text>
                   <Text style={{ color: '#111827', fontSize: 12, fontWeight: '700' }}>{item.label}</Text>
@@ -187,14 +188,19 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
               </View>}
             </View>
           </View>
-          {homeLoading && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}><ActivityIndicator color={palette.accent} /><Text style={{ color: palette.textDim, fontSize: 11, marginLeft: 8 }}>Carregando Jellyfin…</Text></View>}
-          {!!homeError && <Text style={{ color: palette.textDim, fontSize: 11, marginBottom: 14 }}>{homeError}</Text>}
-          {!jellyfinConnected && <View style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 12, padding: 13, marginBottom: 18, backgroundColor: palette.surface }}><Text style={{ color: palette.text, fontSize: 12, fontWeight: '800' }}>Conecte seu Jellyfin</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 4, lineHeight: 15 }}>Filmes, séries, animes e novelas aparecerão aqui depois de conectar seu servidor.</Text><TouchableOpacity onPress={() => { setOpenJellyfinConfig(true); setSelectedSearchTitle(''); setSection('search'); }} style={{ marginTop: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#111827', fontSize: 10, fontWeight: '800' }}>Conectar Jellyfin</Text></TouchableOpacity></View>}
-          {(!selectedMediaCategory || selectedMediaCategory === 'Todos' || selectedMediaCategory === 'Filmes') && posterSection('FILMES', '🎬', movieItems, 'Os filmes da sua biblioteca Jellyfin aparecerão aqui.')}
-          {(!selectedMediaCategory || selectedMediaCategory === 'Todos' || selectedMediaCategory === 'Séries') && posterSection('SÉRIES', '📺', seriesItems, 'As séries da sua biblioteca Jellyfin aparecerão aqui.')}
-          {(!selectedMediaCategory || selectedMediaCategory === 'Todos' || selectedMediaCategory === 'Animes') && posterSection('ANIMES', '🍥', animeItems, 'Animes identificados por gênero ou nome aparecerão aqui.')}
-          {(!selectedMediaCategory || selectedMediaCategory === 'Todos' || selectedMediaCategory === 'Novelas') && posterSection('NOVELAS', '🎭', novelaItems, 'Novelas identificadas por gênero ou nome aparecerão aqui.')}
-        </ScrollView>}
+
+          {homeSelection === 'live' && <View style={{ flex: 1, minHeight: 0 }}><NexusLiveTV theme={theme} /></View>}
+          {homeSelection === 'youtube' && <View style={{ flex: 1, minHeight: 0 }}><NexusPocketTube theme={theme} /></View>}
+          {(homeSelection === 'Filmes' || homeSelection === 'Séries' || homeSelection === 'Animes' || homeSelection === 'Novelas') && <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+            {homeLoading && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}><ActivityIndicator color={palette.accent} /><Text style={{ color: palette.textDim, fontSize: 11, marginLeft: 8 }}>Carregando Jellyfin…</Text></View>}
+            {!!homeError && <Text style={{ color: palette.textDim, fontSize: 11, marginBottom: 14 }}>{homeError}</Text>}
+            {!jellyfinConnected && <View style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 12, padding: 13, marginBottom: 18, backgroundColor: palette.surface }}><Text style={{ color: palette.text, fontSize: 12, fontWeight: '800' }}>Conecte seu Jellyfin</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 4, lineHeight: 15 }}>Conecte seu servidor para exibir o catálogo.</Text><TouchableOpacity onPress={() => { setOpenJellyfinConfig(true); setSelectedSearchTitle(''); setSection('search'); }} style={{ marginTop: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#111827', fontSize: 10, fontWeight: '800' }}>Conectar Jellyfin</Text></TouchableOpacity></View>}
+            {homeSelection === 'Filmes' && posterSection('FILMES', '🎬', movieItems, 'Os filmes da sua biblioteca Jellyfin aparecerão aqui.')}
+            {homeSelection === 'Séries' && posterSection('SÉRIES', '📺', seriesItems, 'As séries da sua biblioteca Jellyfin aparecerão aqui.')}
+            {homeSelection === 'Animes' && posterSection('ANIMES', '🍥', animeItems, 'Animes identificados por gênero ou nome aparecerão aqui.')}
+            {homeSelection === 'Novelas' && posterSection('NOVELAS', '🎭', novelaItems, 'Novelas identificadas por gênero ou nome aparecerão aqui.')}
+          </ScrollView>}
+        </View>}
 
         {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} initialQuery={selectedSearchTitle} initialCategory={selectedMediaCategory} />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
@@ -211,8 +217,6 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
         </ScrollView>}
 
         {section === 'journey' && <NexusWatchTracker theme={theme} />}
-        {section === 'live' && <NexusLiveTV theme={theme} />}
-        {section === 'youtube' && <NexusPocketTube theme={theme} />}
 
         {section === 'library' && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
           <Text style={styles.pageTitle}>Minha biblioteca</Text><Text style={styles.pageCopy}>Cadastre e organize mídias pessoais. Os dados ficam salvos no aparelho, mesmo ao fechar o aplicativo.</Text>
