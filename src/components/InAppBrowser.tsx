@@ -412,7 +412,7 @@ export default function InAppBrowser({
                     );
                   }}
                 >
-                  <Text style={{ color: '#38BDF8', fontSize: 13, fontWeight: '700' }}>
+                  <Text style={{ color: '#000000', fontSize: 13, fontWeight: '700' }}>
                     🌐 Abrir este link no navegador agora
                   </Text>
                 </TouchableOpacity>
@@ -437,7 +437,7 @@ export default function InAppBrowser({
               />
 
               <Text
-                style={{ color: '#38BDF8', fontSize: 11, marginBottom: 12 }}
+                style={{ color: '#000000', fontSize: 11, marginBottom: 12 }}
                 numberOfLines={2}
               >
                 {linkUrl}
@@ -452,7 +452,7 @@ export default function InAppBrowser({
                   {
                     backgroundColor: theme.bg,
                     borderColor: theme.border,
-                    color: '#A855F7',
+                    color: '#000000',
                     fontWeight: '700',
                   },
                 ]}
@@ -700,13 +700,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   tagChip: {
-    backgroundColor: '#2E1065',
+    backgroundColor: '#F3F4F6',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 16,
   },
   tagChipText: {
-    color: '#D8B4FE',
+    color: '#000000',
     fontSize: 11,
     fontWeight: '600',
   },
