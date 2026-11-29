@@ -20,6 +20,28 @@ const readConfig = (): ServerConfig => {
   try { const raw=getAppMeta('nexus_jellyfin_config'); const parsed=raw?JSON.parse(raw):null; return parsed&&parsed.url&&parsed.userId&&parsed.token?parsed:{url:'',userId:'',token:'',username:''}; }
   catch { return {url:'',userId:'',token:'',username:''}; }
 };
+
+type JellyfinHttpResponse = { status: number; data: any };
+const jellyfinRequest = (url: string, method: 'GET' | 'POST', headers: Record<string, string>, body?: string): Promise<JellyfinHttpResponse> =>
+  new Promise((resolve, reject) => {
+    // XMLHttpRequest usa a camada nativa de rede do Android no React Native,
+    // evitando o caminho de fetch que apresentava falha na conexão Jellyfin.
+    const request = new XMLHttpRequest();
+    request.open(method, url, true);
+    request.timeout = 10000;
+    Object.entries(headers).forEach(([key, value]) => request.setRequestHeader(key, value));
+    request.onload = () => {
+      let data: any = null;
+      try { data = request.responseText ? JSON.parse(request.responseText) : null; }
+      catch { reject(new Error('O Jellyfin retornou uma resposta inválida.')); return; }
+      resolve({ status: request.status, data });
+    };
+    request.onerror = () => reject(new Error('Falha de rede ao acessar o servidor Jellyfin. Confira se o endereço está acessível pelo celular.'));
+    request.ontimeout = () => reject(new Error('Tempo limite de conexão esgotado. Confira o endereço e se o servidor Jellyfin está ligado.'));
+    request.onabort = () => reject(new Error('Conexão com o Jellyfin cancelada.'));
+    request.send(body ?? null);
+  });
+
 const readJourney = (): any[] => { try { const v=getAppMeta('nexus_media_journey'); const p=v?JSON.parse(v):[]; return Array.isArray(p)?p:[]; } catch { return []; } };
 const cleanUrl = (value: string) => {
   let input = value.trim().replace(/^["']|["']$/g, '').trim();
@@ -68,7 +90,8 @@ const authHeader = (token:string) => 'MediaBrowser Client="TvCanaisApp", Device=
 
 export default function NexusUniversalSearch({ theme, openConfigOnMount = false }: { theme: MediaTheme; openConfigOnMount?: boolean }) {
   const styles = createStyles(theme);
-  const saved=readConfig();
+  const savedRaw=readConfig();
+  const saved={...savedRaw,url:cleanUrl(savedRaw.url)};
   const [serverUrl,setServerUrl]=useState(saved.url);
   const [username,setUsername]=useState(saved.username);
   const [password,setPassword]=useState('');
@@ -90,9 +113,9 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false 
     if(!username.trim()||!password){Alert.alert('Dados incompletos','Informe seu usuário e sua senha do Jellyfin.');return;}
     setLoading(true);
     try{
-      const response=await fetch(url+'/Users/AuthenticateByName',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0"','X-Emby-Authorization':'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0"'},body:JSON.stringify({Username:username.trim(),Pw:password})});
-      if(!response.ok) throw new Error(response.status===401?'Usuário ou senha incorretos.':'O Jellyfin respondeu com HTTP '+response.status+'. Confira o endereço e se o servidor está acessível.');
-      const data=await response.json();
+      const response=await jellyfinRequest(url+'/Users/AuthenticateByName','POST',{'Content-Type':'application/json','Authorization':'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0"','X-Emby-Authorization':'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0"'},JSON.stringify({Username:username.trim(),Pw:password}));
+      if(response.status<200||response.status>=300) throw new Error(response.status===401?'Usuário ou senha incorretos.':'O Jellyfin respondeu com HTTP '+response.status+'. Confira o endereço e se o servidor está acessível.');
+      const data=response.data;
       if(!data.AccessToken||!data.User?.Id) throw new Error('O servidor não retornou um token de acesso válido.');
       const next={url,userId:data.User.Id,token:data.AccessToken,username:username.trim()};
       setAppMeta('nexus_jellyfin_config',JSON.stringify(next));
@@ -118,10 +141,10 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false 
     try{
       const types=filter==='Filmes'?'Movie':filter==='Séries'?'Series':filter==='Episódios'?'Episode':'Movie,Series,Episode';
       const params='Recursive=true&SearchTerm='+encodeURIComponent(query.trim())+'&IncludeItemTypes='+encodeURIComponent(types)+'&Fields=Overview,Genres,DateCreated,ProviderIds&ImageTypeLimit=1&EnableImageTypes=Primary,Backdrop&Limit=60';
-      const response=await fetch(config.url+'/Users/'+encodeURIComponent(config.userId)+'/Items?'+params,{headers:{'Authorization':authHeader(config.token),'X-Emby-Token':config.token,'X-Emby-Authorization':authHeader(config.token),Accept:'application/json'}});
+      const response=await jellyfinRequest(config.url+'/Users/'+encodeURIComponent(config.userId)+'/Items?'+params,'GET',{'Authorization':authHeader(config.token),'X-Emby-Token':config.token,'X-Emby-Authorization':authHeader(config.token),Accept:'application/json'});
       if(response.status===401||response.status===403) throw new Error('A sessão do Jellyfin expirou ou não tem permissão. Desconecte e conecte novamente.');
-      if(!response.ok) throw new Error('Erro ao consultar a biblioteca (HTTP '+response.status+').');
-      const data=await response.json();
+      if(response.status<200||response.status>=300) throw new Error('Erro ao consultar a biblioteca (HTTP '+response.status+').');
+      const data=response.data;
       setResults(Array.isArray(data.Items)?data.Items:[]);
     }catch(e:any){Alert.alert('Falha na busca',e?.message||'Verifique se o servidor está online.');setResults([]);}
     finally{setLoading(false);}
