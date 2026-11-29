@@ -27,6 +27,7 @@ const readLibrary = (): MediaItem[] => {
 export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [section, setSection] = useState<'home' | 'search' | 'addons' | 'library' | 'journey' | 'live' | 'youtube'>('home');
   const [openJellyfinConfig, setOpenJellyfinConfig] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const jellyfinConnected = (() => { try { const raw = getAppMeta('nexus_jellyfin_config'); const value = raw ? JSON.parse(raw) : null; return !!(value?.url && value?.userId && value?.token); } catch { return false; } })();
   const styles = createStyles(theme);
   const palette = { ...theme, textDim: theme.textDim || theme.textMuted || '#64748B', hero: theme.surfaceAlt, nav: theme.surface };
@@ -78,27 +79,31 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
       <View style={[styles.header, { backgroundColor: palette.bg, borderBottomColor: palette.border }]}>
         <TouchableOpacity onPress={onBackHome} style={styles.back}><Text style={[styles.backText, { color: palette.accent }]}>‹  Nexus</Text></TouchableOpacity>
         <View style={{ flex: 1 }}><Text style={[styles.brand, { color: palette.text }]}>NEXUS <Text style={{ color: palette.accent }}>MEDIA</Text></Text><Text style={[styles.tagline, { color: palette.textDim }]}>SEU UNIVERSO DE ENTRETENIMENTO</Text></View>
-
+        <TouchableOpacity onPress={() => setMenuOpen(v => !v)} style={styles.topMenuButton}><Text style={styles.topMenuButtonText}>{menuOpen ? '✕ Fechar' : '☰ Menu'}</Text></TouchableOpacity>
       </View>
+      {menuOpen && <View style={[styles.topMenu, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Text style={[styles.topMenuHeading, { color: palette.textDim }]}>NAVEGAR NO NEXUS MEDIA</Text>
+        {[
+          { label: 'Filmes', icon: '🎬', action: () => { setQuery('Filmes'); setSection('search'); } },
+          { label: 'Séries', icon: '📺', action: () => { setQuery('Séries'); setSection('search'); } },
+          { label: 'Animes', icon: '🍥', action: () => { setQuery('Animes'); setSection('search'); } },
+          { label: 'Novelas', icon: '🎭', action: () => { setQuery('Novelas'); setSection('search'); } },
+          { label: 'TV ao vivo', icon: '📡', action: () => setSection('live') },
+          { label: 'Música', icon: '🎵', action: () => { setQuery('Música'); setSection('search'); } },
+          { label: 'Buscar', icon: '⌕', action: () => setSection('search') },
+          { label: 'Central de add-ons Kodi', icon: '🧩', action: () => setSection('addons') },
+          { label: 'Servidor Jellyfin', icon: '🖥️', action: () => { setOpenJellyfinConfig(true); setSection('search'); } },
+          { label: 'Minha biblioteca', icon: '🗂️', action: () => setSection('library') },
+          { label: 'Minha Jornada', icon: '🎯', action: () => setSection('journey') },
+          { label: 'YouTube PocketTube', icon: '▶️', action: () => setSection('youtube') },
+        ].map(item => <TouchableOpacity key={item.label} onPress={() => { item.action(); setMenuOpen(false); }} style={[styles.topMenuItem, { borderBottomColor: palette.border }]}><Text style={styles.topMenuIcon}>{item.icon}</Text><Text style={[styles.topMenuLabel, { color: palette.text }]}>{item.label}</Text><Text style={{ color: palette.accent, fontSize: 20 }}>›</Text></TouchableOpacity>)}
+      </View>}
       <View style={[styles.content, { backgroundColor: palette.bg }]}>
-        {section === 'home' && <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
-          <View style={[styles.hero, { backgroundColor: palette.hero, borderColor: palette.border }]}>
-            <Text style={[styles.eyebrow, { color: palette.accent }]}>BEM-VINDO AO SEU CENTRO MULTIMÍDIA</Text>
-            <Text style={[styles.heroTitle, { color: palette.text }]}>Tudo o que você gosta. Em um só lugar.</Text>
-            <Text style={[styles.heroCopy, { color: palette.textDim }]}>Catálogos, bibliotecas pessoais, canais, música e suas fontes favoritas.</Text>
-            <TouchableOpacity onPress={() => setSection('search')} style={styles.searchButton}><Text style={styles.searchButtonText}>⌕  Buscar no Nexus Media</Text></TouchableOpacity>
-          </View>
-          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>EXPLORAR</Text><Text style={styles.sectionMeta}>CATEGORIAS</Text></View>
-          <View style={styles.grid}>{categories.map(item => <TouchableOpacity key={item.title} onPress={() => { if (item.title === 'TV ao vivo') setSection('live'); else { setQuery(item.title); setSection('search'); } }} style={[styles.category, { backgroundColor: palette.surface, borderColor: palette.border }]}><Text style={styles.categoryIcon}>{item.icon}</Text><Text style={[styles.categoryTitle, { color: palette.text }]}>{item.title}</Text><Text style={[styles.categorySub, { color: palette.textDim }]}>{item.subtitle}</Text></TouchableOpacity>)}</View>
-          <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>SUAS CONEXÕES</Text></View>
-          <TouchableOpacity onPress={() => setSection('addons')} style={[styles.connection, { backgroundColor: palette.surface, borderColor: palette.border }]}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🧩</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Central de add-ons Kodi</Text><Text style={styles.connectionSub}>Compatibilidade e gerenciamento de extensões</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => { setOpenJellyfinConfig(true); setSection('search'); }} style={[styles.connection, { backgroundColor: palette.surface, borderColor: palette.border }]}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🖥️</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Servidor Jellyfin</Text><Text style={styles.connectionSub}>{jellyfinConnected ? 'Conectado • Gerenciar servidor e acesso' : 'Conectar endereço, usuário e senha do servidor'}</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSection('library')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🗂️</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Minha biblioteca</Text><Text style={styles.connectionSub}>{library.length} itens salvos neste aparelho</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSection('live')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>📡</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>TV ao Vivo</Text><Text style={styles.connectionSub}>Listas M3U públicas e guia de programação</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSection('journey')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🎯</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Minha Jornada</Text><Text style={styles.connectionSub}>Watchlist, progresso de episódios e avaliações</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSection('youtube')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>▶️</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>YouTube PocketTube</Text><Text style={styles.connectionSub}>Importe e organize suas inscrições do YouTube</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
-          <Text style={styles.footnote}>Sua biblioteca fica salva localmente no banco do Nexus. Integrações externas serão adicionadas em etapas.</Text>
-        </ScrollView>}
+        {section === 'home' && <View style={[styles.homeWelcome, { backgroundColor: palette.hero, borderColor: palette.border }]}>
+          <Text style={[styles.eyebrow, { color: palette.accent }]}>NEXUS MEDIA</Text>
+          <Text style={[styles.heroTitle, { color: palette.text }]}>Seu universo de entretenimento.</Text>
+          <Text style={[styles.heroCopy, { color: palette.textDim }]}>Toque no botão Menu, na parte superior, para acessar filmes, séries, animes, música, TV ao vivo e todas as suas ferramentas.</Text>
+        </View>}
 
         {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
@@ -138,7 +143,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
 }
 
 const createStyles = (theme: MediaTheme) => StyleSheet.create({
-  root: { flex: 1 }, header: { minHeight: 68, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: theme.border },
+  root: { flex: 1 }, topMenuButton: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border }, topMenuButtonText: { color: theme.text, fontSize: 12, fontWeight: '800' }, topMenu: { marginHorizontal: 12, marginTop: 8, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12, paddingTop: 12, maxHeight: 340 }, topMenuHeading: { fontSize: 9, fontWeight: '900', letterSpacing: 1, marginBottom: 5 }, topMenuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth }, topMenuIcon: { width: 30, fontSize: 17 }, topMenuLabel: { flex: 1, fontSize: 12, fontWeight: '700' }, homeWelcome: { margin: 16, padding: 20, borderRadius: 18, borderWidth: 1 }, header: { minHeight: 68, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: theme.border },
   back: { paddingRight: 12, paddingVertical: 8 }, backText: { color: theme.accent, fontSize: 14, fontWeight: '700' }, brand: { color: theme.text, fontSize: 19, fontWeight: '900', letterSpacing: 1.5 }, tagline: { color: theme.textDim, fontSize: 8, letterSpacing: 1.4, marginTop: 3 }, status: { color: theme.accent, fontSize: 12 },
   content: { flex: 1, paddingHorizontal: 16, paddingTop: 18 }, hero: { padding: 20, borderRadius: 20, backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border, marginBottom: 24 }, eyebrow: { color: theme.accent, fontSize: 9, fontWeight: '800', letterSpacing: 1.2 }, heroTitle: { color: theme.text, fontSize: 25, lineHeight: 31, fontWeight: '900', marginTop: 12 }, heroCopy: { color: theme.textMuted, fontSize: 13, lineHeight: 19, marginTop: 9 }, searchButton: { marginTop: 14, backgroundColor: theme.accent, padding: 13, borderRadius: 12, alignItems: 'center' }, searchButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, marginTop: 8 }, sectionTitle: { color: theme.textMuted, fontSize: 10, fontWeight: '900', letterSpacing: 1.3, marginBottom: 10 }, sectionMeta: { color: theme.textDim, fontSize: 9, letterSpacing: 1 }, grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 22 }, category: { width: '48.5%', backgroundColor: theme.surfaceAlt, borderColor: theme.border, borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 10, minHeight: 108 }, categoryIcon: { fontSize: 22, marginBottom: 8 }, categoryTitle: { color: theme.text, fontSize: 14, fontWeight: '800' }, categorySub: { color: theme.textDim, fontSize: 10, marginTop: 4 },
