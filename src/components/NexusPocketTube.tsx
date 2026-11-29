@@ -201,15 +201,130 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
       } finally { if (active) setLoading(false); }
     };
     load();
-    return (
+    return () => { active = false; };
+  }, [selected]);
+
+  useEffect(() => {
+    let active = true;
+    if (activeTab !== 'feeds') return () => { active = false; };
+    setFeedLoading(true); setFeedError('');
+    loadChannelsFeed(channels).then(items => { if (active) setFeedVideos(items); }).catch(() => { if (active) setFeedError('Não foi possível carregar o feed.'); }).finally(() => { if (active) setFeedLoading(false); });
+    return () => { active = false; };
+  }, [activeTab, channels]);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedGroup) { setGroupVideos([]); return () => { active = false; }; }
+    const groupChannels = channels.filter(channel => selectedGroup.channelIds.includes(channel.id));
+    setFeedLoading(true); setFeedError('');
+    loadChannelsFeed(groupChannels).then(items => { if (active) setGroupVideos(items); }).catch(() => { if (active) setFeedError('Não foi possível carregar o feed deste grupo.'); }).finally(() => { if (active) setFeedLoading(false); });
+    return () => { active = false; };
+  }, [selectedGroupId, groups, channels]);
+
+  const handleImport = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain', '*/*'], copyToCacheDirectory: true });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const csv = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.UTF8 });
+      const imported = importChannels(csv);
+      if (!imported.length) {
+        Alert.alert('CSV não reconhecido', 'Não encontrei IDs de canais. Selecione o arquivo subscriptions.csv do Google Takeout (Inscrições do YouTube).');
+        return;
+      }
+      const merged = [...channels];
+      const known = new Set(merged.map(item => item.id));
+      imported.forEach(item => { if (!known.has(item.id)) merged.push(item); });
+      saveChannels(merged);
+      Alert.alert('Importação concluída', imported.length + ' canais reconhecidos. Total salvo: ' + merged.length + '.');
+    } catch (err) {
+      Alert.alert('Falha na importação', 'Não consegui ler esse CSV. ' + String(err));
+    }
+  };
+
+  const renderFeed = (items: Video[]) => items.map(video => (
+    <TouchableOpacity key={video.id} style={styles.videoCard} activeOpacity={0.88} onPress={() => { setVideos(items); setPlayingTitle(video.title); setPlaying(video.id); }}>
+      <View style={styles.videoWideThumb}>
+        <Image source={{ uri: 'https://i.ytimg.com/vi/' + video.id + '/hqdefault.jpg' }} style={styles.videoThumbImage} resizeMode="cover" />
+        <View style={styles.playOverlay}><Text style={styles.playOverlayText}>▶</Text></View>
+      </View>
+      <View style={styles.videoInfo}>
+        <Text style={styles.videoTitle}>{video.title}</Text>
+        {!!video.channelTitle && <Text style={styles.muted}>{video.channelTitle}</Text>}
+        <Text style={styles.muted}>{video.published}</Text>
+      </View>
+    </TouchableOpacity>
+  ));
+
+  return (
     <View style={styles.root}>
       {playing ? <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.playingContent}>
         <TouchableOpacity onPress={() => setPlaying(null)} style={styles.back}><Text style={styles.backText}>‹  Voltar ao feed</Text></TouchableOpacity>
         <View style={styles.playerFullBleed}><YouTubePlayer videoId={playing} theme={theme} /></View>
         <Text style={styles.playingTitle}>{playingTitle || videos.find(video => video.id === playing)?.title || 'Vídeo do YouTube'}</Text>
+      </ScrollView> : selected ? <View style={{ flex: 1 }}>
+        <TouchableOpacity onPress={() => { setSelected(null); setVideos([]); }} style={styles.back}><Text style={styles.backText}>‹  Voltar aos canais</Text></TouchableOpacity>
+        <Text style={styles.title}>{selected.title}</Text>
+        {loading ? <ActivityIndicator color={theme.accent} style={{ marginTop: 30 }} /> : error ? <Text style={styles.empty}>{error}</Text> : videos.length ? <ScrollView>{renderFeed(videos)}</ScrollView> : <Text style={styles.empty}>Nenhum vídeo recente encontrado neste canal.</Text>}
+      </View> : selectedGroup ? <ScrollView keyboardShouldPersistTaps="handled">
+        <TouchableOpacity onPress={() => { setSelectedGroupId(null); setShowGroupChannels(false); }} style={styles.back}><Text style={styles.backText}>‹  Voltar aos grupos</Text></TouchableOpacity>
+        <Text style={styles.title}>▦ {selectedGroup.name}</Text>
+        <Text style={styles.subtitle}>{selectedGroup.channelIds.length} canais neste grupo · Feed exclusivo</Text>
+        <TouchableOpacity style={styles.secondaryButton} onPress={() => setShowGroupChannels(!showGroupChannels)}>
+          <Text style={styles.secondaryText}>{showGroupChannels ? 'Fechar canais' : '＋ Adicionar ou remover canais'}</Text>
+        </TouchableOpacity>
+        {showGroupChannels && <View style={styles.groupChannelPanel}>
+          <Text style={styles.sectionLabel}>SELECIONE OS CANAIS DESTE GRUPO</Text>
+          {channels.map(channel => {
+            const included = selectedGroup.channelIds.includes(channel.id);
+            return <TouchableOpacity key={channel.id} style={styles.channel} onPress={() => toggleGroupChannel(channel.id)}>
+              <View style={[styles.check, included && styles.checkActive]}><Text style={styles.checkText}>{included ? '✓' : '+'}</Text></View>
+              <Text style={[styles.videoTitle, { flex: 1 }]}>{channel.title}</Text>
+            </TouchableOpacity>;
+          })}
+          {!channels.length && <Text style={styles.empty}>Importe suas inscrições para adicionar canais.</Text>}
+        </View>}
+        <Text style={styles.sectionLabel}>FEED DO GRUPO</Text>
+        {feedLoading ? <ActivityIndicator color={theme.accent} style={{ marginTop: 24 }} /> : feedError ? <Text style={styles.empty}>{feedError}</Text> : groupVideos.length ? renderFeed(groupVideos) : <Text style={styles.empty}>{selectedGroup.channelIds.length ? 'Nenhum vídeo recente encontrado nos canais deste grupo.' : 'Adicione canais ao grupo para montar seu feed.'}</Text>}
       </ScrollView> : <ScrollView keyboardShouldPersistTaps="handled">
-        <Text style={styles.sectionLabel}>FEED DO YOUTUBE</Text>
-        {feedLoading ? <ActivityIndicator color={theme.accent} style={{ marginTop: 24 }} /> : feedError ? <Text style={styles.empty}>{feedError}</Text> : feedVideos.length ? renderFeed(feedVideos) : <Text style={styles.empty}>Nenhum vídeo no feed. Os canais inscritos precisam estar cadastrados nas configurações do Nexus.</Text>}
+        <Text style={styles.title}>▶ YouTube PocketTube</Text>
+        <Text style={styles.subtitle}>Organize suas inscrições em canais, feeds e grupos personalizados.</Text>
+        <View style={styles.tabs}>
+          {([{ id: 'channels', label: 'Canais' }, { id: 'feeds', label: 'Feeds' }, { id: 'groups', label: 'Grupos' }] as const).map(tab => (
+            <TouchableOpacity key={tab.id} style={[styles.tab, activeTab === tab.id && styles.tabActive]} onPress={() => { setActiveTab(tab.id); setSelectedGroupId(null); }}>
+              <Text style={[styles.tabText, activeTab === tab.id && styles.tabTextActive]}>{tab.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {activeTab === 'channels' ? <>
+          <TouchableOpacity style={styles.importButton} onPress={handleImport}><Text style={styles.importText}>＋ Importar inscrições do Google Takeout (CSV)</Text></TouchableOpacity>
+          <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal..." placeholderTextColor={theme.textDim} style={styles.input} />
+          <Text style={styles.count}>{channels.length} CANAIS SALVOS</Text>
+          {visibleChannels.slice(0, 80).map(channel => <TouchableOpacity key={channel.id} style={styles.channel} onPress={() => setSelected(channel)}>
+            <View style={styles.avatar}><Text style={{ color: theme.accent, fontWeight: '900' }}>▶</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.videoTitle}>{channel.title}</Text><Text style={styles.muted}>Abrir vídeos recentes</Text></View>
+            <Text style={styles.arrow}>›</Text>
+          </TouchableOpacity>)}
+          {visibleChannels.length > 80 && <Text style={styles.muted}>Mostrando os primeiros 80 resultados. Use a busca para localizar outros canais.</Text>}
+          {!visibleChannels.length && <Text style={styles.empty}>Importe o arquivo subscriptions.csv do Google Takeout para começar.</Text>}
+        </> : activeTab === 'feeds' ? <>
+          <Text style={styles.sectionLabel}>ÚLTIMOS VÍDEOS DAS SUAS INSCRIÇÕES</Text>
+          {feedLoading ? <ActivityIndicator color={theme.accent} style={{ marginTop: 24 }} /> : feedError ? <Text style={styles.empty}>{feedError}</Text> : feedVideos.length ? renderFeed(feedVideos) : <Text style={styles.empty}>Importe canais para montar seu feed geral.</Text>}
+          {channels.length > 25 && <Text style={styles.muted}>Para manter o app leve, o feed reúne os vídeos recentes dos primeiros 25 canais salvos.</Text>}
+        </> : <>
+          <Text style={styles.sectionLabel}>CRIAR NOVO GRUPO</Text>
+          <View style={styles.createGroupRow}>
+            <TextInput value={groupName} onChangeText={setGroupName} placeholder="Ex.: Beatmakers, Notícias, Humor..." placeholderTextColor={theme.textDim} style={[styles.input, { flex: 1, marginBottom: 0 }]} />
+            <TouchableOpacity style={styles.createButton} onPress={createGroup}><Text style={styles.importText}>Criar</Text></TouchableOpacity>
+          </View>
+          <Text style={styles.sectionLabel}>MEUS GRUPOS ({groups.length})</Text>
+          {groups.map(group => <TouchableOpacity key={group.id} style={styles.groupCard} onPress={() => { setSelectedGroupId(group.id); setShowGroupChannels(false); }}>
+            <View style={styles.groupIcon}><Text style={{ color: theme.accent, fontSize: 18 }}>▦</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.videoTitle}>{group.name}</Text><Text style={styles.muted}>{group.channelIds.length} canais · Abrir feed do grupo</Text></View>
+            <Text style={styles.arrow}>›</Text>
+          </TouchableOpacity>)}
+          {!groups.length && <Text style={styles.empty}>Crie seu primeiro grupo. Depois, adicione canais e cada grupo terá seu próprio feed.</Text>}
+        </> }
       </ScrollView>}
     </View>
   );
