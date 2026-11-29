@@ -10,6 +10,23 @@ type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: strin
 type Props = { theme: MediaTheme; onBackHome: () => void };
 type MediaItem = { id: string; title: string; category: string; description: string; url: string; createdAt: number };
 
+
+type MediaThemeName = 'minimalista' | 'dark' | 'moderno' | 'futurista' | 'clean';
+const MEDIA_PALETTES: Record<MediaThemeName, { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; hero: string; nav: string }> = {
+  minimalista: { bg: '#111111', surface: '#1B1B1B', surfaceAlt: '#242424', text: '#F5F5F5', textDim: '#A3A3A3', border: '#333333', accent: '#D4D4D4', hero: '#202020', nav: '#171717' },
+  dark: { bg: '#09090B', surface: '#18181B', surfaceAlt: '#27272A', text: '#FAFAFA', textDim: '#A1A1AA', border: '#3F3F46', accent: '#A78BFA', hero: '#211638', nav: '#13111B' },
+  moderno: { bg: '#101827', surface: '#192638', surfaceAlt: '#22364D', text: '#F8FAFC', textDim: '#A9B8C9', border: '#334A63', accent: '#38BDF8', hero: '#18334A', nav: '#111F30' },
+  futurista: { bg: '#070B18', surface: '#101A2D', surfaceAlt: '#172743', text: '#EAFBFF', textDim: '#8CA8C8', border: '#24506B', accent: '#22D3EE', hero: '#101F3B', nav: '#080F20' },
+  clean: { bg: '#F4F6F8', surface: '#FFFFFF', surfaceAlt: '#E9EEF3', text: '#17212B', textDim: '#647282', border: '#D7DEE6', accent: '#2563EB', hero: '#E8F0FA', nav: '#FFFFFF' },
+};
+const MEDIA_THEME_OPTIONS: { id: MediaThemeName; title: string; description: string }[] = [
+  { id: 'minimalista', title: 'Minimalista', description: 'Visual discreto, neutro e sem excessos' },
+  { id: 'dark', title: 'Dark', description: 'Escuro com detalhes roxos' },
+  { id: 'moderno', title: 'Moderno', description: 'Azul elegante e contemporâneo' },
+  { id: 'futurista', title: 'Futurista', description: 'Tecnologia, neon e alto contraste' },
+  { id: 'clean', title: 'Clean', description: 'Claro, leve e organizado' },
+];
+
 const categories = [
   { icon: '🎬', title: 'Filmes', subtitle: 'Descubra filmes' },
   { icon: '📺', title: 'Séries', subtitle: 'Continue de onde parou' },
@@ -24,7 +41,16 @@ const readLibrary = (): MediaItem[] => {
 };
 
 export default function NexusMediaView({ theme, onBackHome }: Props) {
-  const [section, setSection] = useState<'home' | 'search' | 'addons' | 'library' | 'journey' | 'live' | 'youtube'>('home');
+  const [section, setSection] = useState<'home' | 'search' | 'addons' | 'library' | 'journey' | 'live' | 'youtube' | 'settings'>('home');
+  const [selectedMediaTheme, setSelectedMediaTheme] = useState<MediaThemeName>(() => {
+    const saved = getAppMeta('nexus_media_theme');
+    return saved && saved in MEDIA_PALETTES ? saved as MediaThemeName : 'dark';
+  });
+  const palette = MEDIA_PALETTES[selectedMediaTheme];
+  const chooseMediaTheme = (name: MediaThemeName) => {
+    setSelectedMediaTheme(name);
+    setAppMeta('nexus_media_theme', name);
+  };
   const [query, setQuery] = useState('');
   const [library, setLibrary] = useState<MediaItem[]>(readLibrary);
   const [newTitle, setNewTitle] = useState('');
@@ -51,8 +77,8 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   ]);
 
   const nav = (key: typeof section, label: string, icon: string) => (
-    <TouchableOpacity onPress={() => setSection(key)} style={[styles.navItem, { backgroundColor: section === key ? '#39265F' : theme.surfaceAlt }]}>
-      <Text style={styles.navIcon}>{icon}</Text><Text style={[styles.navText, { color: section === key ? '#FFFFFF' : theme.textDim }]}>{label}</Text>
+    <TouchableOpacity onPress={() => setSection(key)} style={[styles.navItem, { backgroundColor: section === key ? palette.accent : palette.surfaceAlt }]}>
+      <Text style={styles.navIcon}>{icon}</Text><Text style={[styles.navText, { color: section === key ? (selectedMediaTheme === 'clean' ? '#FFFFFF' : '#FFFFFF') : palette.textDim }]}>{label}</Text>
     </TouchableOpacity>
   );
 
@@ -60,8 +86,8 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
     <View key={item.id} style={styles.mediaCard}>
       <View style={styles.mediaIcon}><Text style={{ fontSize: 22 }}>{categories.find(c => c.title === item.category)?.icon || '🎞️'}</Text></View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.connectionTitle}>{item.title}</Text>
-        <Text style={styles.connectionSub}>{item.category}{item.description ? ' • ' + item.description : ''}</Text>
+        <Text style={[styles.connectionTitle, { color: palette.text }]}>{item.title}</Text>
+        <Text style={[styles.connectionSub, { color: palette.textDim }]}>{item.category}{item.description ? ' • ' + item.description : ''}</Text>
         {!!item.url && <Text style={styles.urlText} numberOfLines={1}>{item.url}</Text>}
       </View>
       <TouchableOpacity onPress={() => removeItem(item.id)}><Text style={styles.remove}>✕</Text></TouchableOpacity>
@@ -69,24 +95,26 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: '#0B0A12' }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={onBackHome} style={styles.back}><Text style={styles.backText}>‹  Nexus</Text></TouchableOpacity>
-        <View style={{ flex: 1 }}><Text style={styles.brand}>NEXUS <Text style={{ color: '#A78BFA' }}>MEDIA</Text></Text><Text style={styles.tagline}>SEU UNIVERSO DE ENTRETENIMENTO</Text></View>
-        <Text style={styles.status}>●</Text>
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
+      <View style={[styles.header, { backgroundColor: palette.bg, borderBottomColor: palette.border }]}>
+        <TouchableOpacity onPress={onBackHome} style={styles.back}><Text style={[styles.backText, { color: palette.accent }]}>‹  Nexus</Text></TouchableOpacity>
+        <View style={{ flex: 1 }}><Text style={[styles.brand, { color: palette.text }]}>NEXUS <Text style={{ color: palette.accent }}>MEDIA</Text></Text><Text style={[styles.tagline, { color: palette.textDim }]}>SEU UNIVERSO DE ENTRETENIMENTO</Text></View>
+        <TouchableOpacity onPress={() => setSection('settings')} style={{ padding: 9, marginLeft: 6, borderRadius: 10, backgroundColor: palette.surfaceAlt }}>
+          <Text style={{ color: palette.accent, fontSize: 19 }}>⚙</Text>
+        </TouchableOpacity>
       </View>
-      <View style={styles.content}>
+      <View style={[styles.content, { backgroundColor: palette.bg }]}>
         {section === 'home' && <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
-          <View style={styles.hero}>
-            <Text style={styles.eyebrow}>BEM-VINDO AO SEU CENTRO MULTIMÍDIA</Text>
-            <Text style={styles.heroTitle}>Tudo o que você gosta. Em um só lugar.</Text>
-            <Text style={styles.heroCopy}>Catálogos, bibliotecas pessoais, canais, música e suas fontes favoritas.</Text>
+          <View style={[styles.hero, { backgroundColor: palette.hero, borderColor: palette.border }]}>
+            <Text style={[styles.eyebrow, { color: palette.accent }]}>BEM-VINDO AO SEU CENTRO MULTIMÍDIA</Text>
+            <Text style={[styles.heroTitle, { color: palette.text }]}>Tudo o que você gosta. Em um só lugar.</Text>
+            <Text style={[styles.heroCopy, { color: palette.textDim }]}>Catálogos, bibliotecas pessoais, canais, música e suas fontes favoritas.</Text>
             <TouchableOpacity onPress={() => setSection('search')} style={styles.searchButton}><Text style={styles.searchButtonText}>⌕  Buscar no Nexus Media</Text></TouchableOpacity>
           </View>
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>EXPLORAR</Text><Text style={styles.sectionMeta}>CATEGORIAS</Text></View>
-          <View style={styles.grid}>{categories.map(item => <TouchableOpacity key={item.title} onPress={() => { if (item.title === 'TV ao vivo') setSection('live'); else { setQuery(item.title); setSection('search'); } }} style={styles.category}><Text style={styles.categoryIcon}>{item.icon}</Text><Text style={styles.categoryTitle}>{item.title}</Text><Text style={styles.categorySub}>{item.subtitle}</Text></TouchableOpacity>)}</View>
+          <View style={styles.grid}>{categories.map(item => <TouchableOpacity key={item.title} onPress={() => { if (item.title === 'TV ao vivo') setSection('live'); else { setQuery(item.title); setSection('search'); } }} style={[styles.category, { backgroundColor: palette.surface, borderColor: palette.border }]}><Text style={styles.categoryIcon}>{item.icon}</Text><Text style={[styles.categoryTitle, { color: palette.text }]}>{item.title}</Text><Text style={[styles.categorySub, { color: palette.textDim }]}>{item.subtitle}</Text></TouchableOpacity>)}</View>
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>SUAS CONEXÕES</Text></View>
-          <TouchableOpacity onPress={() => setSection('addons')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🧩</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Central de add-ons Kodi</Text><Text style={styles.connectionSub}>Compatibilidade e gerenciamento de extensões</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setSection('addons')} style={[styles.connection, { backgroundColor: palette.surface, borderColor: palette.border }]}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🧩</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Central de add-ons Kodi</Text><Text style={styles.connectionSub}>Compatibilidade e gerenciamento de extensões</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSection('library')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🗂️</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Minha biblioteca</Text><Text style={styles.connectionSub}>{library.length} itens salvos neste aparelho</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSection('live')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>📡</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>TV ao Vivo</Text><Text style={styles.connectionSub}>Listas M3U públicas e guia de programação</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSection('journey')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🎯</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Minha Jornada</Text><Text style={styles.connectionSub}>Watchlist, progresso de episódios e avaliações</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
@@ -94,6 +122,26 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           <Text style={styles.footnote}>Sua biblioteca fica salva localmente no banco do Nexus. Integrações externas serão adicionadas em etapas.</Text>
         </ScrollView>}
 
+        {section === 'settings' && <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
+          <Text style={[styles.pageTitle, { color: palette.text }]}>Aparência do Nexus Media</Text>
+          <Text style={[styles.pageCopy, { color: palette.textDim }]}>Escolha um tema. A alteração é aplicada na interface do Nexus Media e fica salva neste aparelho.</Text>
+          {MEDIA_THEME_OPTIONS.map(option => {
+            const active = selectedMediaTheme === option.id;
+            const preview = MEDIA_PALETTES[option.id];
+            return <TouchableOpacity key={option.id} onPress={() => chooseMediaTheme(option.id)} style={{ flexDirection: 'row', alignItems: 'center', padding: 14, marginBottom: 10, borderRadius: 15, borderWidth: active ? 2 : 1, borderColor: active ? palette.accent : palette.border, backgroundColor: preview.surface }}>
+              <View style={{ width: 46, height: 42, borderRadius: 10, backgroundColor: preview.bg, borderWidth: 1, borderColor: preview.border, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                <View style={{ width: 25, height: 5, borderRadius: 4, backgroundColor: preview.accent, marginBottom: 5 }} />
+                <View style={{ width: 25, height: 13, borderRadius: 4, backgroundColor: preview.surfaceAlt }} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: preview.text, fontWeight: '800', fontSize: 14 }}>{option.title}</Text>
+                <Text style={{ color: preview.textDim, fontSize: 11, marginTop: 3 }}>{option.description}</Text>
+              </View>
+              <Text style={{ color: active ? palette.accent : preview.textDim, fontWeight: '900', fontSize: 17 }}>{active ? '✓' : '○'}</Text>
+            </TouchableOpacity>;
+          })}
+          <Text style={{ color: palette.textDim, fontSize: 11, marginTop: 8 }}>Tema selecionado: {MEDIA_THEME_OPTIONS.find(x => x.id === selectedMediaTheme)?.title}</Text>
+        </ScrollView>}
         {section === 'search' && <NexusUniversalSearch />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
           <Text style={styles.pageTitle}>Busca do Nexus Media</Text><Text style={styles.pageCopy}>Pesquise nos itens que você já adicionou à sua biblioteca. A busca em catálogos externos será conectada nas próximas etapas.</Text>
@@ -126,7 +174,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           {library.length ? library.map(itemCard) : <View style={styles.emptyState}><Text style={{ fontSize: 30 }}>🗂️</Text><Text style={styles.emptyTitle}>Sua biblioteca está vazia</Text><Text style={styles.emptyCopy}>Adicione seu primeiro filme, série, anime ou outro conteúdo.</Text></View>}
         </ScrollView>}
       </View>
-      <View style={styles.bottomNav}>{nav('home', 'Início', '⌂')}{nav('search', 'Buscar', '⌕')}{nav('addons', 'Add-ons', '🧩')}{nav('library', 'Biblioteca', '▤')}{nav('journey', 'Jornada', '🎯')}{nav('live', 'TV', '📡')}</View>
+      <View style={[styles.bottomNav, { backgroundColor: palette.nav, borderTopColor: palette.border }]}>{nav('home', 'Início', '⌂')}{nav('search', 'Buscar', '⌕')}{nav('addons', 'Add-ons', '🧩')}{nav('library', 'Biblioteca', '▤')}{nav('journey', 'Jornada', '🎯')}{nav('live', 'TV', '📡')}</View>
     </View>
   );
 }
