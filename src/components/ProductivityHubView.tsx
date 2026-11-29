@@ -31,6 +31,8 @@ interface ProductivityHubViewProps {
   onOpenDrawer: () => void;
   onGoToTasks: () => void;
   onGoToSpaces: () => void;
+  onGoToOffice: () => void;
+  onGoToMemento: () => void;
   onOpenInBrowser?: (url: string, title: string) => void;
   onExportToSpaces: (title: string, serializedContent: string) => void;
 }
@@ -44,6 +46,8 @@ export default function ProductivityHubView({
   onOpenDrawer,
   onGoToTasks,
   onGoToSpaces,
+  onGoToOffice,
+  onGoToMemento,
   onOpenInBrowser,
   onExportToSpaces,
 }: ProductivityHubViewProps) {
@@ -92,6 +96,14 @@ export default function ProductivityHubView({
     }
     if (tool.kind === 'spaces_link') {
       onGoToSpaces();
+      return;
+    }
+    if (tool.kind === 'office_link') {
+      onGoToOffice();
+      return;
+    }
+    if (tool.kind === 'memento_link') {
+      onGoToMemento();
       return;
     }
     setSelectedTool(tool);
@@ -174,50 +186,6 @@ export default function ProductivityHubView({
         style={styles.bodyScroll}
         keyboardShouldPersistTaps="handled"
       >
-        {milanoteTool && (
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => setSelectedTool(milanoteTool)}
-            style={[
-              styles.milanoteBanner,
-              {
-                backgroundColor: theme.isDark ? '#F3F4F6' : '#F3F4F6',
-                borderColor: '#D1D5DB',
-              },
-            ]}
-          >
-            <Text style={{ fontSize: 24 }}>🎨</Text>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{
-                  color: theme.isDark ? '#000000' : '#000000',
-                  fontSize: 15,
-                  fontWeight: '800',
-                }}
-              >
-                Quadro de Visão (Estilo Milanote)
-              </Text>
-              <Text
-                style={{
-                  color: theme.isDark ? '#000000' : '#000000',
-                  fontSize: 11,
-                }}
-              >
-                Arraste cartões, desenhos, colunas, setas e sub-quadros
-              </Text>
-            </View>
-            <Text
-              style={{
-                color: theme.isDark ? '#000000' : '#000000',
-                fontSize: 18,
-                fontWeight: '800',
-              }}
-            >
-              ›
-            </Text>
-          </TouchableOpacity>
-        )}
-
         <View
           style={[
             styles.searchPill,
