@@ -116,23 +116,6 @@ interface BrowserSession {
 
 const ANDROID_BOTTOM_SAFE = Platform.OS === 'android' ? 48 : 0;
 
-type NexusThemeName = 'minimalista' | 'dark' | 'moderno' | 'futurista' | 'clean';
-const APP_THEME_PRESETS: Record<NexusThemeName, typeof DARK_THEME> = {
- minimalista:{isDark:true,bg:'#111111',surface:'#1B1B1B',surfaceAlt:'#242424',border:'#333333',text:'#F5F5F5',textMuted:'#D4D4D4',textDim:'#A3A3A3',accent:'#D4D4D4'},
- dark:{isDark:true,bg:'#09090B',surface:'#18181B',surfaceAlt:'#27272A',border:'#3F3F46',text:'#FAFAFA',textMuted:'#E4E4E7',textDim:'#A1A1AA',accent:'#A78BFA'},
- moderno:{isDark:true,bg:'#101827',surface:'#192638',surfaceAlt:'#22364D',border:'#334A63',text:'#F8FAFC',textMuted:'#DCE7F2',textDim:'#A9B8C9',accent:'#38BDF8'},
- futurista:{isDark:true,bg:'#070B18',surface:'#101A2D',surfaceAlt:'#172743',border:'#24506B',text:'#EAFBFF',textMuted:'#C9F4FA',textDim:'#8CA8C8',accent:'#22D3EE'},
- clean:{isDark:false,bg:'#F4F6F8',surface:'#FFFFFF',surfaceAlt:'#E9EEF3',border:'#D7DEE6',text:'#17212B',textMuted:'#344454',textDim:'#647282',accent:'#2563EB'}
-};
-const THEME_OPTIONS:{id:NexusThemeName;title:string;description:string}[]=[
- {id:'minimalista',title:'Minimalista',description:'Visual discreto e neutro'},
- {id:'dark',title:'Dark',description:'Escuro com detalhes roxos'},
- {id:'moderno',title:'Moderno',description:'Azul elegante e contemporâneo'},
- {id:'futurista',title:'Futurista',description:'Tecnologia, neon e contraste'},
- {id:'clean',title:'Clean',description:'Claro, leve e organizado'}
-];
-
-
 function extractTags(rawContent: string): string[] {
   const plain = extractPlainTextFromContent(rawContent);
   const matches = plain.match(/#[a-zA-Z0-9_À-ÿ]+/g) || [];
@@ -196,7 +179,6 @@ export default function App() {
   const [settingsQuery, setSettingsQuery] = useState('');
   const [expandedSettingsCategory, setExpandedSettingsCategory] = useState('');
 
-  const [selectedTheme, setSelectedTheme] = useState<NexusThemeName>('dark');
   const [editorPrefs, setEditorPrefs] = useState<EditorPrefs>(
     DEFAULT_EDITOR_PREFS
   );
@@ -234,7 +216,7 @@ export default function App() {
   const [backupModalVisible, setBackupModalVisible] = useState(false);
   const [backupJsonInput, setBackupJsonInput] = useState('');
 
-  const theme = APP_THEME_PRESETS[selectedTheme];
+  const theme = DARK_THEME;
   const isDarkMode = theme.isDark;
 
   const reloadCoursesState = () => {
@@ -249,11 +231,6 @@ export default function App() {
       void createAutomaticNexusBackup().catch((error) => console.warn('Backup automático Nexus:', error));
       setNodes(getAllNodes());
       reloadCoursesState();
-
-      const savedTheme = getAppMeta('theme');
-      if (savedTheme && savedTheme in APP_THEME_PRESETS) setSelectedTheme(savedTheme as NexusThemeName);
-      else if (savedTheme === 'light') setSelectedTheme('clean');
-      else if (savedTheme === 'dark') setSelectedTheme('dark');
 
       const savedPrefs = getAppMeta('editor_prefs');
       if (savedPrefs) setEditorPrefs(JSON.parse(savedPrefs) as EditorPrefs);
@@ -506,11 +483,6 @@ export default function App() {
     } finally {
       setSummaryLoading(false);
     }
-  };
-
-  const selectAppTheme = (nextTheme: NexusThemeName) => {
-    setSelectedTheme(nextTheme);
-    setAppMeta('theme', nextTheme);
   };
 
   const handlePrefsChange = (nextPrefs: EditorPrefs) => {
@@ -2083,11 +2055,7 @@ return <View key={item.id} style={{marginBottom:8,borderRadius:13,borderWidth:1,
 </TouchableOpacity>
 {open&&<View style={{padding:12,backgroundColor:theme.surface}}>
 {item.id==='appearance'&&<>
-<Text style={{color:theme.textDim,fontSize:10,fontWeight:'800',marginBottom:9}}>TEMA GLOBAL — TODO O NEXUS</Text>
-{THEME_OPTIONS.map(o=>{const active=selectedTheme===o.id,p=APP_THEME_PRESETS[o.id];return <TouchableOpacity key={o.id} onPress={()=>selectAppTheme(o.id)} style={{flexDirection:'row',alignItems:'center',padding:10,marginBottom:7,borderRadius:11,borderWidth:active?2:1,borderColor:active?theme.accent:theme.border,backgroundColor:p.surface}}>
-<View style={{width:39,height:34,borderRadius:8,backgroundColor:p.bg,borderWidth:1,borderColor:p.border,alignItems:'center',justifyContent:'center',marginRight:10}}><View style={{width:23,height:4,borderRadius:4,backgroundColor:p.accent,marginBottom:4}}/><View style={{width:23,height:11,borderRadius:3,backgroundColor:p.surfaceAlt}}/></View>
-<View style={{flex:1}}><Text style={{color:p.text,fontWeight:'800',fontSize:13}}>{o.title}</Text><Text style={{color:p.textDim,fontSize:10,marginTop:2}}>{o.description}</Text></View><Text style={{color:active?theme.accent:p.textDim,fontWeight:'900',fontSize:16}}>{active?'✓':'○'}</Text></TouchableOpacity>})}
-<Text style={{color:theme.textDim,fontSize:10,marginTop:3}}>O tema é salvo automaticamente e compartilhado por todos os módulos.</Text><View style={{height:1,backgroundColor:theme.border,marginVertical:12}}/>
+
 <Text style={{color:theme.text,fontSize:12,fontWeight:'700',marginBottom:8}}>Tamanho do texto do editor</Text><View style={{flexDirection:'row',gap:6}}>{(['small','normal','large'] as const).map(size=><TouchableOpacity key={size} onPress={()=>handlePrefsChange({...editorPrefs,fontSize:size})} style={{flex:1,padding:9,borderRadius:9,alignItems:'center',backgroundColor:editorPrefs.fontSize===size?theme.accent:theme.surfaceAlt}}><Text style={{color:editorPrefs.fontSize===size?'#FFFFFF':theme.text,fontSize:11,fontWeight:'700'}}>{size==='small'?'Pequeno':size==='normal'?'Normal':'Grande'}</Text></TouchableOpacity>)}</View>
 </>}
 {item.id==='home'&&<Text style={{color:theme.textDim,fontSize:12,lineHeight:18}}>A pesquisa permanece centralizada. A personalização de widgets e cartões será adicionada em uma próxima etapa.</Text>}
