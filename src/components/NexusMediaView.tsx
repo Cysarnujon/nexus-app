@@ -26,6 +26,8 @@ const readLibrary = (): MediaItem[] => {
 
 export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [section, setSection] = useState<'home' | 'search' | 'addons' | 'library' | 'journey' | 'live' | 'youtube'>('home');
+  const [openJellyfinConfig, setOpenJellyfinConfig] = useState(false);
+  const jellyfinConnected = (() => { try { const raw = getAppMeta('nexus_jellyfin_config'); const value = raw ? JSON.parse(raw) : null; return !!(value?.url && value?.userId && value?.token); } catch { return false; } })();
   const styles = createStyles(theme);
   const palette = { ...theme, textDim: theme.textDim || theme.textMuted || '#64748B', hero: theme.surfaceAlt, nav: theme.surface };
   const [query, setQuery] = useState('');
@@ -90,6 +92,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           <View style={styles.grid}>{categories.map(item => <TouchableOpacity key={item.title} onPress={() => { if (item.title === 'TV ao vivo') setSection('live'); else { setQuery(item.title); setSection('search'); } }} style={[styles.category, { backgroundColor: palette.surface, borderColor: palette.border }]}><Text style={styles.categoryIcon}>{item.icon}</Text><Text style={[styles.categoryTitle, { color: palette.text }]}>{item.title}</Text><Text style={[styles.categorySub, { color: palette.textDim }]}>{item.subtitle}</Text></TouchableOpacity>)}</View>
           <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>SUAS CONEXÕES</Text></View>
           <TouchableOpacity onPress={() => setSection('addons')} style={[styles.connection, { backgroundColor: palette.surface, borderColor: palette.border }]}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🧩</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Central de add-ons Kodi</Text><Text style={styles.connectionSub}>Compatibilidade e gerenciamento de extensões</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => { setOpenJellyfinConfig(true); setSection('search'); }} style={[styles.connection, { backgroundColor: palette.surface, borderColor: palette.border }]}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🖥️</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Servidor Jellyfin</Text><Text style={styles.connectionSub}>{jellyfinConnected ? 'Conectado • Gerenciar servidor e acesso' : 'Conectar endereço, usuário e senha do servidor'}</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSection('library')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🗂️</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Minha biblioteca</Text><Text style={styles.connectionSub}>{library.length} itens salvos neste aparelho</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSection('live')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>📡</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>TV ao Vivo</Text><Text style={styles.connectionSub}>Listas M3U públicas e guia de programação</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setSection('journey')} style={styles.connection}><View style={styles.connectionIcon}><Text style={{ fontSize: 22 }}>🎯</Text></View><View style={{ flex: 1 }}><Text style={styles.connectionTitle}>Minha Jornada</Text><Text style={styles.connectionSub}>Watchlist, progresso de episódios e avaliações</Text></View><Text style={styles.chevron}>›</Text></TouchableOpacity>
@@ -97,7 +100,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           <Text style={styles.footnote}>Sua biblioteca fica salva localmente no banco do Nexus. Integrações externas serão adicionadas em etapas.</Text>
         </ScrollView>}
 
-        {section === 'search' && <NexusUniversalSearch theme={theme} />}
+        {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
           <Text style={styles.pageTitle}>Busca do Nexus Media</Text><Text style={styles.pageCopy}>Pesquise nos itens que você já adicionou à sua biblioteca. A busca em catálogos externos será conectada nas próximas etapas.</Text>
           <TextInput value={query} onChangeText={setQuery} placeholder="Ex.: Interestelar, Naruto, novela..." placeholderTextColor={theme.textDim} style={styles.input} />
