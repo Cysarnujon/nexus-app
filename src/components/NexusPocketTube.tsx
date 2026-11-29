@@ -84,8 +84,49 @@ function parseFeed(xml: string): Video[] {
 function YouTubePlayer({ videoId, theme }: { videoId: string; theme: MediaTheme }) {
   const styles = createStyles(theme);
   const safeId = videoId.replace(/[^a-zA-Z0-9_-]/g, '');
-  const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000"><div id="p" style="width:100%;height:100%"></div><script src="https://www.youtube.com/iframe_api"></script><script>function onYouTubeIframeAPIReady(){new YT.Player('p',{width:'100%',height:'100%',videoId:'${safeId}',playerVars:{playsinline:1,rel:0}})}</script></body></html>`;
-  return <View style={styles.player}><WebView style={styles.playerWebView} source={{ html, baseUrl: 'https://www.youtube.com' }} javaScriptEnabled domStorageEnabled allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} scrollEnabled={false} /></View>;
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+    #player { position: absolute; inset: 0; width: 100%; height: 100%; }
+    iframe { width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <div id="player">
+    <iframe
+      src="https://www.youtube.com/embed/${safeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=https%3A%2F%2Fwww.youtube.com"
+      title="YouTube video player"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      allowfullscreen
+      referrerpolicy="strict-origin-when-cross-origin">
+    </iframe>
+  </div>
+</body>
+</html>`;
+  return (
+    <View style={styles.player}>
+      <WebView
+        style={styles.playerWebView}
+        source={{ html, baseUrl: 'https://www.youtube.com' }}
+        originWhitelist={['*']}
+        javaScriptEnabled
+        domStorageEnabled
+        thirdPartyCookiesEnabled
+        allowsFullscreenVideo
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        mixedContentMode="always"
+        setSupportMultipleWindows={false}
+        scrollEnabled={false}
+        bounces={false}
+        onShouldStartLoadWithRequest={(request) => request.url.startsWith('https://www.youtube.com/') || request.url.startsWith('https://youtube.com/') || request.url === 'about:blank'}
+      />
+    </View>
+  );
 }
 
 export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
