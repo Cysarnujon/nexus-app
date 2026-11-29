@@ -8,7 +8,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; textMuted?: string };
 type Channel = { id: string; name: string; url: string; logo: string; group: string; tvgId: string };
 type Programme = { title: string; start: number; stop: number; description: string };
-type Source = { label: string; url: string };
+type Source = { label: string; url: string; content?: string };
 const SOURCES: Source[] = [
   { label: 'Brasil', url: 'https://iptv-org.github.io/iptv/countries/br.m3u' },
   { label: 'Mundo', url: 'https://iptv-org.github.io/iptv/index.country.m3u' },
@@ -86,9 +86,12 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
   const loadPlaylist = async (item: Source): Promise<boolean> => {
     setSource(item); setLoading(true); setError(''); setSelected(null);
     try {
-      const response = await fetch(item.url);
-      if (!response.ok) throw new Error('Servidor respondeu ' + response.status);
-      const text = await response.text();
+      let text = item.content || '';
+      if (!item.content) {
+        const response = await fetch(item.url);
+        if (!response.ok) throw new Error('Servidor respondeu ' + response.status);
+        text = await response.text();
+      }
       const parsed = parseM3U(text);
       if (!parsed.length) throw new Error('A lista não retornou canais em formato M3U.');
       setChannels(parsed);
@@ -98,7 +101,7 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
   };
   const addPlaylistUrl = async () => {
     const url = playlistUrl.trim();
-    if (!/^https?:\\/\\//i.test(url)) { Alert.alert('Endereço inválido', 'Cole um endereço HTTP ou HTTPS de uma lista M3U.'); return; }
+    if (!(url.startsWith('http://') || url.startsWith('https://'))) { Alert.alert('Endereço inválido', 'Cole um endereço HTTP ou HTTPS de uma lista M3U.'); return; }
     const item = { label: 'Minha lista ' + (customSources.length + 1), url };
     const loaded = await loadPlaylist(item);
     if (loaded) {
@@ -115,10 +118,13 @@ export default function NexusLiveTV({ theme }: { theme: MediaTheme }) {
       const raw = await FileSystem.readAsStringAsync(asset.uri, { encoding: FileSystem.EncodingType.UTF8 });
       const parsed = parseM3U(raw);
       if (!parsed.length) { Alert.alert('Lista inválida', 'Não encontrei canais. Verifique se o arquivo é uma lista M3U válida.'); return; }
+      const item: Source = { label: asset.name.replace(/\\.m3u8?$/i, '') || 'Lista importada', url: 'arquivo:' + asset.name, content: raw };
+      const merged = [...customSources.filter(saved => saved.url !== item.url), item];
+      saveCustomSources(merged);
       setChannels(parsed);
       setSelected(null);
-      setSource({ label: asset.name.replace(/\\.m3u8?$/i, '') || 'Lista importada', url: 'file://' + asset.name });
-      Alert.alert('Lista importada', parsed.length + ' canais carregados com sucesso.');
+      setSource(item);
+      Alert.alert('Lista importada', parsed.length + ' canais carregados e lista salva no Nexus.');
     } catch (e) { Alert.alert('Erro ao importar', 'Não consegui abrir o arquivo M3U. ' + String(e)); }
   };
   const loadEpg = async () => {
