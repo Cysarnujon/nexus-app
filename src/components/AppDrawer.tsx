@@ -154,18 +154,18 @@ export default function AppDrawer({
             },
           ]}
         >
-          <View style={styles.heroCard}>
-            <Text style={{ fontSize: 24, color: '#FFF' }}>⚡</Text>
+          <View style={[styles.heroCard, { backgroundColor: theme.surfaceAlt, borderColor: theme.border, borderWidth: 1 }]}>
+            <Text style={{ fontSize: 24, color: theme.text }}>⚡</Text>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '800' }}>
+              <Text style={{ color: theme.text, fontSize: 20, fontWeight: '800' }}>
                 NEXUS
               </Text>
-              <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
+              <Text style={{ color: theme.textMuted, fontSize: 12 }}>
                 Categorias & Guias
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={{ padding: 6 }}>
-              <Text style={{ color: '#FFF', fontSize: 18, fontWeight: '800' }}>
+              <Text style={{ color: theme.text, fontSize: 18, fontWeight: '800' }}>
                 ✕
               </Text>
             </TouchableOpacity>
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
   heroCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#F3F4F6',
     borderRadius: 18,
     paddingHorizontal: 16,
     paddingVertical: 16,
