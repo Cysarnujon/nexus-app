@@ -103,15 +103,15 @@ export default function NexusUniversalSearch({ theme }: { theme: MediaTheme }) {
     {showConfig?<View style={styles.config}>
       <Text style={styles.configTitle}>Conectar ao seu servidor</Text>
       <Text style={styles.configCopy}>Use o endereço local ou remoto do seu Jellyfin, por exemplo http://192.168.0.10:8096. O celular precisa conseguir acessar esse endereço. Sua senha é usada apenas para autenticar e não é salva pelo Nexus.</Text>
-      <TextInput value={serverUrl} onChangeText={setServerUrl} placeholder="Endereço do servidor (ex.: http://192.168.0.10:8096)" placeholderTextColor=theme.textDim autoCapitalize="none" keyboardType="url" style={styles.input}/>
-      <TextInput value={username} onChangeText={setUsername} placeholder="Usuário Jellyfin" placeholderTextColor=theme.textDim autoCapitalize="none" style={styles.input}/>
-      <TextInput value={password} onChangeText={setPassword} placeholder="Senha Jellyfin" placeholderTextColor=theme.textDim secureTextEntry style={styles.input}/>
+      <TextInput value={serverUrl} onChangeText={setServerUrl} placeholder="Endereço do servidor (ex.: http://192.168.0.10:8096)" placeholderTextColor={theme.textDim} autoCapitalize="none" keyboardType="url" style={styles.input}/>
+      <TextInput value={username} onChangeText={setUsername} placeholder="Usuário Jellyfin" placeholderTextColor={theme.textDim} autoCapitalize="none" style={styles.input}/>
+      <TextInput value={password} onChangeText={setPassword} placeholder="Senha Jellyfin" placeholderTextColor={theme.textDim} secureTextEntry style={styles.input}/>
       <TouchableOpacity onPress={connect} disabled={loading} style={styles.primary}><Text style={styles.primaryText}>{loading?'Conectando…':'Conectar Jellyfin'}</Text></TouchableOpacity>
       {!!config.token&&<TouchableOpacity onPress={disconnect} style={styles.disconnect}><Text style={styles.disconnectText}>Desconectar e apagar acesso salvo</Text></TouchableOpacity>}
     </View>:null}
-    <View style={styles.searchRow}><TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" placeholder="Buscar na sua biblioteca…" placeholderTextColor=theme.textDim style={styles.searchInput}/><TouchableOpacity onPress={search} disabled={loading} style={styles.searchButton}><Text style={styles.searchButtonText}>⌕</Text></TouchableOpacity></View>
+    <View style={styles.searchRow}><TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" placeholder="Buscar na sua biblioteca…" placeholderTextColor={theme.textDim} style={styles.searchInput}/><TouchableOpacity onPress={search} disabled={loading} style={styles.searchButton}><Text style={styles.searchButtonText}>⌕</Text></TouchableOpacity></View>
     <View style={styles.filters}>{(['Todos','Filmes','Séries','Episódios'] as const).map(x=><TouchableOpacity key={x} onPress={()=>setFilter(x)} style={[styles.filter,x===filter&&styles.filterActive]}><Text style={[styles.filterText,x===filter&&styles.filterTextActive]}>{x}</Text></TouchableOpacity>)}</View>
-    {loading?<View style={styles.loading}><ActivityIndicator color=theme.accent/><Text style={styles.copy}>Consultando seu Jellyfin…</Text></View>:null}
+    {loading?<View style={styles.loading}><ActivityIndicator color={theme.accent}/><Text style={styles.copy}>Consultando seu Jellyfin…</Text></View>:null}
     {searched&&!loading?<Text style={styles.section}>RESULTADOS • {results.length}</Text>:null}
     {results.map(item=><TouchableOpacity key={item.Id} onPress={()=>setSelected(item)} style={styles.result}>
       {imageUrl(item)?<Image source={{uri:imageUrl(item)}} style={styles.poster}/>:<View style={[styles.poster,styles.noPoster]}><Text style={{fontSize:22}}>🎬</Text></View>}
