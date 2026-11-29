@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { getAppMeta, setAppMeta } from '../database/db';
 
@@ -88,7 +88,7 @@ const getConnectionErrorMessage = (error: unknown) => {
 };
 const authHeader = (token:string) => 'MediaBrowser Client="TvCanaisApp", Device="Android", DeviceId="nexus-media", Version="1.0", Token="'+token+'"';
 
-export default function NexusUniversalSearch({ theme, openConfigOnMount = false }: { theme: MediaTheme; openConfigOnMount?: boolean }) {
+export default function NexusUniversalSearch({ theme, openConfigOnMount = false, initialQuery = '' }: { theme: MediaTheme; openConfigOnMount?: boolean; initialQuery?: string }) {
   const styles = createStyles(theme);
   const savedRaw=readConfig();
   const saved={...savedRaw,url:cleanUrl(savedRaw.url)};
@@ -103,6 +103,7 @@ export default function NexusUniversalSearch({ theme, openConfigOnMount = false 
   const [loading,setLoading]=useState(false);
   const [searched,setSearched]=useState(false);
   const [selected,setSelected]=useState<JellyfinItem|null>(null);
+  useEffect(() => { if (initialQuery) { setQuery(initialQuery); setSearched(false); setSelected(null); } }, [initialQuery]);
 
   const connect=async()=>{
     const url = cleanUrl(serverUrl);
