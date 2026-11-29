@@ -23,7 +23,8 @@ export type DrawerDestination =
   | { kind: 'memento' }
   | { kind: 'spaces' }
   | { kind: 'bookmarks' }
-  | { kind: 'tracker'; tab: TrackerTab };
+  | { kind: 'tracker'; tab: TrackerTab }
+  | { kind: 'media' };
 
 interface DrawerCategory {
   id: string;
@@ -54,6 +55,12 @@ const CATEGORIES_BY_ID: Record<string, DrawerCategory> = {
       { icon: '🎓', label: 'Meus Cursos', dest: { kind: 'courses' } },
       { icon: '🧰', label: 'Ferramentas Flow', dest: { kind: 'productivity' } },
       { icon: '🧠', label: 'Espaços (Notas)', dest: { kind: 'spaces' } },
+    ],
+  },
+  media: {
+    id: 'media', icon: '🎬', title: 'Nexus Media',
+    items: [
+      { icon: '▶️', label: 'YouTube • PocketTube', dest: { kind: 'media' } },
     ],
   },
   management: {
@@ -90,12 +97,12 @@ export default function AppDrawer({
       const raw = getAppMeta('drawer_cat_order');
       if (raw) {
         const parsed = JSON.parse(raw) as string[];
-        if (Array.isArray(parsed) && parsed.length === 3) return parsed;
+        if (Array.isArray(parsed) && parsed.length === 4) return parsed;
       }
     } catch {
       // default
     }
-    return ['info', 'personal', 'management'];
+    return ['info', 'personal', 'media', 'management'];
   });
 
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({
