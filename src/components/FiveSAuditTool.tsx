@@ -68,12 +68,12 @@ export default function FiveSAuditTool({ theme }: { theme: EditorTheme }) {
   const text = { color: theme.text } as const;
   const muted = { color: theme.textDim } as const;
 
-  return <ScrollView style={{ flex: 1, padding: 14 }} keyboardShouldPersistTaps="handled">
-    <View style={[card, { borderColor: '#10B981' }]}>
+  return <ScrollView style={{ flex: 1, padding: 14, backgroundColor: theme.bg }} keyboardShouldPersistTaps="handled">
+    <View style={card}>
       <Text style={[text, { fontSize: 19, fontWeight: '900' }]}>♻ Auditoria 5S</Text>
       <Text style={[muted, { fontSize: 12, marginTop: 4 }]}>Avalie, registre oportunidades e transforme problemas em ações de melhoria.</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        {Object.keys(AREAS).map(m => <TouchableOpacity key={m} onPress={() => { const nextArea = AREAS[m][0]; persist({ ...data, mode: m, area: nextArea, items: SENSES.flatMap(s => s.questions.map((q, i) => ({ id: s.id + '-' + i, question: q }))) }); }} style={{ flex: 1, padding: 8, borderRadius: 9, backgroundColor: data.mode === m ? '#10B981' : theme.bg, borderWidth: 1, borderColor: data.mode === m ? '#10B981' : theme.border }}><Text style={{ color: data.mode === m ? '#FFF' : theme.text, textAlign: 'center', fontSize: 11, fontWeight: '700' }}>{m}</Text></TouchableOpacity>)}
+        {Object.keys(AREAS).map(m => <TouchableOpacity key={m} onPress={() => { const nextArea = AREAS[m][0]; persist({ ...data, mode: m, area: nextArea, items: SENSES.flatMap(s => s.questions.map((q, i) => ({ id: s.id + '-' + i, question: q }))) }); }} style={{ flex: 1, padding: 8, borderRadius: 9, backgroundColor: data.mode === m ? theme.accent : theme.bg, borderWidth: 1, borderColor: data.mode === m ? theme.accent : theme.border }}><Text style={{ color: data.mode === m ? '#FFF' : theme.text, textAlign: 'center', fontSize: 11, fontWeight: '700' }}>{m}</Text></TouchableOpacity>)}
       </View>
       <Text style={[muted, { fontSize: 11, marginTop: 12, marginBottom: 5 }]}>AMBIENTE / LOCAL AUDITADO</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -88,7 +88,7 @@ export default function FiveSAuditTool({ theme }: { theme: EditorTheme }) {
         <View><Text style={[muted, { fontSize: 11, fontWeight: '800' }]}>RESULTADO DA AUDITORIA</Text><Text style={[text, { fontSize: 28, fontWeight: '900' }]}>{score}%</Text></View>
         <View style={{ alignItems: 'flex-end' }}><Text style={[text, { fontWeight: '800' }]}>{ratedCount}/{totalCount} itens avaliados</Text><Text style={muted}>{score >= 85 ? 'Ótimo resultado' : score >= 60 ? 'Em desenvolvimento' : ratedCount ? 'Precisa de melhorias' : 'Comece a avaliação'}</Text></View>
       </View>
-      <View style={{ height: 9, borderRadius: 8, backgroundColor: theme.border, overflow: 'hidden', marginTop: 10 }}><View style={{ width: score + '%', height: 9, backgroundColor: score >= 85 ? '#10B981' : score >= 60 ? '#F59E0B' : '#EF4444' }} /></View>
+      <View style={{ height: 9, borderRadius: 8, backgroundColor: theme.border, overflow: 'hidden', marginTop: 10 }}><View style={{ width: score + '%', height: 9, backgroundColor: score >= 85 ? theme.accent : score >= 60 ? '#D69E36' : '#D65A5A' }} /></View>
     </View>
 
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
@@ -115,9 +115,9 @@ export default function FiveSAuditTool({ theme }: { theme: EditorTheme }) {
     <View style={card}>
       <Text style={[text, { fontWeight: '900', fontSize: 15 }]}>📋 Plano de ação gerado</Text>
       <Text style={[muted, { fontSize: 11, marginTop: 3, marginBottom: 8 }]}>Itens abaixo de 3 pontos que já possuem ação definida.</Text>
-      {data.items.filter(i => i.status !== undefined && i.status < 3).map(i => <View key={i.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border }}><Text style={[text, { fontWeight: '700', fontSize: 12 }]}>{i.question}</Text><Text style={{ color: '#10B981', fontSize: 11, marginTop: 3 }}>Ação: {i.action || 'Definir ação'}{i.note ? ' • ' + i.note : ''}</Text></View>)}
+      {data.items.filter(i => i.status !== undefined && i.status < 3).map(i => <View key={i.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border }}><Text style={[text, { fontWeight: '700', fontSize: 12 }]}>{i.question}</Text><Text style={{ color: theme.accent, fontSize: 11, marginTop: 3 }}>Ação: {i.action || 'Definir ação'}{i.note ? ' • ' + i.note : ''}</Text></View>)}
       {data.items.every(i => i.status === undefined || i.status === 3) && <Text style={muted}>Avalie os itens para montar seu plano de ação.</Text>}
     </View>
-    <TouchableOpacity onPress={() => Alert.alert('Auditoria salva', 'Os dados desta auditoria ficam salvos no Nexus neste dispositivo.')} style={{ backgroundColor: '#10B981', padding: 13, borderRadius: 11, alignItems: 'center', marginBottom: 28 }}><Text style={{ color: '#FFF', fontWeight: '900' }}>✓ Salvar auditoria</Text></TouchableOpacity>
+    <TouchableOpacity onPress={() => Alert.alert('Auditoria salva', 'Os dados desta auditoria ficam salvos no Nexus neste dispositivo.')} style={{ backgroundColor: theme.accent, padding: 13, borderRadius: 11, alignItems: 'center', marginBottom: 28 }}><Text style={{ color: '#FFF', fontWeight: '900' }}>✓ Salvar auditoria</Text></TouchableOpacity>
   </ScrollView>;
 }
