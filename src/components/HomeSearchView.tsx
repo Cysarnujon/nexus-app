@@ -308,6 +308,7 @@ export default function HomeSearchView({
       contentContainerStyle={styles.scrollContent}
     >
       <View style={styles.searchSection}>
+      <View style={styles.searchAnchor}>
       <View
         style={[
           styles.searchPill,
@@ -446,6 +447,7 @@ export default function HomeSearchView({
         </View>
       )}
 
+      </View>
       </View>
 
       {selectedSource.id === 'nexus' && query.trim().length > 0 && (
@@ -695,8 +697,12 @@ const styles = StyleSheet.create({
   },
   searchSection: {
     flexGrow: 1,
-    justifyContent: "center",
+    justifyContent: 'center',
     paddingVertical: 18,
+  },
+  searchAnchor: {
+    position: 'relative',
+    zIndex: 50,
   },
   searchPill: {
     flexDirection: 'row',
@@ -734,7 +740,7 @@ const styles = StyleSheet.create({
   },
   dropdownCard: {
     position: 'absolute',
-    top: 62,
+    top: '100%',
     left: 0,
     right: 0,
     zIndex: 50,
