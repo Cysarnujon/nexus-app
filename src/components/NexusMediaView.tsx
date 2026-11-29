@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { WebView } from 'react-native-webview';
 import { EditorTheme } from '../editor/blocks';
 import { getAppMeta, setAppMeta } from '../database/db';
@@ -80,8 +81,7 @@ export default function NexusMediaView({ theme, onOpenDrawer, onBackHome }: { th
       const picked = await DocumentPicker.getDocumentAsync({ type: ['text/csv', 'text/comma-separated-values', 'text/plain', 'application/vnd.ms-excel'], copyToCacheDirectory: true });
       if (picked.canceled || !picked.assets?.[0]) return;
       setImporting(true);
-      const response = await fetch(picked.assets[0].uri);
-      const csv = await response.text();
+      const csv = await new File(picked.assets[0].uri).text();
       const imported = parseSubscriptionsCsv(csv);
       if (!imported.length) {
         Alert.alert('CSV não reconhecido', 'Não encontrei IDs de canais válidos. Use o arquivo subscriptions.csv do Google Takeout (Inscrições do YouTube).');
