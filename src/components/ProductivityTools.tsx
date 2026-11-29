@@ -26,6 +26,7 @@ import {
 import { ProductivityToolDef } from '../data/productivityCatalog';
 import MilanoteBoardView from './MilanoteBoardView';
 import MindMapView from './MindMapView';
+import FiveSAuditTool from './FiveSAuditTool';
 
 interface ToolRunnerProps {
   tool: ProductivityToolDef;
@@ -1157,6 +1158,10 @@ export default function ProductivityToolRunner({
   onOpenInBrowser,
   onExportToSpaces,
 }: ToolRunnerProps) {
+  if (tool.kind === 'audit5s') {
+    return <FiveSAuditTool theme={theme} />;
+  }
+
   if (tool.kind === 'milanote') {
     return (
       <MilanoteBoardView
