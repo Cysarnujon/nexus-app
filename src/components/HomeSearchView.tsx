@@ -439,37 +439,6 @@ export default function HomeSearchView({
         </View>
       )}
 
-      {/* Botões rápidos abaixo da barra */}
-      <View style={styles.quickActionRow}>
-        {selectedSource.id !== 'nexus' && (
-          <TouchableOpacity
-            style={[styles.primaryActionBtn, { backgroundColor: theme.accent }]}
-            onPress={executeSearch}
-          >
-            <Text style={styles.primaryActionText}>
-              {query.trim()
-                ? `Pesquisar no ${selectedSource.name}`
-                : `Abrir ${selectedSource.name}`}
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          style={[
-            styles.saveSearchBtn,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-            },
-          ]}
-          onPress={handleSaveCurrentSearch}
-        >
-          <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-            💾 Salvar pesquisa
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       </View>
 
       {selectedSource.id === 'nexus' && query.trim().length > 0 && (
