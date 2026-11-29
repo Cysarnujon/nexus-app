@@ -127,7 +127,17 @@ export interface EditorTheme {
   accent: string;
 }
 
-export const DARK_THEME: EditorTheme = LIGHT_THEME;
+export const DARK_THEME: EditorTheme = {
+  isDark: false,
+  bg: '#FFFFFF',
+  surface: '#F3F4F6',
+  surfaceAlt: '#E5E7EB',
+  border: '#D1D5DB',
+  text: '#000000',
+  textMuted: '#262626',
+  textDim: '#525252',
+  accent: '#000000',
+};
 
 export const LIGHT_THEME: EditorTheme = {
   isDark: false,
