@@ -73,6 +73,7 @@ import NexusMediaView from './src/components/NexusMediaView';
 import BookmarksView from './src/components/BookmarksView';
 import MementoDbView from './src/components/MementoDbView';
 import AppDrawer, { DrawerDestination } from './src/components/AppDrawer';
+import OfficeView, { OfficeTool } from './src/components/OfficeView';
 import {
   DEFAULT_EDITOR_PREFS,
   DEFAULT_TOOLBAR_IDS,
@@ -102,6 +103,7 @@ type OverlayScreen =
   | { kind: 'bookmarks' }
   | { kind: 'tracker'; tab: TrackerTab }
   | { kind: 'media' }
+  | { kind: 'office'; tool?: OfficeTool }
 ;
 
 interface BrowserSession {
@@ -380,6 +382,8 @@ export default function App() {
       setOverlayScreen({ kind: 'bookmarks' });
     } else if (dest.kind === 'tracker') {
       setOverlayScreen({ kind: 'tracker', tab: dest.tab });
+    } else if (dest.kind === 'office') {
+      setOverlayScreen({ kind: 'office', tool: dest.tool });
     }
   };
 
@@ -1581,7 +1585,17 @@ export default function App() {
     >
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
 
-      {overlayScreen?.kind === 'media' ? (
+      {overlayScreen?.kind === 'office' ? (
+        <OfficeView
+          theme={theme}
+          initialTool={overlayScreen.tool}
+          onBackHome={() => {
+            setOverlayScreen(null);
+            setActiveTab('home');
+          }}
+          onOpenDrawer={() => setDrawerVisible(true)}
+        />
+      ) : overlayScreen?.kind === 'media' ? (
         <NexusMediaView
           theme={theme}
           onBackHome={() => {
