@@ -74,7 +74,6 @@ import BookmarksView from './src/components/BookmarksView';
 import MementoDbView from './src/components/MementoDbView';
 import AppDrawer, { DrawerDestination } from './src/components/AppDrawer';
 import {
-  DARK_THEME,
   DEFAULT_EDITOR_PREFS,
   DEFAULT_TOOLBAR_IDS,
   EditorPrefs,
@@ -216,7 +215,7 @@ export default function App() {
   const [backupModalVisible, setBackupModalVisible] = useState(false);
   const [backupJsonInput, setBackupJsonInput] = useState('');
 
-  const theme = DARK_THEME;
+  const theme = LIGHT_THEME;
   const isDarkMode = theme.isDark;
 
   const reloadCoursesState = () => {
