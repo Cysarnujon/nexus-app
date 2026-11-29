@@ -139,7 +139,7 @@ export default function HomeSearchView({
 
   const sourceListMaxHeight = Math.max(
     64,
-    Math.min(230, Dimensions.get('window').height - dropdownPosition.top - 210)
+    Math.min(120, Dimensions.get('window').height - dropdownPosition.top - 270)
   );
 
   const openSourceDropdown = () => {
