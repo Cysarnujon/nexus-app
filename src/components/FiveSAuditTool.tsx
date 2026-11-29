@@ -8,27 +8,27 @@ type AuditItem = { id: string; question: string; options: string[]; status?: Sta
 type AuditData = { mode: string; area: string; items: AuditItem[]; updatedAt: string };
 
 const SENSES = [
-  { id: 'seiri', name: '1. Seiri', subtitle: 'Utilização', color: '#EF4444', questions: [
+  { id: 'seiri', name: '1. Seiri', subtitle: 'Utilização', color: '#6B7280', questions: [
     'Existem materiais, objetos ou arquivos sem utilidade neste ambiente?',
     'Há itens quebrados, vencidos, duplicados ou em excesso?',
     'Os itens necessários estão separados dos desnecessários?',
   ], options: ['Descartar corretamente', 'Doar ou compartilhar', 'Vender', 'Reparar', 'Realocar para outro local', 'Manter e identificar'] },
-  { id: 'seiton', name: '2. Seiton', subtitle: 'Ordenação', color: '#F59E0B', questions: [
+  { id: 'seiton', name: '2. Seiton', subtitle: 'Ordenação', color: '#6B7280', questions: [
     'Cada item possui um local definido e identificado?',
     'Os itens mais utilizados estão acessíveis e próximos do ponto de uso?',
     'É fácil encontrar e devolver cada coisa ao lugar correto?',
   ], options: ['Criar local definido', 'Etiquetar e identificar', 'Organizar por frequência de uso', 'Criar divisórias ou suportes', 'Definir padrão visual'] },
-  { id: 'seiso', name: '3. Seiso', subtitle: 'Limpeza', color: '#10B981', questions: [
+  { id: 'seiso', name: '3. Seiso', subtitle: 'Limpeza', color: '#6B7280', questions: [
     'O ambiente, superfícies e equipamentos estão limpos?',
     'Existem fontes de sujeira, vazamentos ou resíduos recorrentes?',
     'Há uma rotina e responsáveis pela limpeza?',
   ], options: ['Limpar agora', 'Eliminar a fonte de sujeira', 'Criar rotina de limpeza', 'Definir responsável', 'Providenciar material adequado'] },
-  { id: 'seiketsu', name: '4. Seiketsu', subtitle: 'Padronização', color: '#3B82F6', questions: [
+  { id: 'seiketsu', name: '4. Seiketsu', subtitle: 'Padronização', color: '#6B7280', questions: [
     'Existem padrões visuais para organização e limpeza?',
     'Os padrões são conhecidos e fáceis de seguir?',
     'A condição adequada é mantida ao longo do tempo?',
   ], options: ['Criar checklist', 'Criar padrão visual/foto', 'Definir frequência', 'Documentar procedimento', 'Treinar os envolvidos'] },
-  { id: 'shitsuke', name: '5. Shitsuke', subtitle: 'Disciplina', color: '#8B5CF6', questions: [
+  { id: 'shitsuke', name: '5. Shitsuke', subtitle: 'Disciplina', color: '#6B7280', questions: [
     'As pessoas seguem os padrões sem depender de cobranças constantes?',
     'As auditorias ou revisões são realizadas periodicamente?',
     'As ações combinadas são concluídas e verificadas?',
@@ -102,7 +102,7 @@ export default function FiveSAuditTool({ theme }: { theme: EditorTheme }) {
     {currentItems.map((item, index) => <View key={item.id} style={card}>
       <Text style={[text, { fontWeight: '800', marginBottom: 9 }]}>{index + 1}. {item.question}</Text>
       <View style={{ flexDirection: 'row', gap: 7 }}>
-        {([0, 1, 2, 3] as Status[]).map(v => <TouchableOpacity key={v} onPress={() => updateItem(item.id, { status: v })} style={{ flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center', backgroundColor: item.status === v ? (v === 0 ? '#EF4444' : v === 1 ? '#F97316' : v === 2 ? '#EAB308' : '#10B981') : theme.bg, borderWidth: 1, borderColor: item.status === v ? 'transparent' : theme.border }}><Text style={{ color: item.status === v ? '#FFF' : theme.text, fontWeight: '900' }}>{v}</Text></TouchableOpacity>)}
+        {([0, 1, 2, 3] as Status[]).map(v => <TouchableOpacity key={v} onPress={() => updateItem(item.id, { status: v })} style={{ flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center', backgroundColor: item.status === v ? (v === 0 ? '#6B7280' : v === 1 ? '#6B7280' : v === 2 ? '#6B7280' : '#000000') : theme.bg, borderWidth: 1, borderColor: item.status === v ? 'transparent' : theme.border }}><Text style={{ color: item.status === v ? '#FFF' : theme.text, fontWeight: '900' }}>{v}</Text></TouchableOpacity>)}
       </View>
       <TextInput value={item.note ?? ''} onChangeText={v => updateItem(item.id, { note: v })} placeholder="Observação / problema encontrado..." placeholderTextColor={theme.textDim} multiline style={{ marginTop: 9, minHeight: 48, borderWidth: 1, borderColor: theme.border, borderRadius: 8, padding: 9, color: theme.text, backgroundColor: theme.bg, textAlignVertical: 'top' }} />
       {item.status !== undefined && item.status < 3 && <>
