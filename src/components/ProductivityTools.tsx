@@ -100,8 +100,8 @@ function PomodoroTool({ theme }: { theme: EditorTheme }) {
               styles.pillBtn,
               {
                 flex: 1,
-                backgroundColor: mode === m.k ? '#EF4444' : theme.surface,
-                borderColor: mode === m.k ? '#EF4444' : theme.border,
+                backgroundColor: mode === m.k ? '#000000' : theme.surface,
+                borderColor: mode === m.k ? '#000000' : theme.border,
               },
             ]}
           >
@@ -136,7 +136,7 @@ function PomodoroTool({ theme }: { theme: EditorTheme }) {
             onPress={() => setRunning((r) => !r)}
             style={[
               styles.primaryBtn,
-              { flex: 1, backgroundColor: running ? '#F59E0B' : '#10B981' },
+              { flex: 1, backgroundColor: running ? '#6B7280' : '#6B7280' },
             ]}
           >
             <Text style={styles.primaryBtnText}>
@@ -264,7 +264,7 @@ function CountdownTool({ theme }: { theme: EditorTheme }) {
             <Text style={{ color: theme.textDim, fontSize: 12 }}>
               Data: {item.dateBr}
             </Text>
-            <Text style={{ color: '#8B5CF6', fontSize: 13, fontWeight: '800', marginTop: 4 }}>
+            <Text style={{ color: '#000000', fontSize: 13, fontWeight: '800', marginTop: 4 }}>
               {getDaysDiff(item.dateBr)}
             </Text>
           </View>
@@ -281,9 +281,9 @@ function CountdownTool({ theme }: { theme: EditorTheme }) {
 
 // 3. RODA DA VIDA
 const WHEEL_AREAS = [
-  { key: 'health', label: 'Saúde & Energia', color: '#10B981' },
+  { key: 'health', label: 'Saúde & Energia', color: '#6B7280' },
   { key: 'career', label: 'Carreira & Trabalho', color: '#3B82F6' },
-  { key: 'finance', label: 'Finanças', color: '#F59E0B' },
+  { key: 'finance', label: 'Finanças', color: '#6B7280' },
   { key: 'study', label: 'Estudos & Mente', color: '#6366F1' },
   { key: 'family', label: 'Família & Amor', color: '#EC4899' },
   { key: 'social', label: 'Amigos & Social', color: '#0EA5E9' },
@@ -514,14 +514,14 @@ function HabitsTool({ theme }: { theme: EditorTheme }) {
                 onPress={() => toggleHabitToday(h.id)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}
               >
-                <Text style={{ fontSize: 20, color: doneToday ? '#10B981' : theme.textDim }}>
+                <Text style={{ fontSize: 20, color: doneToday ? '#6B7280' : theme.textDim }}>
                   {doneToday ? '☑' : '☐'}
                 </Text>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}>
                     {h.title}
                   </Text>
-                  <Text style={{ color: '#F59E0B', fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: '#6B7280', fontSize: 12, fontWeight: '700' }}>
                     🔥 {h.streak} dia(s)
                   </Text>
                 </View>
@@ -598,8 +598,8 @@ function FlashcardsTool({ theme }: { theme: EditorTheme }) {
               {
                 backgroundColor: flipped
                   ? theme.isDark
-                    ? '#1E1B4B'
-                    : '#EDE9FE'
+                    ? '#F3F4F6'
+                    : '#F3F4F6'
                   : theme.surface,
                 borderColor: theme.accent,
               },
@@ -779,13 +779,13 @@ function BudgetTool({ theme }: { theme: EditorTheme }) {
         <View style={styles.rowBetween}>
           <View>
             <Text style={{ color: theme.textDim, fontSize: 11 }}>Entradas</Text>
-            <Text style={{ color: '#10B981', fontSize: 16, fontWeight: '800' }}>
+            <Text style={{ color: '#6B7280', fontSize: 16, fontWeight: '800' }}>
               R$ {totals.totalIn.toFixed(2)}
             </Text>
           </View>
           <View>
             <Text style={{ color: theme.textDim, fontSize: 11 }}>Saídas</Text>
-            <Text style={{ color: '#EF4444', fontSize: 16, fontWeight: '800' }}>
+            <Text style={{ color: '#000000', fontSize: 16, fontWeight: '800' }}>
               R$ {totals.totalOut.toFixed(2)}
             </Text>
           </View>
@@ -793,7 +793,7 @@ function BudgetTool({ theme }: { theme: EditorTheme }) {
             <Text style={{ color: theme.textDim, fontSize: 11 }}>Saldo</Text>
             <Text
               style={{
-                color: totals.balance >= 0 ? '#38BDF8' : '#EF4444',
+                color: totals.balance >= 0 ? '#38BDF8' : '#000000',
                 fontSize: 16,
                 fontWeight: '800',
               }}
@@ -817,8 +817,8 @@ function BudgetTool({ theme }: { theme: EditorTheme }) {
               styles.pillBtn,
               {
                 flex: 1,
-                backgroundColor: kind === 'in' ? '#10B981' : theme.bg,
-                borderColor: kind === 'in' ? '#10B981' : theme.border,
+                backgroundColor: kind === 'in' ? '#6B7280' : theme.bg,
+                borderColor: kind === 'in' ? '#6B7280' : theme.border,
               },
             ]}
           >
@@ -832,8 +832,8 @@ function BudgetTool({ theme }: { theme: EditorTheme }) {
               styles.pillBtn,
               {
                 flex: 1,
-                backgroundColor: kind === 'out' ? '#EF4444' : theme.bg,
-                borderColor: kind === 'out' ? '#EF4444' : theme.border,
+                backgroundColor: kind === 'out' ? '#000000' : theme.bg,
+                borderColor: kind === 'out' ? '#000000' : theme.border,
               },
             ]}
           >
@@ -887,7 +887,7 @@ function BudgetTool({ theme }: { theme: EditorTheme }) {
             </Text>
             <Text
               style={{
-                color: e.kind === 'in' ? '#10B981' : '#EF4444',
+                color: e.kind === 'in' ? '#6B7280' : '#000000',
                 fontSize: 13,
                 fontWeight: '700',
               }}
@@ -958,7 +958,7 @@ function WordCloudTool({
               <View
                 key={word}
                 style={{
-                  backgroundColor: isTag ? '#2E1065' : theme.surfaceAlt,
+                  backgroundColor: isTag ? '#F3F4F6' : theme.surfaceAlt,
                   paddingHorizontal: 10,
                   paddingVertical: 5,
                   borderRadius: 16,
@@ -968,7 +968,7 @@ function WordCloudTool({
                   style={{
                     fontSize: size,
                     fontWeight: '700',
-                    color: isTag ? '#D8B4FE' : theme.text,
+                    color: isTag ? '#000000' : theme.text,
                   }}
                 >
                   {word} ({count})
@@ -1013,11 +1013,11 @@ function StatsTool({
 
   const metrics = [
     { label: 'Notas no Segundo Cérebro', value: String(nodes.length), color: '#6366F1' },
-    { label: 'Tarefas Concluídas', value: `${stats.doneTasks}/${stats.totalTasks}`, color: '#10B981' },
+    { label: 'Tarefas Concluídas', value: `${stats.doneTasks}/${stats.totalTasks}`, color: '#6B7280' },
     { label: 'Cursos Criados', value: String(courses.length), color: '#3B82F6' },
-    { label: 'Aulas Concluídas', value: `${stats.doneLessons}/${lessons.length}`, color: '#8B5CF6' },
-    { label: 'Sessões Pomodoro', value: `🍅 ${stats.pomodoros}`, color: '#EF4444' },
-    { label: 'Notas Favoritas', value: `★ ${nodes.filter((n) => n.isFavorite).length}`, color: '#F59E0B' },
+    { label: 'Aulas Concluídas', value: `${stats.doneLessons}/${lessons.length}`, color: '#000000' },
+    { label: 'Sessões Pomodoro', value: `🍅 ${stats.pomodoros}`, color: '#000000' },
+    { label: 'Notas Favoritas', value: `★ ${nodes.filter((n) => n.isFavorite).length}`, color: '#6B7280' },
   ];
 
   return (
