@@ -2110,6 +2110,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
+    minHeight: 68,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
