@@ -305,7 +305,9 @@ export default function HomeSearchView({
     <ScrollView
       style={styles.scrollArea}
       keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.scrollContent}
     >
+      <View style={styles.searchSection}>
       <View
         style={[
           styles.searchPill,
@@ -466,6 +468,8 @@ export default function HomeSearchView({
             💾 Salvar pesquisa
           </Text>
         </TouchableOpacity>
+      </View>
+
       </View>
 
       {selectedSource.id === 'nexus' && query.trim().length > 0 && (
@@ -706,8 +710,17 @@ export default function HomeSearchView({
 const styles = StyleSheet.create({
   scrollArea: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 16,
     paddingTop: 14,
+    paddingBottom: 24,
+  },
+  searchSection: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingVertical: 18,
   },
   searchPill: {
     flexDirection: 'row',
