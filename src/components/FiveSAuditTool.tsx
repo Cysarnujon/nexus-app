@@ -53,7 +53,6 @@ export default function FiveSAuditTool({ theme }: { theme: EditorTheme }) {
   const [data, setData] = useState<AuditData>(load);
   const [sense, setSense] = useState('seiri');
   const [customArea, setCustomArea] = useState('');
-  const [actionFilter, setActionFilter] = useState(false);
 
   const persist = (next: AuditData) => { setData(next); setAppMeta('flow_5s_audit_v1', JSON.stringify(next)); };
   const activeSense = SENSES.find(s => s.id === sense) ?? SENSES[0];
