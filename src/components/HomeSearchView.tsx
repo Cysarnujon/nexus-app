@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Dimensions,
   Modal,
   ScrollView,
   StyleSheet,
@@ -135,6 +136,11 @@ export default function HomeSearchView({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const searchPillRef = useRef<View>(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 16, width: 320 });
+
+  const sourceListMaxHeight = Math.max(
+    64,
+    Math.min(230, Dimensions.get('window').height - dropdownPosition.top - 150)
+  );
 
   const openSourceDropdown = () => {
     searchPillRef.current?.measureInWindow((x, y, width, height) => {
@@ -399,7 +405,7 @@ export default function HomeSearchView({
             ]}
           >
             <ScrollView
-              style={[styles.sourceOptionsScroll, { height: Math.min(allSources.length * 48, 230) }]}
+              style={[styles.sourceOptionsScroll, { height: Math.min(allSources.length * 48, sourceListMaxHeight) }]}
               contentContainerStyle={{ flexGrow: 0 }}
               nestedScrollEnabled
               keyboardShouldPersistTaps="always"
