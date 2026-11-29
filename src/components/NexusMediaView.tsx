@@ -44,6 +44,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [homeLoading, setHomeLoading] = useState(false);
   const [homeError, setHomeError] = useState('');
   const [selectedSearchTitle, setSelectedSearchTitle] = useState('');
+  const [selectedMediaCategory, setSelectedMediaCategory] = useState<'Todos' | 'Filmes' | 'Séries' | 'Animes' | 'Novelas'>('Todos');
   const [youtubeChannelCount] = useState(() => { try { const raw = getAppMeta('nexus_pocket_tube_channels_v1'); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed.length : 0; } catch { return 0; } });
   const [library, setLibrary] = useState<MediaItem[]>(readLibrary);
   const [newTitle, setNewTitle] = useState('');
@@ -159,18 +160,28 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
 
         {section === 'home' && <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 28 }}>
           <View style={{ marginBottom: 18 }}>
-            <Text style={{ color: palette.text, fontSize: 21, fontWeight: '900' }}>O que vamos assistir?</Text>
-            <Text style={{ color: palette.textDim, fontSize: 11, marginTop: 4 }}>Sua central de entretenimento</Text>
+            <Text style={{ color: palette.text, fontSize: 21, fontWeight: '900' }}>O que você quer assistir?</Text>
+            <Text style={{ color: palette.textDim, fontSize: 11, marginTop: 4 }}>Escolha uma categoria ou pesquise um título</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 13, paddingHorizontal: 12, marginTop: 13 }}>
               <Text style={{ color: '#64748B', fontSize: 17, marginRight: 8 }}>⌕</Text>
-              <TextInput value={query} onChangeText={setQuery} onSubmitEditing={() => { setSelectedSearchTitle(query.trim()); setSection('search'); }} returnKeyType="search" placeholder="Buscar filmes, séries, canais..." placeholderTextColor="#94A3B8" style={{ flex: 1, color: '#111827', paddingVertical: 12, fontSize: 13 }} />
-              <TouchableOpacity onPress={() => { setSelectedSearchTitle(query.trim()); setSection('search'); }}><Text style={{ color: '#111827', fontWeight: '800', fontSize: 12 }}>Buscar</Text></TouchableOpacity>
+              <TextInput value={query} onChangeText={setQuery} onSubmitEditing={() => { setSelectedSearchTitle(query.trim()); setSelectedMediaCategory('Todos'); setSection('search'); }} returnKeyType="search" placeholder="Buscar filmes, séries, animes..." placeholderTextColor="#94A3B8" style={{ flex: 1, color: '#111827', paddingVertical: 12, fontSize: 13 }} />
+              <TouchableOpacity onPress={() => { setSelectedSearchTitle(query.trim()); setSelectedMediaCategory('Todos'); setSection('search'); }}><Text style={{ color: '#111827', fontWeight: '800', fontSize: 12 }}>Buscar</Text></TouchableOpacity>
             </View>
           </View>
-          <TouchableOpacity onPress={() => setSection('live')} activeOpacity={0.88} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: palette.border, borderRadius: 15, padding: 15, marginBottom: 22 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ fontSize: 25, marginRight: 12 }}>📡</Text><View style={{ flex: 1 }}><Text style={{ color: palette.text, fontSize: 15, fontWeight: '900' }}>TV AO VIVO</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 3 }}>Abra seus canais e listas de transmissão</Text></View><Text style={{ color: palette.text, fontSize: 21 }}>›</Text></View>
-            <View style={{ backgroundColor: '#F3F4F6', borderRadius: 9, padding: 9, marginTop: 12 }}><Text style={{ color: '#374151', fontSize: 10, fontWeight: '700' }}>Assistir canais e programação</Text></View>
-          </TouchableOpacity>
+          <Text style={{ color: palette.textDim, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 9 }}>ESCOLHA O QUE ASSISTIR</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 20 }}>
+            {[
+              { label: 'TV ao vivo', icon: '📡', action: () => setSection('live') },
+              { label: 'Filmes', icon: '🎬', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Filmes'); setSection('search'); } },
+              { label: 'Séries', icon: '📺', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setSection('search'); } },
+              { label: 'Animes', icon: '🍥', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setSection('search'); } },
+              { label: 'Novelas', icon: '🎭', action: () => { setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setSection('search'); } },
+              { label: 'Vídeo', icon: '▶️', action: () => setSection('youtube') },
+            ].map(item => <TouchableOpacity key={item.label} onPress={item.action} activeOpacity={0.82} style={{ width: '31.5%', minHeight: 82, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: palette.border, borderRadius: 13, paddingVertical: 12, paddingHorizontal: 5 }}>
+              <Text style={{ fontSize: 23, marginBottom: 7 }}>{item.icon}</Text>
+              <Text style={{ color: palette.text, fontSize: 11, fontWeight: '800' }}>{item.label}</Text>
+            </TouchableOpacity>)}
+          </View>
           {homeLoading && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}><ActivityIndicator color={palette.accent} /><Text style={{ color: palette.textDim, fontSize: 11, marginLeft: 8 }}>Carregando Jellyfin…</Text></View>}
           {!!homeError && <Text style={{ color: palette.textDim, fontSize: 11, marginBottom: 14 }}>{homeError}</Text>}
           {!jellyfinConnected && <View style={{ borderWidth: 1, borderColor: palette.border, borderRadius: 12, padding: 13, marginBottom: 18, backgroundColor: palette.surface }}><Text style={{ color: palette.text, fontSize: 12, fontWeight: '800' }}>Conecte seu Jellyfin</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 4, lineHeight: 15 }}>Filmes, séries, animes e novelas aparecerão aqui depois de conectar seu servidor.</Text><TouchableOpacity onPress={() => { setOpenJellyfinConfig(true); setSelectedSearchTitle(''); setSection('search'); }} style={{ marginTop: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8 }}><Text style={{ color: '#111827', fontSize: 10, fontWeight: '800' }}>Conectar Jellyfin</Text></TouchableOpacity></View>}
@@ -178,13 +189,9 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           {posterSection('SÉRIES', '📺', seriesItems, 'As séries da sua biblioteca Jellyfin aparecerão aqui.')}
           {posterSection('ANIMES', '🍥', animeItems, 'Animes identificados por gênero ou nome aparecerão aqui.')}
           {posterSection('NOVELAS', '🎭', novelaItems, 'Novelas identificadas por gênero ou nome aparecerão aqui.')}
-          <TouchableOpacity onPress={() => setSection('youtube')} activeOpacity={0.88} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: palette.border, borderRadius: 15, padding: 15, marginBottom: 14 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ fontSize: 25, marginRight: 12 }}>▶️</Text><View style={{ flex: 1 }}><Text style={{ color: palette.text, fontSize: 15, fontWeight: '900' }}>YOUTUBE • ESTILO TV</Text><Text style={{ color: palette.textDim, fontSize: 10, marginTop: 3 }}>{youtubeChannelCount} canais inscritos salvos no PocketTube</Text></View><Text style={{ color: palette.text, fontSize: 21 }}>›</Text></View>
-            <Text style={{ color: palette.textDim, fontSize: 10, marginTop: 10 }}>Canais, vídeos recentes, feeds e playlists</Text>
-          </TouchableOpacity>
         </ScrollView>}
 
-        {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} initialQuery={selectedSearchTitle} />}
+        {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} initialQuery={selectedSearchTitle} initialCategory={selectedMediaCategory} />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
           <Text style={styles.pageTitle}>Busca do Nexus Media</Text><Text style={styles.pageCopy}>Pesquise nos itens que você já adicionou à sua biblioteca. A busca em catálogos externos será conectada nas próximas etapas.</Text>
           <TextInput value={query} onChangeText={setQuery} placeholder="Ex.: Interestelar, Naruto, novela..." placeholderTextColor={theme.textDim} style={styles.input} />
