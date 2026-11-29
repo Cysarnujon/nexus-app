@@ -366,57 +366,64 @@ export default function HomeSearchView({
             },
           ]}
         >
-          {allSources.map((src) => {
-            const active = src.id === selectedSource.id;
-            return (
-              <View
-                key={src.id}
-                style={[
-                  styles.dropdownRow,
-                  active && {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(99, 102, 241, 0.2)'
-                      : 'rgba(99, 102, 241, 0.12)',
-                  },
-                ]}
-              >
-                <TouchableOpacity
-                  style={styles.dropdownItemTouch}
-                  onPress={() => {
-                    setSelectedSourceId(src.id);
-                    setDropdownOpen(false);
-                  }}
+          <ScrollView
+            style={styles.sourceOptionsScroll}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator
+          >
+            {allSources.map((src) => {
+              const active = src.id === selectedSource.id;
+              return (
+                <View
+                  key={src.id}
+                  style={[
+                    styles.dropdownRow,
+                    active && {
+                      backgroundColor: theme.isDark
+                        ? 'rgba(99, 102, 241, 0.2)'
+                        : 'rgba(99, 102, 241, 0.12)',
+                    },
+                  ]}
                 >
-                  <Text style={[styles.dropdownIcon, { color: theme.accent }]}>
-                    {src.icon}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.dropdownLabel,
-                      { color: theme.text },
-                      active && { fontWeight: '800' },
-                    ]}
-                  >
-                    {src.name}
-                  </Text>
-                </TouchableOpacity>
-
-                {src.isCustom && (
                   <TouchableOpacity
+                    style={styles.dropdownItemTouch}
                     onPress={() => {
-                      if (selectedSourceId === src.id) {
-                        setSelectedSourceId('google');
-                      }
-                      onDeleteCustomSource(src.id);
+                      setSelectedSourceId(src.id);
+                      setDropdownOpen(false);
                     }}
-                    style={{ paddingHorizontal: 8 }}
                   >
-                    <Text style={{ color: '#F87171', fontSize: 12 }}>✕</Text>
+                    <Text style={[styles.dropdownIcon, { color: theme.accent }]}>
+                      {src.icon}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.dropdownLabel,
+                        { color: theme.text },
+                        active && { fontWeight: '800' },
+                      ]}
+                    >
+                      {src.name}
+                    </Text>
                   </TouchableOpacity>
-                )}
-              </View>
-            );
-          })}
+
+                  {src.isCustom && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        if (selectedSourceId === src.id) {
+                          setSelectedSourceId('google');
+                        }
+                        onDeleteCustomSource(src.id);
+                      }}
+                      style={{ paddingHorizontal: 8 }}
+                    >
+                      <Text style={{ color: '#F87171', fontSize: 12 }}>✕</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })}
+          </ScrollView>
 
           <View
             style={[styles.dropdownDivider, { backgroundColor: theme.border }]}
@@ -726,15 +733,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   dropdownCard: {
-    marginTop: 10,
+    position: 'absolute',
+    top: 62,
+    left: 0,
+    right: 0,
+    zIndex: 50,
     borderRadius: 18,
     borderWidth: 1,
     paddingVertical: 8,
     paddingHorizontal: 8,
-    elevation: 6,
+    elevation: 12,
     shadowColor: '#000',
     shadowOpacity: 0.25,
     shadowRadius: 10,
+  },
+  sourceOptionsScroll: {
+    maxHeight: 230,
   },
   dropdownRow: {
     flexDirection: 'row',
