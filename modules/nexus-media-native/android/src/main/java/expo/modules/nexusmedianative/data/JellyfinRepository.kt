@@ -97,7 +97,7 @@ class JellyfinRepository(context: Context) {
         val cleanUrl = normalizeBaseUrl(serverUrl)
         val api = buildApi(cleanUrl)
         val stateResponse = api.quickConnectApi.getQuickConnectState(
-          data = QuickConnectDto(secret = secret),
+          secret = secret,
         )
         val state = stateResponse.content
         if (state.authenticated != true) {
