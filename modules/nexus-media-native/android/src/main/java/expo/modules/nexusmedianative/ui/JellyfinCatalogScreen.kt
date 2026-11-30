@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -127,7 +126,7 @@ fun JellyfinCatalogScreen(
           )
           Text(
             if (state.jellyfinCatalogItems.isEmpty()) "Sua biblioteca Jellyfin"
-            else "\${state.jellyfinCatalogItems.size} itens carregados",
+            else "${state.jellyfinCatalogItems.size} itens carregados",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -145,7 +144,7 @@ fun JellyfinCatalogScreen(
     if (!state.jellyfinConfig.isConnected) {
       item {
         EmptySourceCard(
-          message = "Conecte seu servidor Jellyfin para navegar por \${section.label.lowercase()}.",
+          message = "Conecte seu servidor Jellyfin para navegar por ${section.label.lowercase()}.",
           actionLabel = "Configurar Jellyfin",
           onAction = onOpenSettings,
         )
@@ -164,7 +163,7 @@ fun JellyfinCatalogScreen(
       if (!state.jellyfinCatalogLoading && state.jellyfinCatalogItems.isEmpty() && state.jellyfinCatalogError == null) {
         item {
           EmptySourceCard(
-            message = if (state.catalogHasMore) "Ainda procurando itens nesta categoria." else "Nenhum item encontrado em \${section.label.lowercase()}.",
+            message = if (state.catalogHasMore) "Ainda procurando itens nesta categoria." else "Nenhum item encontrado em ${section.label.lowercase()}.",
             actionLabel = if (state.catalogHasMore) "Buscar mais" else "Atualizar",
             onAction = if (state.catalogHasMore) onLoadMore else onRefresh,
           )
