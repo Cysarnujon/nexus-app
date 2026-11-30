@@ -230,6 +230,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           </ScrollView>}
         </View>}
 
+        {section === 'youtube' && <NexusPocketTube theme={theme} initialTab={youtubeInitialTab} initialAction={youtubeInitialAction} />}
         {section === 'search' && <NexusUniversalSearch theme={theme} openConfigOnMount={openJellyfinConfig} initialQuery={selectedSearchTitle} initialCategory={selectedMediaCategory} />}
         {false && <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
           <Text style={styles.pageTitle}>Busca do Nexus Media</Text><Text style={styles.pageCopy}>Pesquise nos itens que você já adicionou à sua biblioteca. A busca em catálogos externos será conectada nas próximas etapas.</Text>
