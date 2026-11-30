@@ -1,0 +1,355 @@
+package expo.modules.nexusmedianative.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import expo.modules.nexusmedianative.NexusMediaUiState
+
+/**
+ * Settings screen to configure Jellyfin (credentials or Quick Connect), M3U Live TV, and YouTube CSV.
+ */
+@Composable
+fun SettingsScreen(
+  state: NexusMediaUiState,
+  onLoginJellyfin: (serverUrl: String, username: String, password: String) -> Unit,
+  onStartQuickConnect: (serverUrl: String) -> Unit,
+  onCancelQuickConnect: () -> Unit,
+  onDisconnectJellyfin: () -> Unit,
+  onRefreshJellyfin: () -> Unit,
+  onLoadM3uUrl: (String) -> Unit,
+  onPickM3uFile: () -> Unit,
+  onPickYouTubeCsv: () -> Unit,
+  onRefreshYouTube: () -> Unit,
+) {
+  var serverUrl by remember(state.jellyfinConfig.serverUrl) {
+    mutableStateOf(state.jellyfinConfig.serverUrl)
+  }
+  var username by remember(state.jellyfinConfig.username) {
+    mutableStateOf(state.jellyfinConfig.username)
+  }
+  var password by remember { mutableStateOf("") }
+  var m3uUrlInput by remember(state.m3uUrl) { mutableStateOf(state.m3uUrl) }
+
+  LazyColumn(
+    modifier = Modifier.fillMaxSize(),
+    contentPadding = PaddingValues(16.dp),
+    verticalArrangement = Arrangement.spacedBy(16.dp),
+  ) {
+    item {
+      Text(
+        text = "Fontes de Mídia",
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+      )
+      Text(
+        text = "Gerencie suas conexões do Jellyfin, TV ao Vivo (M3U) e YouTube Pocket.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+
+    item {
+      SettingsSectionCard(
+        title = "Servidor Jellyfin",
+        subtitle = "Filmes, Séries, Animes e Continuar Assistindo",
+        icon = Icons.Default.CloudDone,
+      ) {
+        if (state.jellyfinConfig.isConnected) {
+          Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+              Text(
+                text = "Conectado como ${state.jellyfinConfig.username}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+              )
+              Text(
+                text = state.jellyfinConfig.serverUrl,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+              )
+            }
+          }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            OutlinedButton(
+              onClick = onRefreshJellyfin,
+              modifier = Modifier.weight(1f),
+            ) {
+              Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(6.dp))
+              Text("Sincronizar")
+            }
+            TextButton(onClick = onDisconnectJellyfin) {
+              Text("Desconectar")
+            }
+          }
+        }
+
+        OutlinedTextField(
+          value = serverUrl,
+          onValueChange = { serverUrl = it },
+          label = { Text("URL do servidor Jellyfin") },
+          placeholder = { Text("http://192.168.0.10:8096") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = username,
+          onValueChange = { username = it },
+          label = { Text("Usuário") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = password,
+          onValueChange = { password = it },
+          label = { Text("Senha") },
+          singleLine = true,
+          visualTransformation = PasswordVisualTransformation(),
+          modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (state.jellyfinError != null) {
+          Text(
+            text = state.jellyfinError,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
+
+        if (state.quickConnect.isActive) {
+          Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(
+              modifier = Modifier.padding(12.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              state.quickConnect.code?.let { code ->
+                Text(
+                  text = "Código Quick Connect: $code",
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.ExtraBold,
+                )
+              }
+              Text(
+                text = state.quickConnect.statusMessage.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+              )
+              TextButton(onClick = onCancelQuickConnect) {
+                Text("Cancelar Quick Connect")
+              }
+            }
+          }
+        }
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Button(
+            onClick = { onLoginJellyfin(serverUrl, username, password) },
+            enabled = !state.jellyfinLoading,
+            modifier = Modifier.weight(1f),
+          ) {
+            if (state.jellyfinLoading) {
+              CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+              Text("Entrar")
+            }
+          }
+          OutlinedButton(
+            onClick = { onStartQuickConnect(serverUrl) },
+            enabled = !state.quickConnect.isActive,
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Quick Connect")
+          }
+        }
+      }
+    }
+
+    item {
+      SettingsSectionCard(
+        title = "TV ao Vivo (M3U)",
+        subtitle = "${state.m3uChannels.size} canais • ${state.m3uChannels.count { it.isFavorite }} favoritos",
+        icon = Icons.Default.LiveTv,
+      ) {
+        OutlinedTextField(
+          value = m3uUrlInput,
+          onValueChange = { m3uUrlInput = it },
+          label = { Text("URL da lista M3U / M3U8") },
+          placeholder = { Text("https://exemplo.com/lista.m3u") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        if (state.m3uError != null) {
+          Text(
+            text = state.m3uError,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Button(
+            onClick = { onLoadM3uUrl(m3uUrlInput) },
+            enabled = !state.m3uLoading,
+            modifier = Modifier.weight(1f),
+          ) {
+            if (state.m3uLoading) {
+              CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+              Text("Carregar URL")
+            }
+          }
+          OutlinedButton(
+            onClick = onPickM3uFile,
+            enabled = !state.m3uLoading,
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Arquivo M3U")
+          }
+        }
+      }
+    }
+
+    item {
+      SettingsSectionCard(
+        title = "YouTube Pocket (CSV + RSS)",
+        subtitle = "${state.youtubeChannels.size} canais • ${state.youtubeVideos.size} vídeos recentes",
+        icon = Icons.Default.VideoLibrary,
+      ) {
+        if (state.youtubeError != null) {
+          Text(
+            text = state.youtubeError,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Button(
+            onClick = onPickYouTubeCsv,
+            enabled = !state.youtubeLoading,
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Importar CSV")
+          }
+          OutlinedButton(
+            onClick = onRefreshYouTube,
+            enabled = !state.youtubeLoading && state.youtubeChannels.isNotEmpty(),
+            modifier = Modifier.weight(1f),
+          ) {
+            if (state.youtubeLoading) {
+              CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            } else {
+              Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(6.dp))
+              Text("Atualizar RSS")
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SettingsSectionCard(
+  title: String,
+  subtitle: String,
+  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  content: @Composable () -> Unit,
+) {
+  Card(
+    shape = RoundedCornerShape(16.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+        )
+        Column {
+          Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+          )
+          Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+      content()
+    }
+  }
+}

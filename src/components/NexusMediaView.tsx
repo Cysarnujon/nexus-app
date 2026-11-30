@@ -1,10 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, StatusBar as RNStatusBar, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { requireNativeModule } from 'expo-modules-core';
 import { getAppMeta, setAppMeta } from '../database/db';
 import NexusWatchTracker from './NexusWatchTracker';
 import NexusLiveTV from './NexusLiveTV';
 import NexusUniversalSearch from './NexusUniversalSearch';
 import NexusPocketTube from './NexusPocketTube';
+
+let NexusMediaNative: { openMediaHub: () => boolean } | null = null;
+if (Platform.OS === 'android') {
+  try {
+    NexusMediaNative = requireNativeModule<{ openMediaHub: () => boolean }>('NexusMediaNative');
+  } catch {
+    NexusMediaNative = null;
+  }
+}
 
 type MediaTheme = { bg: string; surface: string; surfaceAlt: string; text: string; textDim: string; border: string; accent: string; textMuted?: string };
 type Props = { theme: MediaTheme; onBackHome: () => void };
@@ -33,6 +43,8 @@ const readLibrary = (): MediaItem[] => {
 };
 
 export default function NexusMediaView({ theme, onBackHome }: Props) {
+  const [showLegacyView, setShowLegacyView] = useState(Platform.OS !== 'android' || !NexusMediaNative);
+  const nativeLaunchedRef = useRef(false);
   const [section, setSection] = useState<'home' | 'search' | 'addons' | 'library' | 'journey' | 'live' | 'youtube'>('home');
   const [openJellyfinConfig, setOpenJellyfinConfig] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -57,6 +69,17 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [newCategory, setNewCategory] = useState('Filmes');
   const [newDescription, setNewDescription] = useState('');
   const [newUrl, setNewUrl] = useState('');
+
+  useEffect(() => {
+    if (Platform.OS === 'android' && NexusMediaNative && !nativeLaunchedRef.current) {
+      nativeLaunchedRef.current = true;
+      try {
+        NexusMediaNative.openMediaHub();
+      } catch {
+        setShowLegacyView(true);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -135,6 +158,38 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
       <TouchableOpacity onPress={() => removeItem(item.id)}><Text style={styles.remove}>✕</Text></TouchableOpacity>
     </View>
   );
+
+  if (!showLegacyView && Platform.OS === 'android' && NexusMediaNative) {
+    return (
+      <View style={[styles.root, { backgroundColor: palette.bg, justifyContent: 'center', padding: 24 }]}>
+        <View style={{ backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1, borderRadius: 20, padding: 22 }}>
+          <Text style={{ color: palette.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>ANDROID NATIVO • KOTLIN + COMPOSE</Text>
+          <Text style={{ color: palette.text, fontSize: 22, fontWeight: '900', marginTop: 8 }}>Nexus Media</Text>
+          <Text style={{ color: palette.textDim, fontSize: 13, lineHeight: 19, marginTop: 8 }}>
+            Agregador nativo em Jetpack Compose com Media3 (ExoPlayer), Jellyfin SDK, TV ao Vivo (M3U) e YouTube Pocket (CSV + RSS).
+          </Text>
+          <TouchableOpacity
+            onPress={() => NexusMediaNative?.openMediaHub()}
+            style={{ marginTop: 18, backgroundColor: palette.accent, borderRadius: 12, paddingVertical: 14, alignItems: 'center' }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>Abrir Nexus Media Nativo</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={onBackHome}
+            style={{ marginTop: 10, borderColor: palette.border, borderWidth: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+          >
+            <Text style={{ color: palette.text, fontSize: 13, fontWeight: '700' }}>‹ Voltar para o Nexus</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setShowLegacyView(true)}
+            style={{ marginTop: 12, paddingVertical: 8, alignItems: 'center' }}
+          >
+            <Text style={{ color: palette.textDim, fontSize: 12 }}>Acessar versão clássica (React Native)</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>

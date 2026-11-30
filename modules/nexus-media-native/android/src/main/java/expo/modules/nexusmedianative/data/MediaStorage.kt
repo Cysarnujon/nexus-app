@@ -1,0 +1,96 @@
+package expo.modules.nexusmedianative.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Persists media source configurations and cached playlists locally via SharedPreferences.
+ */
+class MediaStorage(context: Context) {
+  private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+  fun loadJellyfinConfig(): JellyfinConfig = JellyfinConfig(
+    serverUrl = prefs.getString(KEY_JF_URL, "").orEmpty(),
+    username = prefs.getString(KEY_JF_USER, "").orEmpty(),
+    userId = prefs.getString(KEY_JF_USER_ID, "").orEmpty(),
+    accessToken = prefs.getString(KEY_JF_TOKEN, "").orEmpty(),
+  )
+
+  fun saveJellyfinConfig(config: JellyfinConfig) {
+    prefs.edit()
+      .putString(KEY_JF_URL, config.serverUrl.trim())
+      .putString(KEY_JF_USER, config.username.trim())
+      .putString(KEY_JF_USER_ID, config.userId.trim())
+      .putString(KEY_JF_TOKEN, config.accessToken.trim())
+      .apply()
+  }
+
+  fun clearJellyfinConfig() {
+    prefs.edit()
+      .remove(KEY_JF_USER_ID)
+      .remove(KEY_JF_TOKEN)
+      .apply()
+  }
+
+  fun loadM3uUrl(): String = prefs.getString(KEY_M3U_URL, "").orEmpty()
+
+  fun saveM3uUrl(url: String) {
+    prefs.edit().putString(KEY_M3U_URL, url.trim()).apply()
+  }
+
+  fun loadM3uRaw(): String = prefs.getString(KEY_M3U_RAW, "").orEmpty()
+
+  fun saveM3uRaw(rawContent: String) {
+    prefs.edit().putString(KEY_M3U_RAW, rawContent).apply()
+  }
+
+  fun loadFavoriteChannels(): Set<String> =
+    prefs.getStringSet(KEY_M3U_FAVORITES, emptySet())?.toSet() ?: emptySet()
+
+  fun saveFavoriteChannels(favorites: Set<String>) {
+    prefs.edit().putStringSet(KEY_M3U_FAVORITES, favorites.toSet()).apply()
+  }
+
+  fun loadYouTubeChannels(): List<YouTubeChannel> {
+    val raw = prefs.getString(KEY_YT_CHANNELS, "").orEmpty()
+    if (raw.isBlank()) return emptyList()
+    return runCatching {
+      val array = JSONArray(raw)
+      buildList {
+        for (i in 0 until array.length()) {
+          val obj = array.optJSONObject(i) ?: continue
+          val channelId = obj.optString("channelId").trim()
+          val name = obj.optString("name").trim()
+          if (channelId.isNotEmpty()) {
+            add(YouTubeChannel(channelId = channelId, name = name.ifEmpty { channelId }))
+          }
+        }
+      }
+    }.getOrDefault(emptyList())
+  }
+
+  fun saveYouTubeChannels(channels: List<YouTubeChannel>) {
+    val array = JSONArray()
+    channels.forEach { channel ->
+      array.put(
+        JSONObject()
+          .put("channelId", channel.channelId)
+          .put("name", channel.name)
+      )
+    }
+    prefs.edit().putString(KEY_YT_CHANNELS, array.toString()).apply()
+  }
+
+  private companion object {
+    const val PREFS_NAME = "nexus_media_native_prefs"
+    const val KEY_JF_URL = "jellyfin_url"
+    const val KEY_JF_USER = "jellyfin_user"
+    const val KEY_JF_USER_ID = "jellyfin_user_id"
+    const val KEY_JF_TOKEN = "jellyfin_token"
+    const val KEY_M3U_URL = "m3u_url"
+    const val KEY_M3U_RAW = "m3u_raw"
+    const val KEY_M3U_FAVORITES = "m3u_favorites"
+    const val KEY_YT_CHANNELS = "youtube_channels_json"
+  }
+}
