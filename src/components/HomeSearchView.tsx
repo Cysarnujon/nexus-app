@@ -328,6 +328,7 @@ export default function HomeSearchView({
       overScrollMode="always"
     >
       <View style={styles.searchSection}>
+      <Text style={[styles.greetingText, { color: theme.text }]}>Olá</Text>
       <View style={styles.searchAnchor}>
       <View
         ref={searchPillRef}
@@ -736,6 +737,12 @@ const styles = StyleSheet.create({
     minHeight: 280,
     justifyContent: 'center',
     paddingVertical: 18,
+  },
+  greetingText: {
+    fontSize: 22,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 14,
   },
   searchAnchor: {
     position: 'relative',
