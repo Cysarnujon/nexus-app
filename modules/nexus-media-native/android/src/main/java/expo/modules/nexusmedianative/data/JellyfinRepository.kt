@@ -12,10 +12,12 @@ import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
+import org.jellyfin.sdk.model.api.AuthenticateUserByName
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.QuickConnectDto
 import org.jellyfin.sdk.model.api.QuickConnectResult
 import org.jellyfin.sdk.model.api.SortOrder
 import java.util.UUID
@@ -51,10 +53,13 @@ class JellyfinRepository(context: Context) {
     runCatching {
       val cleanUrl = normalizeBaseUrl(serverUrl)
       val api = buildApi(cleanUrl)
-      val auth by api.userApi.authenticateUserByName(
-        username = username.trim(),
-        password = password,
+      val authResponse = api.userApi.authenticateUserByName(
+        data = AuthenticateUserByName(
+          username = username.trim(),
+          pw = password,
+        ),
       )
+      val auth = authResponse.content
       val token = auth.accessToken ?: error("Servidor não retornou token de acesso.")
       val userId = auth.user?.id?.toString() ?: error("Usuário inválido retornado pelo servidor.")
       val resolvedUser = auth.user?.name ?: username.trim()
@@ -77,11 +82,11 @@ class JellyfinRepository(context: Context) {
       runCatching {
         val cleanUrl = normalizeBaseUrl(serverUrl)
         val api = buildApi(cleanUrl)
-        val enabled by api.quickConnectApi.getQuickConnectEnabled()
+        val enabled = api.quickConnectApi.getQuickConnectEnabled().content
         if (!enabled) {
           error("Quick Connect está desativado neste servidor Jellyfin.")
         }
-        val state by api.quickConnectApi.initiateQuickConnect()
+        val state = api.quickConnectApi.initiateQuickConnect().content
         state
       }
     }
@@ -91,11 +96,17 @@ class JellyfinRepository(context: Context) {
       runCatching {
         val cleanUrl = normalizeBaseUrl(serverUrl)
         val api = buildApi(cleanUrl)
-        val state by api.quickConnectApi.getQuickConnectState(secret = secret)
+        val stateResponse = api.quickConnectApi.getQuickConnectState(
+          data = QuickConnectDto(secret = secret),
+        )
+        val state = stateResponse.content
         if (state.authenticated != true) {
           return@runCatching null
         }
-        val auth by api.userApi.authenticateWithQuickConnect(secret = secret)
+        val authResponse = api.userApi.authenticateWithQuickConnect(
+          data = QuickConnectDto(secret = secret),
+        )
+        val auth = authResponse.content
         val token = auth.accessToken ?: error("Token ausente após Quick Connect.")
         val userId = auth.user?.id?.toString() ?: error("Usuário ausente após Quick Connect.")
         JellyfinConfig(
@@ -114,11 +125,11 @@ class JellyfinRepository(context: Context) {
         val api = buildApi(config.serverUrl, config.accessToken)
         val userUuid = UUID.fromString(config.userId)
 
-        val resumeResponse by api.itemsApi.getResumeItems(
+        val resumeResponse = api.itemsApi.getResumeItems(
           userId = userUuid,
           limit = 15,
-        )
-        val latestResponse by api.itemsApi.getItems(
+        ).content
+        val latestResponse = api.itemsApi.getItems(
           userId = userUuid,
           recursive = true,
           includeItemTypes = listOf(
@@ -129,10 +140,10 @@ class JellyfinRepository(context: Context) {
           sortBy = listOf(ItemSortBy.DATE_CREATED),
           sortOrder = listOf(SortOrder.DESCENDING),
           limit = 20,
-        )
+        ).content
 
-        val resumeItems = resumeResponse.items.map { it.toMediaItem(api) }
-        val latestItems = latestResponse.items.map { it.toMediaItem(api) }
+        val resumeItems = resumeResponse.items.orEmpty().map { it.toMediaItem(api) }
+        val latestItems = latestResponse.items.orEmpty().map { it.toMediaItem(api) }
         resumeItems to latestItems
       }
     }
@@ -144,7 +155,7 @@ class JellyfinRepository(context: Context) {
         val api = buildApi(config.serverUrl, config.accessToken)
         val userUuid = UUID.fromString(config.userId)
         val parentUuid = UUID.fromString(item.id)
-        val episodes by api.itemsApi.getItems(
+        val episodes = api.itemsApi.getItems(
           userId = userUuid,
           parentId = parentUuid,
           recursive = true,
@@ -152,8 +163,8 @@ class JellyfinRepository(context: Context) {
           sortBy = listOf(ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER),
           sortOrder = listOf(SortOrder.ASCENDING),
           limit = 1,
-        )
-        val firstEpisode = episodes.items.firstOrNull()
+        ).content
+        val firstEpisode = episodes.items.orEmpty().firstOrNull()
           ?: error("Nenhum episódio reproduzível encontrado para esta série.")
         api.videosApi.getVideoStreamUrl(
           itemId = firstEpisode.id,
