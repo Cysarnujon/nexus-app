@@ -35,16 +35,17 @@ jobs:
       - name: Generate Android project (Expo Prebuild)
         run: npx expo prebuild --platform android --no-install
 
-      - name: Build Nexus Release APK
+      - name: Build Nexus Debug APK
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m"
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleDebug --no-daemon
 
-      - name: Upload Nexus APK
+      - name: Upload Nexus Debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Nexus-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: Nexus-APK-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

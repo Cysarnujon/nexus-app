@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -34,9 +35,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +56,7 @@ import coil3.compose.AsyncImage
 import expo.modules.nexusmedianative.NexusMediaUiState
 import expo.modules.nexusmedianative.data.JellyfinMediaItem
 import expo.modules.nexusmedianative.data.M3uChannel
+import expo.modules.nexusmedianative.data.MediaHubSection
 import expo.modules.nexusmedianative.data.YouTubeVideo
 
 /**
@@ -57,44 +66,120 @@ import expo.modules.nexusmedianative.data.YouTubeVideo
 fun HomeScreen(
   state: NexusMediaUiState,
   onPlayJellyfinItem: (JellyfinMediaItem) -> Unit,
+  onOpenJellyfinDetails: (JellyfinMediaItem) -> Unit,
   onPlayChannel: (M3uChannel) -> Unit,
   onToggleChannelFavorite: (M3uChannel) -> Unit,
   onOpenYouTubeVideo: (YouTubeVideo) -> Unit,
   onRefreshAll: () -> Unit,
   onOpenSettings: () -> Unit,
+  onOpenYouTubeSettings: () -> Unit,
+  onSelectMediaSection: (MediaHubSection) -> Unit,
+  onSearchMedia: (String) -> Unit,
 ) {
+  var searchInput by rememberSaveable { mutableStateOf("") }
   val favoriteChannels = state.m3uChannels.filter { it.isFavorite }
   val liveTvDisplay = if (favoriteChannels.isNotEmpty()) favoriteChannels else state.m3uChannels.take(25)
+  val isRefreshingSources = state.jellyfinLoading || state.jellyfinCatalogLoading || state.m3uLoading || state.youtubeLoading
 
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(vertical = 16.dp),
     verticalArrangement = Arrangement.spacedBy(22.dp),
   ) {
+    state.latestJellyfin.firstOrNull()?.let { featured ->
+      item {
+        Card(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { onOpenJellyfinDetails(featured) },
+          shape = RoundedCornerShape(18.dp),
+        ) {
+          Box(modifier = Modifier.fillMaxWidth().height(210.dp)) {
+            AsyncImage(
+              model = featured.backdropImageUrl ?: featured.imageUrl,
+              contentDescription = featured.title,
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+              modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f)))
+              ),
+            )
+            Column(
+              modifier = Modifier.align(Alignment.BottomStart).padding(18.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Text("ADICIONADO RECENTEMENTE", style = MaterialTheme.typography.labelSmall, color = Color.White)
+              Text(featured.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+              Text("Ver detalhes", style = MaterialTheme.typography.labelLarge, color = Color.White)
+            }
+          }
+        }
+      }
+    }
+
     item {
-      Row(
+      Card(
         modifier = Modifier
           .fillMaxWidth()
           .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
       ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text("O que você quer assistir?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+              Text(
+                "Jellyfin, TV ao Vivo e YouTube em um só lugar",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            OutlinedButton(onClick = onRefreshAll) {
+              if (isRefreshingSources) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+              } else {
+                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+              }
+              Spacer(Modifier.width(6.dp))
+              Text("Atualizar")
+            }
+          }
           Text(
-            text = "Agregador de Mídia",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-          )
-          Text(
-            text = "Jellyfin, TV ao Vivo e YouTube em um só lugar",
+            "Escolha uma categoria ou continue de onde parou.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+              value = searchInput,
+              onValueChange = { searchInput = it },
+              modifier = Modifier.weight(1f),
+              singleLine = true,
+              label = { Text("Pesquisar filmes e séries") },
+            )
+            IconButton(onClick = { onSearchMedia(searchInput) }, enabled = searchInput.isNotBlank()) {
+              Icon(Icons.Default.Search, contentDescription = "Pesquisar na biblioteca Jellyfin")
+            }
+          }
         }
-        OutlinedButton(onClick = onRefreshAll) {
-          Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-          Spacer(Modifier.width(6.dp))
-          Text("Atualizar")
+      }
+    }
+
+    item {
+      LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        items(listOf(
+          MediaHubSection.MOVIES,
+          MediaHubSection.SERIES,
+          MediaHubSection.ANIME,
+          MediaHubSection.TELENOVELAS,
+        )) { section ->
+          OutlinedButton(onClick = { onSelectMediaSection(section) }) {
+            Text(section.label)
+          }
         }
       }
     }
@@ -111,13 +196,17 @@ fun HomeScreen(
           actionLabel = "Configurar Jellyfin",
           onAction = onOpenSettings,
         )
-        state.jellyfinError != null -> ErrorBannerCard(state.jellyfinError)
+        state.jellyfinError != null && state.continueWatching.isEmpty() ->
+          ErrorBannerCard(state.jellyfinError, onRetry = onRefreshAll)
         state.continueWatching.isEmpty() -> EmptySourceCard(
           message = "Nenhum item em andamento no momento.",
           actionLabel = "Atualizar",
           onAction = onRefreshAll,
         )
-        else -> JellyfinCarousel(state.continueWatching, onPlayJellyfinItem)
+        else -> {
+          if (state.jellyfinError != null) ErrorBannerCard(state.jellyfinError, onRetry = onRefreshAll)
+          JellyfinCarousel(state.continueWatching, onPlayJellyfinItem)
+        }
       }
     }
 
@@ -128,7 +217,7 @@ fun HomeScreen(
           subtitle = "Catálogo Jellyfin",
           isLoading = false,
         )
-        JellyfinCarousel(state.latestJellyfin, onPlayJellyfinItem)
+        JellyfinCarousel(state.latestJellyfin, onOpenJellyfinDetails)
       }
     }
 
@@ -146,7 +235,7 @@ fun HomeScreen(
         isLoading = state.m3uLoading,
       )
       when {
-        state.m3uError != null -> ErrorBannerCard(state.m3uError)
+        state.m3uError != null -> ErrorBannerCard(state.m3uError, onRetry = onRefreshAll)
         liveTvDisplay.isEmpty() -> EmptySourceCard(
           message = "Importe uma lista M3U por URL ou arquivo local para assistir canais ao vivo.",
           actionLabel = "Configurar TV ao Vivo",
@@ -181,9 +270,9 @@ fun HomeScreen(
         state.youtubeChannels.isEmpty() -> EmptySourceCard(
           message = "Importe o CSV de inscrições do YouTube para buscar os vídeos recentes via RSS.",
           actionLabel = "Importar CSV",
-          onAction = onOpenSettings,
+          onAction = onOpenYouTubeSettings,
         )
-        state.youtubeError != null -> ErrorBannerCard(state.youtubeError)
+        state.youtubeError != null -> ErrorBannerCard(state.youtubeError, onRetry = onRefreshAll)
         state.youtubeVideos.isEmpty() -> EmptySourceCard(
           message = "Nenhum vídeo encontrado nos feeds RSS no momento.",
           actionLabel = "Atualizar RSS",
@@ -373,7 +462,7 @@ private fun LiveChannelCard(
 }
 
 @Composable
-private fun YouTubeVideoCard(
+fun YouTubeVideoCard(
   video: YouTubeVideo,
   onClick: () -> Unit,
 ) {
@@ -433,7 +522,7 @@ private fun YouTubeVideoCard(
 }
 
 @Composable
-private fun EmptySourceCard(
+fun EmptySourceCard(
   message: String,
   actionLabel: String,
   onAction: () -> Unit,
@@ -463,7 +552,7 @@ private fun EmptySourceCard(
 }
 
 @Composable
-private fun ErrorBannerCard(message: String) {
+fun ErrorBannerCard(message: String, onRetry: (() -> Unit)? = null) {
   Surface(
     modifier = Modifier
       .fillMaxWidth()
@@ -471,11 +560,22 @@ private fun ErrorBannerCard(message: String) {
     color = MaterialTheme.colorScheme.errorContainer,
     shape = RoundedCornerShape(12.dp),
   ) {
-    Text(
-      text = message,
-      color = MaterialTheme.colorScheme.onErrorContainer,
-      style = MaterialTheme.typography.bodySmall,
-      modifier = Modifier.padding(12.dp),
-    )
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(
+        text = message,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.weight(1f),
+      )
+      if (onRetry != null) {
+        androidx.compose.material3.TextButton(onClick = onRetry) {
+          Text("Tentar novamente")
+        }
+      }
+    }
   }
 }

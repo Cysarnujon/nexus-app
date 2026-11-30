@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDone
@@ -31,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,8 @@ fun SettingsScreen(
   onPickM3uFile: () -> Unit,
   onPickYouTubeCsv: () -> Unit,
   onRefreshYouTube: () -> Unit,
+  focusYouTubeSettings: Boolean,
+  onYouTubeSettingsFocusConsumed: () -> Unit,
 ) {
   var serverUrl by remember(state.jellyfinConfig.serverUrl) {
     mutableStateOf(state.jellyfinConfig.serverUrl)
@@ -66,8 +70,17 @@ fun SettingsScreen(
   }
   var password by remember { mutableStateOf("") }
   var m3uUrlInput by remember(state.m3uUrl) { mutableStateOf(state.m3uUrl) }
+  val listState = rememberLazyListState()
+
+  LaunchedEffect(focusYouTubeSettings) {
+    if (focusYouTubeSettings) {
+      listState.animateScrollToItem(index = 3)
+      onYouTubeSettingsFocusConsumed()
+    }
+  }
 
   LazyColumn(
+    state = listState,
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(16.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -268,10 +281,15 @@ fun SettingsScreen(
 
     item {
       SettingsSectionCard(
-        title = "YouTube Pocket (CSV + RSS)",
+        title = "Configurar YouTube PocketTube",
         subtitle = "${state.youtubeChannels.size} canais • ${state.youtubeVideos.size} vídeos recentes",
         icon = Icons.Default.VideoLibrary,
       ) {
+        Text(
+          "Importe suas inscrições ou atualize os feeds. Para assistir, abra Menu > YouTube PocketTube > Assistir.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (state.youtubeError != null) {
           Text(
             text = state.youtubeError,

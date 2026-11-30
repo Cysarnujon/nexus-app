@@ -8,6 +8,50 @@ enum class MainDestination(val label: String) {
   SETTINGS("Configurações"),
 }
 
+/** Sections opened from the expandable native media menu. */
+enum class MediaHubSection(val label: String) {
+  HOME("Início"),
+  MOVIES("Filmes"),
+  SERIES("Séries"),
+  ANIME("Animes"),
+  TELENOVELAS("Novelas"),
+  MY_LIST("Minha lista"),
+  HISTORY("Histórico"),
+  SEARCH("Pesquisa"),
+  YOUTUBE("YouTube PocketTube"),
+}
+
+enum class JellyfinCatalogKind {
+  MOVIES,
+  SERIES,
+  ALL,
+}
+
+val MediaHubSection.catalogKind: JellyfinCatalogKind?
+  get() = when (this) {
+    MediaHubSection.MOVIES -> JellyfinCatalogKind.MOVIES
+    MediaHubSection.SERIES,
+    MediaHubSection.ANIME,
+    MediaHubSection.TELENOVELAS -> JellyfinCatalogKind.SERIES
+    MediaHubSection.MY_LIST,
+    MediaHubSection.HISTORY,
+    MediaHubSection.SEARCH -> JellyfinCatalogKind.ALL
+    else -> null
+  }
+
+enum class JellyfinMediaType {
+  MOVIE,
+  SERIES,
+  EPISODE,
+  OTHER,
+}
+
+data class JellyfinCatalogPage(
+  val items: List<JellyfinMediaItem>,
+  val nextStartIndex: Int,
+  val hasMore: Boolean,
+)
+
 /**
  * Persisted credentials and server endpoint for the Jellyfin client.
  */
@@ -31,6 +75,21 @@ data class JellyfinMediaItem(
   val imageUrl: String?,
   val streamUrl: String?,
   val kindLabel: String,
+  val mediaType: JellyfinMediaType = JellyfinMediaType.OTHER,
+  val genres: List<String> = emptyList(),
+  val tags: List<String> = emptyList(),
+  val overview: String? = null,
+  val productionYear: Int? = null,
+  val runtimeTicks: Long? = null,
+  val officialRating: String? = null,
+  val communityRating: Float? = null,
+  val isFavorite: Boolean = false,
+  val playbackPositionTicks: Long = 0,
+  val played: Boolean = false,
+  val indexNumber: Int? = null,
+  val parentIndexNumber: Int? = null,
+  val seasonId: String? = null,
+  val backdropImageUrl: String? = null,
 )
 
 /**
@@ -77,6 +136,8 @@ data class PlaybackTarget(
   val streamUrl: String,
   val isLive: Boolean = false,
   val headers: Map<String, String> = emptyMap(),
+  val jellyfinItemId: String? = null,
+  val resumePositionMs: Long = 0,
 )
 
 /**

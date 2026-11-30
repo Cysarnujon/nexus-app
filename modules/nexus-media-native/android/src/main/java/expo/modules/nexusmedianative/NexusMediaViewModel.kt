@@ -1,17 +1,21 @@
 package expo.modules.nexusmedianative
 
 import android.app.Application
-import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import expo.modules.nexusmedianative.data.JellyfinConfig
 import expo.modules.nexusmedianative.data.JellyfinMediaItem
+import expo.modules.nexusmedianative.data.JellyfinMediaType
+import expo.modules.nexusmedianative.data.JellyfinCatalogKind
+import expo.modules.nexusmedianative.data.JellyfinMediaClassifier
 import expo.modules.nexusmedianative.data.JellyfinRepository
 import expo.modules.nexusmedianative.data.M3uChannel
 import expo.modules.nexusmedianative.data.M3uParser
 import expo.modules.nexusmedianative.data.MainDestination
+import expo.modules.nexusmedianative.data.MediaHubSection
 import expo.modules.nexusmedianative.data.MediaStorage
+import expo.modules.nexusmedianative.data.catalogKind
 import expo.modules.nexusmedianative.data.PlaybackTarget
 import expo.modules.nexusmedianative.data.QuickConnectUiState
 import expo.modules.nexusmedianative.data.YouTubeChannel
@@ -27,13 +31,32 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val CATALOG_PAGE_SIZE = 40
+
 data class NexusMediaUiState(
   val destination: MainDestination = MainDestination.HOME,
+  val mediaSection: MediaHubSection = MediaHubSection.HOME,
   val jellyfinConfig: JellyfinConfig = JellyfinConfig(),
   val jellyfinLoading: Boolean = false,
   val jellyfinError: String? = null,
   val continueWatching: List<JellyfinMediaItem> = emptyList(),
   val latestJellyfin: List<JellyfinMediaItem> = emptyList(),
+  val jellyfinCatalogItems: List<JellyfinMediaItem> = emptyList(),
+  val jellyfinCatalogRawItems: List<JellyfinMediaItem> = emptyList(),
+  val jellyfinCatalogLoading: Boolean = false,
+  val catalogNextStartIndex: Int = 0,
+  val catalogHasMore: Boolean = false,
+  val jellyfinCatalogError: String? = null,
+  val catalogSearchQuery: String = "",
+  val catalogGenreFilter: String? = null,
+  val catalogAvailableGenres: List<String> = emptyList(),
+  val selectedJellyfinItem: JellyfinMediaItem? = null,
+  val jellyfinSeasons: List<JellyfinMediaItem> = emptyList(),
+  val selectedSeasonId: String? = null,
+  val jellyfinEpisodes: List<JellyfinMediaItem> = emptyList(),
+  val jellyfinDetailsLoading: Boolean = false,
+  val jellyfinDetailsError: String? = null,
+  val favoriteUpdating: Boolean = false,
   val quickConnect: QuickConnectUiState = QuickConnectUiState(),
   val m3uUrl: String = "",
   val m3uLoading: Boolean = false,
@@ -44,6 +67,7 @@ data class NexusMediaUiState(
   val youtubeLoading: Boolean = false,
   val youtubeError: String? = null,
   val activePlayback: PlaybackTarget? = null,
+  val activeYouTubeVideo: YouTubeVideo? = null,
   val statusBanner: String? = null,
 )
 
@@ -55,11 +79,20 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   private val jellyfinRepo = JellyfinRepository(application)
   private val m3uParser = M3uParser()
   private val youtubeRepo = YouTubePocketRepository()
+  private val jellyfinCatalogCache = mutableMapOf<JellyfinCatalogKind, List<JellyfinMediaItem>>()
 
   private val _uiState = MutableStateFlow(NexusMediaUiState())
   val uiState: StateFlow<NexusMediaUiState> = _uiState.asStateFlow()
 
   private var quickConnectJob: Job? = null
+  private var jellyfinHomeJob: Job? = null
+  private var jellyfinCatalogJob: Job? = null
+  private var m3uJob: Job? = null
+  private var youtubeJob: Job? = null
+  private var jellyfinCatalogRequestId = 0L
+  private var catalogSearchJob: Job? = null
+  private var playbackProgressJob: Job? = null
+  private val completedPlaybackItemIds = mutableSetOf<String>()
 
   init {
     loadInitialState()
@@ -87,7 +120,232 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   fun selectDestination(destination: MainDestination) {
+    if (destination == MainDestination.HOME) {
+      selectMediaSection(MediaHubSection.HOME)
+      return
+    }
     _uiState.update { it.copy(destination = destination, statusBanner = null) }
+  }
+
+  fun selectMediaSection(section: MediaHubSection) {
+    jellyfinCatalogJob?.cancel()
+    jellyfinCatalogJob = null
+    catalogSearchJob?.cancel()
+    catalogSearchJob = null
+    jellyfinCatalogRequestId++
+    val cachedItems = section.catalogKind?.takeIf { it != JellyfinCatalogKind.ALL }
+      ?.let(jellyfinCatalogCache::get)
+      ?.let { JellyfinMediaClassifier.filter(it, section) }
+        .orEmpty()
+    val cachedRawItems = section.catalogKind?.takeIf { it != JellyfinCatalogKind.ALL }
+      ?.let(jellyfinCatalogCache::get).orEmpty()
+    _uiState.update {
+      it.copy(
+        destination = MainDestination.HOME,
+        mediaSection = section,
+        jellyfinCatalogItems = cachedItems,
+        jellyfinCatalogRawItems = cachedRawItems,
+        jellyfinCatalogLoading = false,
+        catalogNextStartIndex = cachedRawItems.size,
+        catalogHasMore = cachedRawItems.size >= CATALOG_PAGE_SIZE,
+        catalogAvailableGenres = cachedRawItems.flatMap { it.genres }.distinct().sorted(),
+        jellyfinCatalogError = null,
+        catalogSearchQuery = "",
+        catalogGenreFilter = null,
+        statusBanner = null,
+      )
+    }
+    if (section.catalogKind != null && (section.catalogKind == JellyfinCatalogKind.ALL || section.catalogKind !in jellyfinCatalogCache)) {
+      refreshJellyfinCatalog(section)
+    }
+  }
+
+  fun searchMedia(query: String) {
+    jellyfinCatalogJob?.cancel()
+    jellyfinCatalogRequestId++
+    catalogSearchJob?.cancel()
+    _uiState.update {
+      it.copy(
+        destination = MainDestination.HOME,
+        mediaSection = MediaHubSection.SEARCH,
+        catalogSearchQuery = query,
+        catalogGenreFilter = null,
+        catalogAvailableGenres = emptyList(),
+        jellyfinCatalogItems = emptyList(),
+        jellyfinCatalogRawItems = emptyList(),
+        catalogNextStartIndex = 0,
+        catalogHasMore = query.isNotBlank(),
+        jellyfinCatalogLoading = query.isNotBlank(),
+        jellyfinCatalogError = null,
+      )
+    }
+    if (query.isBlank()) {
+      _uiState.update { it.copy(jellyfinCatalogLoading = false) }
+      return
+    }
+    catalogSearchJob = viewModelScope.launch {
+      delay(350)
+      refreshJellyfinCatalog(MediaHubSection.SEARCH, query)
+    }
+  }
+
+  fun updateCatalogSearch(query: String) {
+    jellyfinCatalogJob?.cancel()
+    jellyfinCatalogRequestId++
+    _uiState.update {
+      it.copy(
+        catalogSearchQuery = query,
+        jellyfinCatalogItems = emptyList(),
+        jellyfinCatalogRawItems = emptyList(),
+        catalogAvailableGenres = emptyList(),
+        catalogNextStartIndex = 0,
+        catalogHasMore = query.isNotBlank(),
+      )
+    }
+    catalogSearchJob?.cancel()
+    catalogSearchJob = viewModelScope.launch {
+      delay(350)
+      if (query.isBlank() && _uiState.value.mediaSection == MediaHubSection.SEARCH) {
+        _uiState.update { it.copy(jellyfinCatalogLoading = false, catalogHasMore = false) }
+        return@launch
+      }
+      refreshJellyfinCatalog(_uiState.value.mediaSection, query)
+    }
+  }
+
+  fun selectCatalogGenre(genre: String?) {
+    _uiState.update { it.copy(catalogGenreFilter = genre) }
+    refreshJellyfinCatalog(_uiState.value.mediaSection, _uiState.value.catalogSearchQuery)
+  }
+
+  fun openJellyfinDetails(item: JellyfinMediaItem) {
+    val config = _uiState.value.jellyfinConfig
+    _uiState.update {
+      it.copy(
+        selectedJellyfinItem = item,
+        jellyfinSeasons = emptyList(),
+        selectedSeasonId = null,
+        jellyfinEpisodes = emptyList(),
+        jellyfinDetailsLoading = true,
+        jellyfinDetailsError = null,
+      )
+    }
+    if (!config.isConnected) {
+      _uiState.update { it.copy(jellyfinDetailsLoading = false) }
+      return
+    }
+    viewModelScope.launch {
+      jellyfinRepo.fetchItemDetails(config, item.id).fold(
+        onSuccess = { details ->
+          val isSeries = details.mediaType == JellyfinMediaType.SERIES
+          _uiState.update { it.copy(selectedJellyfinItem = details, jellyfinDetailsLoading = isSeries) }
+          if (isSeries) loadJellyfinSeasons(details, config)
+        },
+        onFailure = { error ->
+          _uiState.update {
+            it.copy(
+              jellyfinDetailsLoading = false,
+              jellyfinDetailsError = error.localizedMessage ?: "Não foi possível carregar os detalhes.",
+            )
+          }
+        },
+      )
+    }
+  }
+
+  private fun loadJellyfinSeasons(item: JellyfinMediaItem, config: JellyfinConfig) {
+    viewModelScope.launch {
+      jellyfinRepo.fetchSeasons(config, item.id).fold(
+        onSuccess = { seasons ->
+          val firstSeason = seasons.firstOrNull()
+          _uiState.update {
+            it.copy(
+              jellyfinSeasons = seasons,
+              selectedSeasonId = firstSeason?.id,
+              jellyfinDetailsLoading = firstSeason != null,
+            )
+          }
+          if (firstSeason != null) loadJellyfinEpisodes(item.id, firstSeason.id, config)
+        },
+        onFailure = { error ->
+          _uiState.update {
+            it.copy(jellyfinDetailsError = error.localizedMessage ?: "Não foi possível carregar as temporadas.")
+          }
+        },
+      )
+    }
+  }
+
+  fun selectJellyfinSeason(season: JellyfinMediaItem) {
+    val seriesId = _uiState.value.selectedJellyfinItem?.id ?: return
+    val config = _uiState.value.jellyfinConfig
+    _uiState.update { it.copy(selectedSeasonId = season.id, jellyfinEpisodes = emptyList(), jellyfinDetailsLoading = true) }
+    loadJellyfinEpisodes(seriesId, season.id, config)
+  }
+
+  private fun loadJellyfinEpisodes(seriesId: String, seasonId: String, config: JellyfinConfig) {
+    viewModelScope.launch {
+      jellyfinRepo.fetchEpisodes(config, seriesId, seasonId).fold(
+        onSuccess = { episodes ->
+          _uiState.update { it.copy(jellyfinEpisodes = episodes, jellyfinDetailsLoading = false) }
+        },
+        onFailure = { error ->
+          _uiState.update {
+            it.copy(
+              jellyfinDetailsLoading = false,
+              jellyfinDetailsError = error.localizedMessage ?: "Não foi possível carregar os episódios.",
+            )
+          }
+        },
+      )
+    }
+  }
+
+  fun closeJellyfinDetails() {
+    _uiState.update {
+      it.copy(
+        selectedJellyfinItem = null,
+        jellyfinSeasons = emptyList(),
+        selectedSeasonId = null,
+        jellyfinEpisodes = emptyList(),
+        jellyfinDetailsError = null,
+      )
+    }
+  }
+
+  fun toggleJellyfinFavorite(item: JellyfinMediaItem) {
+    val config = _uiState.value.jellyfinConfig
+    viewModelScope.launch {
+      _uiState.update { it.copy(favoriteUpdating = true, jellyfinDetailsError = null) }
+      jellyfinRepo.setFavorite(config, item.id, !item.isFavorite).fold(
+        onSuccess = { favorite ->
+          updateJellyfinItem(item.id) { it.copy(isFavorite = favorite) }
+          _uiState.update { it.copy(favoriteUpdating = false) }
+        },
+        onFailure = { error ->
+          _uiState.update {
+            it.copy(
+              favoriteUpdating = false,
+              jellyfinDetailsError = error.localizedMessage ?: "Não foi possível atualizar Minha lista.",
+            )
+          }
+        },
+      )
+    }
+  }
+
+  private fun updateJellyfinItem(itemId: String, transform: (JellyfinMediaItem) -> JellyfinMediaItem) {
+    jellyfinCatalogCache.keys.toList().forEach { kind ->
+      jellyfinCatalogCache[kind] = jellyfinCatalogCache[kind].orEmpty().map { if (it.id == itemId) transform(it) else it }
+    }
+    _uiState.update { state ->
+      state.copy(
+        selectedJellyfinItem = state.selectedJellyfinItem?.let { if (it.id == itemId) transform(it) else it },
+        jellyfinCatalogItems = state.jellyfinCatalogItems.map { if (it.id == itemId) transform(it) else it },
+        continueWatching = state.continueWatching.map { if (it.id == itemId) transform(it) else it },
+        latestJellyfin = state.latestJellyfin.map { if (it.id == itemId) transform(it) else it },
+      )
+    }
   }
 
   fun dismissStatusBanner() {
@@ -105,6 +363,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
       val result = jellyfinRepo.loginWithPassword(serverUrl, username, password)
       result.fold(
         onSuccess = { config ->
+          clearCatalogCacheIfAccountChanged(config)
           storage.saveJellyfinConfig(config)
           _uiState.update {
             it.copy(
@@ -115,6 +374,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
             )
           }
           refreshJellyfinHome()
+          refreshActiveJellyfinCatalog()
         },
         onFailure = { error ->
           _uiState.update {
@@ -171,6 +431,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
             val poll = jellyfinRepo.checkQuickConnect(serverUrl, secret)
             val authenticatedConfig = poll.getOrNull()
             if (authenticatedConfig != null) {
+              clearCatalogCacheIfAccountChanged(authenticatedConfig)
               storage.saveJellyfinConfig(authenticatedConfig)
               _uiState.update {
                 it.copy(
@@ -180,6 +441,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
                 )
               }
               refreshJellyfinHome()
+              refreshActiveJellyfinCatalog()
               return@launch
             }
           }
@@ -211,6 +473,12 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
 
   fun disconnectJellyfin() {
     cancelQuickConnect()
+    jellyfinHomeJob?.cancel()
+    jellyfinCatalogJob?.cancel()
+    jellyfinHomeJob = null
+    jellyfinCatalogJob = null
+    jellyfinCatalogRequestId++
+    jellyfinCatalogCache.clear()
     storage.clearJellyfinConfig()
     _uiState.update {
       it.copy(
@@ -220,6 +488,15 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
         ),
         continueWatching = emptyList(),
         latestJellyfin = emptyList(),
+        jellyfinLoading = false,
+        jellyfinError = null,
+        jellyfinCatalogItems = emptyList(),
+        jellyfinCatalogRawItems = emptyList(),
+        jellyfinCatalogLoading = false,
+        catalogNextStartIndex = 0,
+        catalogHasMore = false,
+        catalogAvailableGenres = emptyList(),
+        jellyfinCatalogError = null,
         statusBanner = "Jellyfin desconectado.",
       )
     }
@@ -228,7 +505,8 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   fun refreshJellyfinHome() {
     val config = _uiState.value.jellyfinConfig
     if (!config.isConnected) return
-    viewModelScope.launch {
+    jellyfinHomeJob?.cancel()
+    jellyfinHomeJob = viewModelScope.launch {
       _uiState.update { it.copy(jellyfinLoading = true, jellyfinError = null) }
       jellyfinRepo.fetchHomeSections(config).fold(
         onSuccess = { (resume, latest) ->
@@ -252,9 +530,123 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
+  fun refreshJellyfinCatalog(
+    section: MediaHubSection = _uiState.value.mediaSection,
+    searchQuery: String = _uiState.value.catalogSearchQuery,
+  ) {
+    jellyfinCatalogJob?.cancel()
+    val requestId = ++jellyfinCatalogRequestId
+    _uiState.update {
+      if (it.mediaSection == section) {
+        it.copy(
+          jellyfinCatalogItems = emptyList(),
+          jellyfinCatalogRawItems = emptyList(),
+          jellyfinCatalogLoading = false,
+          catalogNextStartIndex = 0,
+          catalogHasMore = true,
+          catalogAvailableGenres = emptyList(),
+          jellyfinCatalogError = null,
+        )
+      } else it
+    }
+    loadJellyfinCatalogPage(section, searchQuery, 0, requestId)
+  }
+
+  fun loadMoreJellyfinCatalog() {
+    val state = _uiState.value
+    if (state.jellyfinCatalogLoading || !state.catalogHasMore || state.mediaSection.catalogKind == null) return
+    loadJellyfinCatalogPage(
+      section = state.mediaSection,
+      searchQuery = state.catalogSearchQuery,
+      startIndex = state.catalogNextStartIndex,
+      requestId = jellyfinCatalogRequestId,
+    )
+  }
+
+  private fun loadJellyfinCatalogPage(
+    section: MediaHubSection,
+    searchQuery: String,
+    startIndex: Int,
+    requestId: Long,
+  ) {
+    val kind = section.catalogKind ?: return
+    val config = _uiState.value.jellyfinConfig
+    if (!config.isConnected) {
+      _uiState.update { it.copy(jellyfinCatalogLoading = false, jellyfinCatalogError = "Conecte seu Jellyfin para abrir esta categoria.") }
+      return
+    }
+    val genre = _uiState.value.catalogGenreFilter
+    _uiState.update {
+      if (it.mediaSection == section) it.copy(jellyfinCatalogLoading = true, jellyfinCatalogError = null)
+      else it
+    }
+    jellyfinCatalogJob = viewModelScope.launch {
+      jellyfinRepo.fetchCatalogPage(config, kind, section, startIndex, searchQuery, genre).fold(
+        onSuccess = { page ->
+          if (requestId != jellyfinCatalogRequestId) return@fold
+          val current = _uiState.value
+          val rawItems = if (startIndex == 0) page.items else current.jellyfinCatalogRawItems + page.items
+          if (kind != JellyfinCatalogKind.ALL && searchQuery.isBlank() && genre == null) {
+            jellyfinCatalogCache[kind] = rawItems
+          }
+          _uiState.update {
+            if (it.mediaSection == section) {
+              it.copy(
+                jellyfinCatalogRawItems = rawItems,
+                jellyfinCatalogItems = JellyfinMediaClassifier.filter(rawItems, section),
+                jellyfinCatalogLoading = false,
+                catalogNextStartIndex = page.nextStartIndex,
+                catalogHasMore = page.hasMore,
+                catalogAvailableGenres = rawItems.flatMap { media -> media.genres }.distinct().sorted(),
+                jellyfinCatalogError = null,
+              )
+            } else it
+          }
+        },
+        onFailure = { error ->
+          if (requestId != jellyfinCatalogRequestId) return@fold
+          _uiState.update {
+            if (it.mediaSection == section) {
+              it.copy(
+                jellyfinCatalogLoading = false,
+                jellyfinCatalogError = error.localizedMessage ?: "Erro ao carregar esta categoria Jellyfin.",
+              )
+            } else it
+          }
+        },
+      )
+    }
+  }
+
+  private fun refreshActiveJellyfinCatalog() {
+    val section = _uiState.value.mediaSection
+    if (section.catalogKind != null) refreshJellyfinCatalog(section)
+  }
+
+  private fun clearCatalogCacheIfAccountChanged(config: JellyfinConfig) {
+    val current = _uiState.value.jellyfinConfig
+    if (current.serverUrl != config.serverUrl || current.userId != config.userId) {
+      jellyfinCatalogCache.clear()
+      jellyfinCatalogJob?.cancel()
+      jellyfinCatalogRequestId++
+      _uiState.update {
+        it.copy(
+          jellyfinCatalogItems = emptyList(),
+          jellyfinCatalogRawItems = emptyList(),
+          jellyfinCatalogLoading = false,
+          catalogNextStartIndex = 0,
+          catalogHasMore = false,
+          catalogAvailableGenres = emptyList(),
+          jellyfinCatalogError = null,
+        )
+      }
+    }
+  }
+
   fun playJellyfinItem(item: JellyfinMediaItem) {
     val config = _uiState.value.jellyfinConfig
     if (!config.isConnected) return
+    completedPlaybackItemIds.remove(item.id)
     viewModelScope.launch {
       jellyfinRepo.resolvePlayableStreamUrl(config, item).fold(
         onSuccess = { streamUrl ->
@@ -266,6 +658,8 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
                 streamUrl = streamUrl,
                 isLive = false,
                 headers = mapOf("X-Emby-Token" to config.accessToken),
+                jellyfinItemId = item.id,
+                resumePositionMs = item.playbackPositionTicks / 10_000,
               )
             )
           }
@@ -284,7 +678,8 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
       _uiState.update { it.copy(m3uError = "Cole uma URL M3U válida.") }
       return
     }
-    viewModelScope.launch {
+    m3uJob?.cancel()
+    m3uJob = viewModelScope.launch {
       _uiState.update { it.copy(m3uLoading = true, m3uError = null, m3uUrl = url.trim()) }
       m3uParser.fetchFromUrl(url).fold(
         onSuccess = { raw ->
@@ -362,7 +757,8 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   fun importYouTubeCsvFromUri(uri: Uri) {
-    viewModelScope.launch {
+    youtubeJob?.cancel()
+    youtubeJob = viewModelScope.launch {
       _uiState.update { it.copy(youtubeLoading = true, youtubeError = null) }
       val content = readTextFromUri(uri)
       if (content.isNullOrBlank()) {
@@ -409,24 +805,63 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   fun openYouTubeVideo(video: YouTubeVideo) {
-    val app = getApplication<Application>()
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(video.watchUrl)).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    _uiState.update { it.copy(activeYouTubeVideo = video) }
+  }
+
+  fun closeYouTubeVideo() {
+    _uiState.update { it.copy(activeYouTubeVideo = null) }
+  }
+
+  fun reportPlaybackProgress(
+    itemId: String?,
+    positionMs: Long,
+    durationMs: Long,
+    completed: Boolean = false,
+  ) {
+    if (itemId.isNullOrBlank()) return
+    if (completed && !itemId.isNullOrBlank()) completedPlaybackItemIds.add(itemId)
+    if (!completed && itemId in completedPlaybackItemIds) return
+    if (playbackProgressJob?.isActive == true && !completed) return
+    val config = _uiState.value.jellyfinConfig
+    playbackProgressJob = viewModelScope.launch {
+      jellyfinRepo.updatePlaybackProgress(
+        config = config,
+        itemId = itemId,
+        positionTicks = positionMs.coerceAtLeast(0) * 10_000,
+        durationTicks = durationMs.takeIf { it > 0 }?.times(10_000),
+        completed = completed,
+      )
     }
-    runCatching { app.startActivity(intent) }
-      .onFailure {
-        _uiState.update { state ->
-          state.copy(statusBanner = "Não foi possível abrir ${video.watchUrl}")
-        }
-      }
   }
 
   fun closePlayer() {
     _uiState.update { it.copy(activePlayback = null) }
+    playbackProgressJob?.invokeOnCompletion {
+      if (_uiState.value.jellyfinConfig.isConnected) refreshJellyfinHome()
+    }
+  }
+
+  fun hasNextJellyfinEpisode(): Boolean {
+    val activeId = _uiState.value.activePlayback?.jellyfinItemId ?: return false
+    val index = _uiState.value.jellyfinEpisodes.indexOfFirst { it.id == activeId }
+    return index >= 0 && index < _uiState.value.jellyfinEpisodes.lastIndex
+  }
+
+  fun playNextJellyfinEpisode() {
+    val state = _uiState.value
+    val activeId = state.activePlayback?.jellyfinItemId ?: return
+    val index = state.jellyfinEpisodes.indexOfFirst { it.id == activeId }
+    state.jellyfinEpisodes.getOrNull(index + 1)?.let(::playJellyfinItem)
+  }
+
+  fun handleJellyfinPlaybackCompleted(itemId: String?) {
+    reportPlaybackProgress(itemId, 0, 0, completed = true)
+    playNextJellyfinEpisode()
   }
 
   fun refreshAllSources() {
     refreshJellyfinHome()
+    refreshActiveJellyfinCatalog()
     val m3uUrl = _uiState.value.m3uUrl
     if (m3uUrl.isNotBlank()) loadM3uFromUrl(m3uUrl)
     refreshYouTubeFeed()

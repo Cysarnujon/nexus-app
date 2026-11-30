@@ -1,5 +1,9 @@
 package expo.modules.nexusmedianative.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -14,6 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,9 +28,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,15 +42,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import expo.modules.nexusmedianative.data.PlaybackTarget
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /**
  * Full-screen Media3 (ExoPlayer) playback view supporting Jellyfin headers and M3U live streams.
@@ -51,11 +67,33 @@ import expo.modules.nexusmedianative.data.PlaybackTarget
 fun MediaPlayerScreen(
   target: PlaybackTarget,
   onClose: () -> Unit,
+  onProgress: (String?, Long, Long, Boolean) -> Unit,
+  onCompleted: () -> Unit,
+  showNextEpisode: Boolean,
+  onNextEpisode: () -> Unit,
 ) {
   val context = LocalContext.current
+  val activity = remember(context) { context.findActivity() }
   var playerError by remember(target.streamUrl) { mutableStateOf<String?>(null) }
+  var completionReported by remember(target.streamUrl) { mutableStateOf(false) }
+  val currentOnProgress by rememberUpdatedState(onProgress)
+  val currentOnCompleted by rememberUpdatedState(onCompleted)
+  val trackSelector = remember(target.streamUrl) { DefaultTrackSelector(context) }
 
-  val exoPlayer = remember(target.streamUrl, target.headers) {
+  DisposableEffect(activity) {
+    val previousOrientation = activity?.requestedOrientation
+    val window = activity?.window
+    val insetsController = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
+    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    insetsController?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    insetsController?.hide(WindowInsetsCompat.Type.systemBars())
+    onDispose {
+      insetsController?.show(WindowInsetsCompat.Type.systemBars())
+      if (previousOrientation != null) activity?.requestedOrientation = previousOrientation
+    }
+  }
+
+  val exoPlayer = remember(target.streamUrl, target.headers, trackSelector) {
     val httpFactory = DefaultHttpDataSource.Factory()
       .setAllowCrossProtocolRedirects(true)
       .setUserAgent("NexusMedia/1.0")
@@ -64,10 +102,12 @@ fun MediaPlayerScreen(
     }
 
     ExoPlayer.Builder(context)
+      .setTrackSelector(trackSelector)
       .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
       .build()
       .apply {
         setMediaItem(MediaItem.fromUri(target.streamUrl))
+        if (target.resumePositionMs > 0) seekTo(target.resumePositionMs)
         playWhenReady = true
         prepare()
       }
@@ -78,11 +118,41 @@ fun MediaPlayerScreen(
       override fun onPlayerError(error: PlaybackException) {
         playerError = error.localizedMessage ?: "Erro ao reproduzir mídia (${error.errorCodeName})."
       }
+
+      override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_ENDED && !completionReported) {
+          completionReported = true
+          currentOnCompleted()
+        }
+      }
+
+      override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (!isPlaying && exoPlayer.currentPosition > 0) {
+          currentOnProgress(target.jellyfinItemId, exoPlayer.currentPosition, exoPlayer.duration, false)
+        }
+      }
     }
     exoPlayer.addListener(listener)
     onDispose {
       exoPlayer.removeListener(listener)
       exoPlayer.release()
+    }
+  }
+
+  LaunchedEffect(exoPlayer, target.jellyfinItemId) {
+    while (isActive) {
+      delay(15_000)
+      if (exoPlayer.isPlaying) {
+        currentOnProgress(target.jellyfinItemId, exoPlayer.currentPosition, exoPlayer.duration, false)
+      }
+    }
+  }
+
+  DisposableEffect(exoPlayer, target.jellyfinItemId) {
+    onDispose {
+      if (exoPlayer.currentPosition > 0) {
+        currentOnProgress(target.jellyfinItemId, exoPlayer.currentPosition, exoPlayer.duration, false)
+      }
     }
   }
 
@@ -101,6 +171,7 @@ fun MediaPlayerScreen(
           )
           useController = true
           player = exoPlayer
+          keepScreenOn = true
         }
       },
       update = { view ->
@@ -145,6 +216,24 @@ fun MediaPlayerScreen(
           )
         }
       }
+      IconButton(onClick = {
+        TrackSelectionDialogBuilder(context, "Áudio", exoPlayer, C.TRACK_TYPE_AUDIO).build().show()
+      }) {
+        Icon(Icons.Default.Audiotrack, contentDescription = "Selecionar áudio", tint = Color.White)
+      }
+      IconButton(onClick = {
+        TrackSelectionDialogBuilder(context, "Legendas", exoPlayer, C.TRACK_TYPE_TEXT)
+          .setShowDisableOption(true)
+          .build()
+          .show()
+      }) {
+        Icon(Icons.Default.Subtitles, contentDescription = "Selecionar legendas", tint = Color.White)
+      }
+      if (showNextEpisode) {
+        IconButton(onClick = onNextEpisode) {
+          Icon(Icons.Default.SkipNext, contentDescription = "Próximo episódio", tint = Color.White)
+        }
+      }
     }
 
     playerError?.let { msg ->
@@ -164,4 +253,10 @@ fun MediaPlayerScreen(
       }
     }
   }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+  is Activity -> this
+  is ContextWrapper -> baseContext.findActivity()
+  else -> null
 }
