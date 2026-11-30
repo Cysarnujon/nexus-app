@@ -39,6 +39,39 @@ class MediaStorage(context: Context) {
     prefs.edit().putString(KEY_M3U_URL, url.trim()).apply()
   }
 
+  fun loadM3uSources(): List<M3uPlaylistSource> {
+    val raw = prefs.getString(KEY_M3U_SOURCES, "").orEmpty()
+    if (raw.isBlank()) return emptyList()
+    return runCatching {
+      val array = JSONArray(raw)
+      buildList {
+        for (i in 0 until array.length()) {
+          val item = array.optJSONObject(i) ?: continue
+          val id = item.optString("id").trim()
+          val name = item.optString("name").trim()
+          val url = item.optString("url").trim()
+          if (id.isNotBlank() && name.isNotBlank() && url.isNotBlank()) {
+            add(M3uPlaylistSource(id, name, url))
+          }
+        }
+      }
+    }.getOrDefault(emptyList())
+  }
+
+  fun saveM3uSources(sources: List<M3uPlaylistSource>) {
+    val array = JSONArray()
+    sources.forEach { source ->
+      array.put(JSONObject().put("id", source.id).put("name", source.name).put("url", source.url))
+    }
+    prefs.edit().putString(KEY_M3U_SOURCES, array.toString()).apply()
+  }
+
+  fun loadActiveM3uSourceId(): String = prefs.getString(KEY_M3U_ACTIVE_SOURCE, "").orEmpty()
+
+  fun saveActiveM3uSourceId(id: String) {
+    prefs.edit().putString(KEY_M3U_ACTIVE_SOURCE, id).apply()
+  }
+
   fun loadM3uRaw(): String = prefs.getString(KEY_M3U_RAW, "").orEmpty()
 
   fun saveM3uRaw(rawContent: String) {
@@ -155,6 +188,8 @@ class MediaStorage(context: Context) {
     const val KEY_JF_TOKEN = "jellyfin_token"
     const val KEY_M3U_URL = "m3u_url"
     const val KEY_M3U_RAW = "m3u_raw"
+    const val KEY_M3U_SOURCES = "m3u_sources_json"
+    const val KEY_M3U_ACTIVE_SOURCE = "m3u_active_source"
     const val KEY_M3U_FAVORITES = "m3u_favorites"
     const val KEY_YT_CHANNELS = "youtube_channels_json"
     const val KEY_YT_GROUPS = "youtube_groups_json"
