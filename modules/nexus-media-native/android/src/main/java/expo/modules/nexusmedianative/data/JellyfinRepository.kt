@@ -10,9 +10,10 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.quickConnectApi
-import org.jellyfin.sdk.api.client.extensions.userDataApi
 import org.jellyfin.sdk.api.client.extensions.userApi
+import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
@@ -205,7 +206,7 @@ class JellyfinRepository(context: Context) {
     withContext(Dispatchers.IO) {
       resultOf {
         val api = buildApi(config.serverUrl, config.accessToken)
-        api.itemsApi.getItem(UUID.fromString(itemId), UUID.fromString(config.userId)).content.toMediaItem(api)
+        api.userLibraryApi.getItem(UUID.fromString(itemId), UUID.fromString(config.userId)).content.toMediaItem(api)
       }
     }
 
@@ -250,8 +251,8 @@ class JellyfinRepository(context: Context) {
         val api = buildApi(config.serverUrl, config.accessToken)
         val id = UUID.fromString(itemId)
         val userId = UUID.fromString(config.userId)
-        val response = if (favorite) api.userDataApi.markFavoriteItem(id, userId)
-        else api.userDataApi.unmarkFavoriteItem(id, userId)
+        val response = if (favorite) api.userLibraryApi.markFavoriteItem(id, userId)
+        else api.userLibraryApi.unmarkFavoriteItem(id, userId)
         response.content.isFavorite
       }
     }
@@ -268,11 +269,11 @@ class JellyfinRepository(context: Context) {
       val id = UUID.fromString(itemId)
       val userId = UUID.fromString(config.userId)
       if (completed) {
-        api.userDataApi.markPlayedItem(id, userId)
+        api.playStateApi.markPlayedItem(id, userId)
       } else {
         val percentage = durationTicks?.takeIf { it > 0 }
           ?.let { (positionTicks.toDouble() / it * 100).coerceIn(0.0, 100.0) }
-        api.userDataApi.updateItemUserData(
+        api.itemsApi.updateItemUserData(
           itemId = id,
           userId = userId,
           data = UpdateUserItemDataDto(
