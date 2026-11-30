@@ -48,7 +48,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [homeError, setHomeError] = useState('');
   const [selectedSearchTitle, setSelectedSearchTitle] = useState('');
   const [selectedMediaCategory, setSelectedMediaCategory] = useState<'Todos' | 'Filmes' | 'Séries' | 'Animes' | 'Novelas'>('Todos');
-  const [homeSelection, setHomeSelection] = useState<'Filmes' | 'Séries' | 'Animes' | 'Novelas' | 'live' | 'youtube'>('youtube');
+  const [homeSelection, setHomeSelection] = useState<'Filmes' | 'Séries' | 'Animes' | 'Novelas' | 'live'>('Filmes');
   const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
   const [mediaPickerLabel, setMediaPickerLabel] = useState('YouTube Pocket');
   const [youtubeChannelCount] = useState(() => { try { const raw = getAppMeta('nexus_pocket_tube_channels_v1'); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed.length : 0; } catch { return 0; } });
@@ -208,7 +208,6 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
                   { label: 'Séries', icon: '📺', action: () => { setMediaPickerLabel('Séries'); setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setHomeSelection('Séries'); setSection('home'); } },
                   { label: 'Animes', icon: '🍥', action: () => { setMediaPickerLabel('Animes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Animes'); setHomeSelection('Animes'); setSection('home'); } },
                   { label: 'Novelas', icon: '🎭', action: () => { setMediaPickerLabel('Novelas'); setSelectedSearchTitle(''); setSelectedMediaCategory('Novelas'); setHomeSelection('Novelas'); setSection('home'); } },
-                  { label: 'YouTube Pocket', icon: '▶️', action: () => { setMediaPickerLabel('YouTube Pocket'); setHomeSelection('youtube'); setSection('home'); } },
                 ].map(item => <TouchableOpacity key={item.label} onPress={() => { item.action(); setMediaPickerOpen(false); }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 9, borderRadius: 8 }}>
                   <Text style={{ width: 30, fontSize: 17 }}>{item.icon}</Text>
                   <Text style={{ color: '#111827', fontSize: 12, fontWeight: '700' }}>{item.label}</Text>
@@ -218,7 +217,6 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           </View>
 
           {homeSelection === 'live' && <View style={{ flex: 1, minHeight: 0 }}><NexusLiveTV theme={theme} /></View>}
-          {homeSelection === 'youtube' && <View style={{ flex: 1, minHeight: 0 }}><NexusPocketTube theme={theme} initialTab={youtubeInitialTab} initialAction={youtubeInitialAction} /></View>}
           {(homeSelection === 'Filmes' || homeSelection === 'Séries' || homeSelection === 'Animes' || homeSelection === 'Novelas') && <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
             {homeLoading && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}><ActivityIndicator color={palette.accent} /><Text style={{ color: palette.textDim, fontSize: 11, marginLeft: 8 }}>Carregando Jellyfin…</Text></View>}
             {!!homeError && <Text style={{ color: palette.textDim, fontSize: 11, marginBottom: 14 }}>{homeError}</Text>}
