@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import expo.modules.nexusmedianative.data.MainDestination
 import expo.modules.nexusmedianative.data.MediaHubSection
+import expo.modules.nexusmedianative.data.catalogKind
 import expo.modules.nexusmedianative.ui.HomeScreen
 import expo.modules.nexusmedianative.ui.JellyfinCatalogScreen
 import expo.modules.nexusmedianative.ui.JellyfinDetailsScreen
