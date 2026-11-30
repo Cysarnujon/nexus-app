@@ -19,6 +19,7 @@ import expo.modules.nexusmedianative.data.catalogKind
 import expo.modules.nexusmedianative.data.PlaybackTarget
 import expo.modules.nexusmedianative.data.QuickConnectUiState
 import expo.modules.nexusmedianative.data.YouTubeChannel
+import expo.modules.nexusmedianative.data.YouTubePocketGroup
 import expo.modules.nexusmedianative.data.YouTubePocketRepository
 import expo.modules.nexusmedianative.data.YouTubeVideo
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,7 @@ data class NexusMediaUiState(
   val m3uChannels: List<M3uChannel> = emptyList(),
   val youtubeChannels: List<YouTubeChannel> = emptyList(),
   val youtubeVideos: List<YouTubeVideo> = emptyList(),
+  val youtubeGroups: List<YouTubePocketGroup> = emptyList(),
   val youtubeLoading: Boolean = false,
   val youtubeError: String? = null,
   val activePlayback: PlaybackTarget? = null,
@@ -105,6 +107,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     val favorites = storage.loadFavoriteChannels()
     val parsedChannels = m3uParser.parse(savedM3uRaw, favorites)
     val ytChannels = storage.loadYouTubeChannels()
+    val ytGroups = storage.loadYouTubeGroups()
 
     _uiState.update {
       it.copy(
@@ -112,6 +115,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
         m3uUrl = savedM3uUrl,
         m3uChannels = parsedChannels,
         youtubeChannels = ytChannels,
+        youtubeGroups = ytGroups,
       )
     }
 
@@ -813,6 +817,78 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
         )
       }
     }
+  }
+
+
+  fun createYouTubeGroup(name: String) {
+    val cleanName = name.trim()
+    if (cleanName.isBlank()) return
+    val groups = _uiState.value.youtubeGroups
+    if (groups.any { it.name.equals(cleanName, ignoreCase = true) }) {
+      _uiState.update { it.copy(statusBanner = "Já existe um grupo com esse nome.") }
+      return
+    }
+    val updated = groups + YouTubePocketGroup(
+      id = java.util.UUID.randomUUID().toString(),
+      name = cleanName,
+    )
+    storage.saveYouTubeGroups(updated)
+    _uiState.update { it.copy(youtubeGroups = updated, statusBanner = "Grupo criado.") }
+  }
+
+  fun renameYouTubeGroup(groupId: String, name: String) {
+    val cleanName = name.trim()
+    if (cleanName.isBlank()) return
+    val groups = _uiState.value.youtubeGroups
+    if (groups.any { it.id != groupId && it.name.equals(cleanName, ignoreCase = true) }) {
+      _uiState.update { it.copy(statusBanner = "Já existe um grupo com esse nome.") }
+      return
+    }
+    val updated = groups.map { if (it.id == groupId) it.copy(name = cleanName) else it }
+    storage.saveYouTubeGroups(updated)
+    _uiState.update { it.copy(youtubeGroups = updated, statusBanner = "Grupo renomeado.") }
+  }
+
+  fun deleteYouTubeGroup(groupId: String) {
+    val updated = _uiState.value.youtubeGroups.filterNot { it.id == groupId }
+    storage.saveYouTubeGroups(updated)
+    _uiState.update { it.copy(youtubeGroups = updated, statusBanner = "Grupo excluído.") }
+  }
+
+  fun addYouTubeVideoToGroup(groupId: String, video: YouTubeVideo) {
+    val updated = _uiState.value.youtubeGroups.map { group ->
+      if (group.id == groupId && video.videoId !in group.videoIds) {
+        group.copy(videoIds = group.videoIds + video.videoId)
+      } else group
+    }
+    storage.saveYouTubeGroups(updated)
+    _uiState.update { it.copy(youtubeGroups = updated, statusBanner = "Vídeo adicionado ao grupo.") }
+  }
+
+  fun addYouTubeChannelToGroup(groupId: String, channel: YouTubeChannel) {
+    val updated = _uiState.value.youtubeGroups.map { group ->
+      if (group.id == groupId && channel.channelId !in group.channelIds) {
+        group.copy(channelIds = group.channelIds + channel.channelId)
+      } else group
+    }
+    storage.saveYouTubeGroups(updated)
+    _uiState.update { it.copy(youtubeGroups = updated, statusBanner = "Canal adicionado ao grupo.") }
+  }
+
+  fun removeYouTubeVideoFromGroup(groupId: String, videoId: String) {
+    val updated = _uiState.value.youtubeGroups.map { group ->
+      if (group.id == groupId) group.copy(videoIds = group.videoIds - videoId) else group
+    }
+    storage.saveYouTubeGroups(updated)
+    _uiState.update { it.copy(youtubeGroups = updated) }
+  }
+
+  fun removeYouTubeChannelFromGroup(groupId: String, channelId: String) {
+    val updated = _uiState.value.youtubeGroups.map { group ->
+      if (group.id == groupId) group.copy(channelIds = group.channelIds - channelId) else group
+    }
+    storage.saveYouTubeGroups(updated)
+    _uiState.update { it.copy(youtubeGroups = updated) }
   }
 
   fun openYouTubeVideo(video: YouTubeVideo) {
