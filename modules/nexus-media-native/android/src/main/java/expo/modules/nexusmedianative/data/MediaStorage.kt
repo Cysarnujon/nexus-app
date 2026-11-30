@@ -94,8 +94,23 @@ class MediaStorage(context: Context) {
           val id = obj.optString("id").trim()
           val name = obj.optString("name").trim()
           if (id.isBlank() || name.isBlank()) continue
-          val videos = obj.optJSONArray("videoIds")?.let { list ->
-            buildList { for (j in 0 until list.length()) add(list.optString(j)) }
+          val videos = obj.optJSONArray("videos")?.let { list ->
+            buildList {
+              for (j in 0 until list.length()) {
+                val item = list.optJSONObject(j) ?: continue
+                val videoId = item.optString("videoId").trim()
+                if (videoId.isNotBlank()) add(
+                  YouTubeVideo(
+                    videoId = videoId,
+                    title = item.optString("title"),
+                    channelName = item.optString("channelName"),
+                    publishedAt = item.optString("publishedAt"),
+                    thumbnailUrl = item.optString("thumbnailUrl").takeIf { value -> value.isNotBlank() && value != "null" },
+                    watchUrl = item.optString("watchUrl"),
+                  )
+                )
+              }
+            }
           }.orEmpty()
           val channels = obj.optJSONArray("channelIds")?.let { list ->
             buildList { for (j in 0 until list.length()) add(list.optString(j)) }
@@ -113,7 +128,19 @@ class MediaStorage(context: Context) {
         JSONObject()
           .put("id", group.id)
           .put("name", group.name)
-          .put("videoIds", JSONArray(group.videoIds))
+          .put("videos", JSONArray().apply {
+            group.videos.forEach { video ->
+              put(
+                JSONObject()
+                  .put("videoId", video.videoId)
+                  .put("title", video.title)
+                  .put("channelName", video.channelName)
+                  .put("publishedAt", video.publishedAt)
+                  .put("thumbnailUrl", video.thumbnailUrl)
+                  .put("watchUrl", video.watchUrl)
+              )
+            }
+          })
           .put("channelIds", JSONArray(group.channelIds))
       )
     }
