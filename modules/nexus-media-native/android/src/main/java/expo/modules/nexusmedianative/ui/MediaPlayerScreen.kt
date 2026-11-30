@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -28,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +61,8 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import expo.modules.nexusmedianative.data.PlaybackTarget
+import expo.modules.nexusmedianative.data.M3uChannel
+import expo.modules.nexusmedianative.data.EpgProgram
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -73,6 +78,8 @@ fun MediaPlayerScreen(
   onCompleted: () -> Unit,
   showNextEpisode: Boolean,
   onNextEpisode: () -> Unit,
+  liveChannels: List<M3uChannel> = emptyList(),
+  epgPrograms: List<EpgProgram> = emptyList(),
 ) {
   val context = LocalContext.current
   val activity = remember(context) { context.findActivity() }
@@ -82,6 +89,7 @@ fun MediaPlayerScreen(
   var controlsLocked by remember(target.streamUrl) { mutableStateOf(false) }
   var playerView by remember(target.streamUrl) { mutableStateOf<PlayerView?>(null) }
   var gestureFeedback by remember(target.streamUrl) { mutableStateOf<String?>(null) }
+  var epgVisible by remember(target.streamUrl) { mutableStateOf(false) }
   val gestureController = remember(context, activity) {
     PlayerGestureController(context, activity?.window) { gestureFeedback = it }
   }
@@ -213,6 +221,59 @@ fun MediaPlayerScreen(
         }
       },
     )
+
+    if (target.isLive && controlsVisible) {
+      Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
+        TextButton(
+          onClick = { epgVisible = !epgVisible },
+          modifier = Modifier.padding(top = 8.dp, end = 12.dp),
+        ) {
+          Text(if (epgVisible) "Fechar EPG" else "EPG", color = Color.White)
+        }
+      }
+    }
+
+    if (target.isLive && epgVisible && !controlsLocked) {
+      Surface(
+        modifier = Modifier
+          .align(Alignment.CenterStart)
+          .fillMaxHeight(0.82f)
+          .width(310.dp)
+          .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+        color = Color.Black.copy(alpha = 0.78f),
+        shape = MaterialTheme.shapes.large,
+      ) {
+        Column(
+          modifier = Modifier.fillMaxSize().padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text("Guia de programação", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+          Text("Canal atual: ${target.title}", color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.bodySmall)
+          if (epgPrograms.isEmpty()) {
+            Text("Sem programação carregada. Configure a URL XMLTV nas configurações da TV ao Vivo.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+          } else {
+            val now = System.currentTimeMillis()
+            val channelOrder = liveChannels
+            androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              items(channelOrder, key = { it.id }) { channel ->
+                val epgId = channel.tvgId ?: channel.name
+                val current = epgPrograms.firstOrNull { it.channelId.equals(epgId, ignoreCase = true) && it.startMillis <= now && it.stopMillis > now }
+                val next = epgPrograms.firstOrNull { it.channelId.equals(epgId, ignoreCase = true) && it.startMillis > now }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                  Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                  Text("Agora: ${current?.title ?: "Programação indisponível"}", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall)
+                  Text("A seguir: ${next?.title ?: "Não informado"}", color = Color.White.copy(alpha = 0.68f), style = MaterialTheme.typography.bodySmall)
+                  if (current != null) {
+                    val progress = ((now - current.startMillis).toFloat() / (current.stopMillis - current.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                    androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
 
     if (controlsLocked) {
       Box(

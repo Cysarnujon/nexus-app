@@ -105,6 +105,15 @@ data class M3uChannel(
   val logoUrl: String?,
   val streamUrl: String,
   val isFavorite: Boolean = false,
+  val tvgId: String? = null,
+)
+
+data class EpgProgram(
+  val channelId: String,
+  val title: String,
+  val description: String?,
+  val startMillis: Long,
+  val stopMillis: Long,
 )
 
 /** A saved remote M3U playlist source. */
@@ -157,6 +166,7 @@ data class PlaybackTarget(
   val headers: Map<String, String> = emptyMap(),
   val jellyfinItemId: String? = null,
   val resumePositionMs: Long = 0,
+  val epgChannelId: String? = null,
 )
 
 /**

@@ -58,6 +58,8 @@ fun SettingsScreen(
   onLoadM3uUrl: (String, String) -> Unit,
   onActivateM3uSource: (String) -> Unit,
   onRemoveM3uSource: (String) -> Unit,
+  onSaveEpgUrl: (String) -> Unit,
+  onRefreshEpg: () -> Unit,
   onPickM3uFile: () -> Unit,
   onPickYouTubeCsv: () -> Unit,
   onRefreshYouTube: () -> Unit,
@@ -73,6 +75,7 @@ fun SettingsScreen(
   var password by remember { mutableStateOf("") }
   var m3uUrlInput by remember(state.m3uUrl) { mutableStateOf(state.m3uUrl) }
   var m3uNameInput by remember { mutableStateOf("Minha lista") }
+  var epgUrlInput by remember(state.epgUrl) { mutableStateOf(state.epgUrl) }
   val listState = rememberLazyListState()
 
   LaunchedEffect(focusYouTubeSettings) {
@@ -303,6 +306,48 @@ fun SettingsScreen(
             Spacer(Modifier.width(6.dp))
             Text("Arquivo M3U")
           }
+        }
+      }
+    }
+
+    item {
+      SettingsSectionCard(
+        title = "Programação EPG (XMLTV)",
+        subtitle = "Programação atual e próxima na TV ao Vivo",
+        icon = Icons.Default.LiveTv,
+      ) {
+        OutlinedTextField(
+          value = epgUrlInput,
+          onValueChange = { epgUrlInput = it },
+          label = { Text("URL do arquivo XMLTV") },
+          placeholder = { Text("https://exemplo.com/epg.xml") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+          "A lista M3U precisa ter tvg-id em cada canal para associar a programação.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (state.epgError != null) {
+          Text(state.epgError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Button(onClick = { onSaveEpgUrl(epgUrlInput) }, modifier = Modifier.weight(1f)) {
+            Text("Salvar EPG")
+          }
+          OutlinedButton(onClick = onRefreshEpg, enabled = !state.epgLoading && state.epgUrl.isNotBlank()) {
+            if (state.epgLoading) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            else Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Atualizar")
+          }
+        }
+        if (state.epgPrograms.isNotEmpty()) {
+          Text("${state.epgPrograms.size} programas carregados", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
       }
     }

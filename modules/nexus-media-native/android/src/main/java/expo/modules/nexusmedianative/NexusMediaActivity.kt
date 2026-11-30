@@ -156,6 +156,8 @@ private fun NexusMediaApp(
         onCompleted = { viewModel.handleJellyfinPlaybackCompleted(activePlayback.jellyfinItemId) },
         showNextEpisode = viewModel.hasNextJellyfinEpisode(),
         onNextEpisode = viewModel::playNextJellyfinEpisode,
+        liveChannels = if (activePlayback.isLive) state.m3uChannels else emptyList(),
+        epgPrograms = if (activePlayback.isLive) state.epgPrograms else emptyList(),
       )
       return@ModalNavigationDrawer
     }
@@ -300,6 +302,8 @@ private fun NexusMediaApp(
             onLoadM3uUrl = { url, name -> viewModel.loadM3uFromUrl(url, name) },
             onActivateM3uSource = viewModel::activateM3uSource,
             onRemoveM3uSource = viewModel::removeM3uSource,
+            onSaveEpgUrl = viewModel::saveEpgUrl,
+            onRefreshEpg = viewModel::refreshEpg,
             onPickM3uFile = { m3uPicker.launch(arrayOf("*/*")) },
             onPickYouTubeCsv = { csvPicker.launch(arrayOf("text/*", "*/*")) },
             onRefreshYouTube = viewModel::refreshYouTubeFeed,

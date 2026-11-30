@@ -12,6 +12,8 @@ import expo.modules.nexusmedianative.data.JellyfinMediaClassifier
 import expo.modules.nexusmedianative.data.JellyfinRepository
 import expo.modules.nexusmedianative.data.M3uChannel
 import expo.modules.nexusmedianative.data.M3uParser
+import expo.modules.nexusmedianative.data.XmlTvParser
+import expo.modules.nexusmedianative.data.EpgProgram
 import expo.modules.nexusmedianative.data.M3uPlaylistSource
 import expo.modules.nexusmedianative.data.MainDestination
 import expo.modules.nexusmedianative.data.MediaHubSection
@@ -66,6 +68,10 @@ data class NexusMediaUiState(
   val m3uChannels: List<M3uChannel> = emptyList(),
   val m3uSources: List<M3uPlaylistSource> = emptyList(),
   val activeM3uSourceId: String = "",
+  val epgUrl: String = "",
+  val epgPrograms: List<EpgProgram> = emptyList(),
+  val epgLoading: Boolean = false,
+  val epgError: String? = null,
   val youtubeChannels: List<YouTubeChannel> = emptyList(),
   val youtubeVideos: List<YouTubeVideo> = emptyList(),
   val youtubeGroups: List<YouTubePocketGroup> = emptyList(),
@@ -83,6 +89,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   private val storage = MediaStorage(application)
   private val jellyfinRepo = JellyfinRepository(application)
   private val m3uParser = M3uParser()
+  private val xmlTvParser = XmlTvParser()
   private val youtubeRepo = YouTubePocketRepository()
   private val jellyfinCatalogCache = mutableMapOf<JellyfinCatalogKind, List<JellyfinMediaItem>>()
 
@@ -106,6 +113,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   private fun loadInitialState() {
     val jfConfig = storage.loadJellyfinConfig()
     val savedM3uUrl = storage.loadM3uUrl()
+    val savedEpgUrl = storage.loadEpgUrl()
     val savedM3uRaw = storage.loadM3uRaw()
     val favorites = storage.loadFavoriteChannels()
     val parsedChannels = m3uParser.parse(savedM3uRaw, favorites)
@@ -133,6 +141,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
         m3uChannels = parsedChannels,
         m3uSources = savedM3uSources,
         activeM3uSourceId = activeSourceId,
+        epgUrl = savedEpgUrl,
         youtubeChannels = ytChannels,
         youtubeGroups = ytGroups,
       )
@@ -829,7 +838,42 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
+  fun saveEpgUrl(url: String) {
+    val cleanUrl = url.trim()
+    storage.saveEpgUrl(cleanUrl)
+    _uiState.update { it.copy(epgUrl = cleanUrl, epgError = null, epgPrograms = emptyList()) }
+    if (cleanUrl.isNotBlank()) refreshEpg()
+  }
+
+  fun refreshEpg() {
+    val url = _uiState.value.epgUrl.trim()
+    if (url.isBlank()) {
+      _uiState.update { it.copy(epgError = "Configure a URL XMLTV para carregar a programação.") }
+      return
+    }
+    viewModelScope.launch {
+      _uiState.update { it.copy(epgLoading = true, epgError = null) }
+      xmlTvParser.fetchFromUrl(url).fold(
+        onSuccess = { raw ->
+          val programs = xmlTvParser.parse(raw)
+          _uiState.update {
+            it.copy(
+              epgLoading = false,
+              epgPrograms = programs,
+              epgError = if (programs.isEmpty()) "Nenhuma programação encontrada no XMLTV." else null,
+              statusBanner = if (programs.isNotEmpty()) "${programs.size} programas EPG carregados." else it.statusBanner,
+            )
+          }
+        },
+        onFailure = { error ->
+          _uiState.update { it.copy(epgLoading = false, epgError = error.localizedMessage ?: "Falha ao carregar XMLTV.") }
+        },
+      )
+    }
+  }
+
   fun playM3uChannel(channel: M3uChannel) {
+    if (_uiState.value.epgUrl.isNotBlank() && _uiState.value.epgPrograms.isEmpty()) refreshEpg()
     _uiState.update {
       it.copy(
         activePlayback = PlaybackTarget(
@@ -837,6 +881,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
           subtitle = "TV ao Vivo • ${channel.group}",
           streamUrl = channel.streamUrl,
           isLive = true,
+          epgChannelId = channel.tvgId ?: channel.name,
         )
       )
     }

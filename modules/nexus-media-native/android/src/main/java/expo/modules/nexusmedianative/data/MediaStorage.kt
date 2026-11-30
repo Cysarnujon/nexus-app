@@ -33,6 +33,12 @@ class MediaStorage(context: Context) {
       .apply()
   }
 
+  fun loadEpgUrl(): String = prefs.getString(KEY_EPG_URL, "").orEmpty()
+
+  fun saveEpgUrl(url: String) {
+    prefs.edit().putString(KEY_EPG_URL, url.trim()).apply()
+  }
+
   fun loadM3uUrl(): String = prefs.getString(KEY_M3U_URL, "").orEmpty()
 
   fun saveM3uUrl(url: String) {
@@ -187,6 +193,7 @@ class MediaStorage(context: Context) {
     const val KEY_JF_USER_ID = "jellyfin_user_id"
     const val KEY_JF_TOKEN = "jellyfin_token"
     const val KEY_M3U_URL = "m3u_url"
+    const val KEY_EPG_URL = "xmltv_epg_url"
     const val KEY_M3U_RAW = "m3u_raw"
     const val KEY_M3U_SOURCES = "m3u_sources_json"
     const val KEY_M3U_ACTIVE_SOURCE = "m3u_active_source"

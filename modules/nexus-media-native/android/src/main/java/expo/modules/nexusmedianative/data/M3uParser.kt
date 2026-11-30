@@ -10,6 +10,7 @@ import java.net.URL
  */
 class M3uParser {
   private val logoRegex = Regex("""tvg-logo="([^"]*)"""", RegexOption.IGNORE_CASE)
+  private val tvgIdRegex = Regex("""tvg-id="([^"]*)"""", RegexOption.IGNORE_CASE)
   private val groupRegex = Regex("""group-title="([^"]*)"""", RegexOption.IGNORE_CASE)
 
   suspend fun fetchFromUrl(playlistUrl: String): Result<String> = withContext(Dispatchers.IO) {
@@ -45,6 +46,7 @@ class M3uParser {
 
     var pendingName = ""
     var pendingLogo: String? = null
+    var pendingTvgId: String? = null
     var pendingGroup = "Geral"
 
     for (line in lines) {
@@ -52,6 +54,7 @@ class M3uParser {
 
       if (line.startsWith("#EXTINF", ignoreCase = true)) {
         pendingLogo = logoRegex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+        pendingTvgId = tvgIdRegex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
         pendingGroup = groupRegex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Geral"
         val commaIndex = line.lastIndexOf(',')
         pendingName = if (commaIndex >= 0 && commaIndex + 1 < line.length) {
@@ -75,12 +78,14 @@ class M3uParser {
             logoUrl = pendingLogo,
             streamUrl = line,
             isFavorite = favorites.contains(id),
+            tvgId = pendingTvgId,
           )
         )
       }
 
       pendingName = ""
       pendingLogo = null
+      pendingTvgId = null
       pendingGroup = "Geral"
     }
 
