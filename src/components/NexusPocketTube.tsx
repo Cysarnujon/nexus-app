@@ -143,7 +143,6 @@ export default function NexusPocketTube({ theme, initialTab = 'feeds', initialAc
     try { const raw = getAppMeta(STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
   const [selected, setSelected] = useState<Channel | null>(null);
-  const [showHub] = useState(false);
   const [activeTab] = useState<'channels' | 'feeds' | 'groups'>(initialTab);
   const [groups, setGroups] = useState<ChannelGroup[]>(() => { try { const raw = getAppMeta(GROUPS_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; } });
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -291,30 +290,6 @@ export default function NexusPocketTube({ theme, initialTab = 'feeds', initialAc
         </View>}
         <Text style={styles.sectionLabel}>FEED DO GRUPO</Text>
         {feedLoading ? <ActivityIndicator color={theme.accent} style={{ marginTop: 24 }} /> : feedError ? <Text style={styles.empty}>{feedError}</Text> : groupVideos.length ? renderFeed(groupVideos) : <Text style={styles.empty}>{selectedGroup.channelIds.length ? 'Nenhum vídeo recente encontrado nos canais deste grupo.' : 'Adicione canais ao grupo para montar seu feed.'}</Text>}
-      </ScrollView> : showHub ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.hubContent}>
-        <Text style={styles.title}>▶ YouTube PocketTube</Text>
-        <Text style={styles.subtitle}>Escolha o que deseja fazer com suas inscrições do YouTube.</Text>
-        <TouchableOpacity style={styles.hubButton} activeOpacity={0.82} onPress={handleImport}>
-          <View style={styles.hubIcon}><Text style={styles.hubIconText}>⇧</Text></View>
-          <View style={{ flex: 1 }}><Text style={styles.hubButtonTitle}>Importar arquivo CSV</Text><Text style={styles.hubButtonSub}>Importe suas inscrições do Google Takeout</Text></View>
-          <Text style={styles.arrow}>›</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.hubButton} activeOpacity={0.82} onPress={() => { setActiveTab('feeds'); setShowHub(false); }}>
-          <View style={styles.hubIcon}><Text style={styles.hubIconText}>▤</Text></View>
-          <View style={{ flex: 1 }}><Text style={styles.hubButtonTitle}>Feeds</Text><Text style={styles.hubButtonSub}>Veja os vídeos mais recentes dos canais</Text></View>
-          <Text style={styles.arrow}>›</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.hubButton} activeOpacity={0.82} onPress={() => { setActiveTab('groups'); setShowHub(false); setSelectedGroupId(null); }}>
-          <View style={styles.hubIcon}><Text style={styles.hubIconText}>▦</Text></View>
-          <View style={{ flex: 1 }}><Text style={styles.hubButtonTitle}>Grupos</Text><Text style={styles.hubButtonSub}>Organize canais por assunto</Text></View>
-          <Text style={styles.arrow}>›</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.hubButton} activeOpacity={0.82} onPress={() => { setActiveTab('channels'); setShowHub(false); }}>
-          <View style={styles.hubIcon}><Text style={styles.hubIconText}>▶</Text></View>
-          <View style={{ flex: 1 }}><Text style={styles.hubButtonTitle}>Canais</Text><Text style={styles.hubButtonSub}>Consulte e abra seus canais salvos</Text></View>
-          <Text style={styles.arrow}>›</Text>
-        </TouchableOpacity>
-        <Text style={styles.hubCount}>{channels.length} canais salvos · {groups.length} grupos</Text>
       </ScrollView> : <ScrollView keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{activeTab === 'channels' ? 'Canais' : activeTab === 'feeds' ? 'Feeds' : 'Grupos'}</Text>
         {activeTab === 'channels' ? <>
