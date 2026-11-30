@@ -857,8 +857,8 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
 
   fun addYouTubeVideoToGroup(groupId: String, video: YouTubeVideo) {
     val updated = _uiState.value.youtubeGroups.map { group ->
-      if (group.id == groupId && video.videoId !in group.videoIds) {
-        group.copy(videoIds = group.videoIds + video.videoId)
+      if (group.id == groupId && group.videos.none { it.videoId == video.videoId }) {
+        group.copy(videos = group.videos + video)
       } else group
     }
     storage.saveYouTubeGroups(updated)
@@ -877,7 +877,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
 
   fun removeYouTubeVideoFromGroup(groupId: String, videoId: String) {
     val updated = _uiState.value.youtubeGroups.map { group ->
-      if (group.id == groupId) group.copy(videoIds = group.videoIds - videoId) else group
+      if (group.id == groupId) group.copy(videos = group.videos.filterNot { it.videoId == videoId }) else group
     }
     storage.saveYouTubeGroups(updated)
     _uiState.update { it.copy(youtubeGroups = updated) }
