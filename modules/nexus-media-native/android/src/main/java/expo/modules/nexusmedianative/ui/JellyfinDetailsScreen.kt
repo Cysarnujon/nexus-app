@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -84,7 +83,7 @@ fun JellyfinDetailsScreen(
             media.productionYear?.toString(),
             media.officialRating,
             media.runtimeTicks?.let(::formatRuntime),
-            media.communityRating?.let { "★ \${String.format(Locale.getDefault(), "%.1f", it)}" },
+            media.communityRating?.let { "★ ${String.format(Locale.getDefault(), "%.1f", it)}" },
           ).joinToString(" • ").ifBlank { media.kindLabel },
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -179,7 +178,7 @@ fun JellyfinDetailsScreen(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Text(
-                "\${episode.indexNumber ?: "•"}. \${episode.title}",
+                "${episode.indexNumber ?: "•"}. ${episode.title}",
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -203,5 +202,5 @@ private fun formatRuntime(ticks: Long): String {
   val totalMinutes = ticks / 10_000_000 / 60
   val hours = totalMinutes / 60
   val minutes = totalMinutes % 60
-  return if (hours > 0) "\${hours}h \${minutes}min" else "\${minutes}min"
+  return if (hours > 0) "${hours}h ${minutes}min" else "${minutes}min"
 }
