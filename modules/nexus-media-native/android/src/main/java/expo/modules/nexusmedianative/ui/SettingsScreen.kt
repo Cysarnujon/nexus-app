@@ -55,7 +55,9 @@ fun SettingsScreen(
   onCancelQuickConnect: () -> Unit,
   onDisconnectJellyfin: () -> Unit,
   onRefreshJellyfin: () -> Unit,
-  onLoadM3uUrl: (String) -> Unit,
+  onLoadM3uUrl: (String, String) -> Unit,
+  onActivateM3uSource: (String) -> Unit,
+  onRemoveM3uSource: (String) -> Unit,
   onPickM3uFile: () -> Unit,
   onPickYouTubeCsv: () -> Unit,
   onRefreshYouTube: () -> Unit,
@@ -70,6 +72,7 @@ fun SettingsScreen(
   }
   var password by remember { mutableStateOf("") }
   var m3uUrlInput by remember(state.m3uUrl) { mutableStateOf(state.m3uUrl) }
+  var m3uNameInput by remember { mutableStateOf("Minha lista") }
   val listState = rememberLazyListState()
 
   LaunchedEffect(focusYouTubeSettings) {
@@ -237,6 +240,13 @@ fun SettingsScreen(
         icon = Icons.Default.LiveTv,
       ) {
         OutlinedTextField(
+          value = m3uNameInput,
+          onValueChange = { m3uNameInput = it },
+          label = { Text("Nome da lista") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
           value = m3uUrlInput,
           onValueChange = { m3uUrlInput = it },
           label = { Text("URL da lista M3U / M3U8") },
@@ -251,12 +261,30 @@ fun SettingsScreen(
             style = MaterialTheme.typography.bodySmall,
           )
         }
+        if (state.m3uSources.isNotEmpty()) {
+          Text("Listas salvas", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+          state.m3uSources.forEach { source ->
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text(source.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (source.id == state.activeM3uSourceId) FontWeight.Bold else FontWeight.Normal)
+                Text(source.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                if (source.id == state.activeM3uSourceId) Text("Lista ativa", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+              }
+              TextButton(onClick = { onActivateM3uSource(source.id) }, enabled = !state.m3uLoading && source.id != state.activeM3uSourceId) { Text("Ativar") }
+              TextButton(onClick = { onRemoveM3uSource(source.id) }, enabled = !state.m3uLoading) { Text("Remover", color = MaterialTheme.colorScheme.error) }
+            }
+          }
+        }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           Button(
-            onClick = { onLoadM3uUrl(m3uUrlInput) },
+            onClick = { onLoadM3uUrl(m3uUrlInput, m3uNameInput) },
             enabled = !state.m3uLoading,
             modifier = Modifier.weight(1f),
           ) {
