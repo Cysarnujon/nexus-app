@@ -1,11 +1,14 @@
 package expo.modules.nexusmedianative.data
 
 import android.content.Context
+import android.provider.Settings
 import java.io.IOException
 import java.net.ConnectException
+import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
+import java.net.URL
 import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +16,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.playStateApi
@@ -23,7 +25,7 @@ import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
-import org.jellyfin.sdk.model.api.AuthenticateUserByName
+import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
@@ -33,15 +35,26 @@ import org.jellyfin.sdk.model.api.QuickConnectDto
 import org.jellyfin.sdk.model.api.QuickConnectResult
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
+import org.json.JSONObject
 import java.util.UUID
 
 /**
  * Handles Jellyfin authentication (password and Quick Connect) and library queries via the official SDK.
  */
 class JellyfinRepository(context: Context) {
+  private val applicationContext = context.applicationContext
+  private val deviceInfo = DeviceInfo(
+    id = Settings.Secure.getString(applicationContext.contentResolver, Settings.Secure.ANDROID_ID)
+      ?.takeIf(String::isNotBlank)
+      ?.let { "$it-nexus-media" }
+      ?: "nexus-media-${UUID.randomUUID()}",
+    name = "Android",
+  )
+
   private val jellyfin = createJellyfin {
-    this.context = context.applicationContext
+    this.context = applicationContext
     clientInfo = ClientInfo(name = "Nexus Media", version = "1.0.0")
+    this.deviceInfo = this@JellyfinRepository.deviceInfo
   }
 
   private fun normalizeBaseUrl(rawUrl: String): String {
@@ -88,17 +101,40 @@ class JellyfinRepository(context: Context) {
   ): Result<JellyfinConfig> = withContext(Dispatchers.IO) {
     runCatching {
       val cleanUrl = normalizeBaseUrl(serverUrl)
-      val api = buildApi(cleanUrl)
-      val authResponse = api.userApi.authenticateUserByName(
-        data = AuthenticateUserByName(
-          username = username.trim(),
-          pw = password,
-        ),
-      )
-      val auth = authResponse.content
-      val token = auth.accessToken ?: error("Servidor não retornou token de acesso.")
-      val userId = auth.user?.id?.toString() ?: error("Usuário inválido retornado pelo servidor.")
-      val resolvedUser = auth.user?.name ?: username.trim()
+      val connection = (URL("$cleanUrl/Users/AuthenticateByName").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = NETWORK_TIMEOUT_MS
+        readTimeout = NETWORK_TIMEOUT_MS
+        doOutput = true
+        setRequestProperty("Accept", "application/json")
+        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        setRequestProperty("Authorization", mediaBrowserAuthorizationHeader())
+      }
+
+      val auth = try {
+        val requestBody = JSONObject()
+          .put("Username", username.trim())
+          .put("Pw", password)
+          .toString()
+          .toByteArray(Charsets.UTF_8)
+        connection.outputStream.use { output -> output.write(requestBody) }
+
+        val responseCode = connection.responseCode
+        if (responseCode !in 200..299) throw JellyfinHttpException(responseCode)
+        connection.inputStream.bufferedReader(Charsets.UTF_8).use { input ->
+          JSONObject(input.readText())
+        }
+      } finally {
+        connection.disconnect()
+      }
+
+      val token = auth.optString("AccessToken").takeUnless { it == "null" }.orEmpty()
+      val user = auth.optJSONObject("User")
+      val userId = user?.optString("Id")?.takeUnless { it == "null" }.orEmpty()
+      val resolvedUser = user?.optString("Name")?.takeUnless { it == "null" }
+        ?.takeIf(String::isNotBlank) ?: username.trim()
+      require(token.isNotBlank()) { "Servidor Jellyfin não retornou AccessToken." }
+      require(userId.isNotBlank()) { "Resposta Jellyfin sem UserId válido." }
       JellyfinConfig(
         serverUrl = cleanUrl,
         username = resolvedUser,
@@ -112,10 +148,11 @@ class JellyfinRepository(context: Context) {
 
   private fun loginErrorMessage(error: Throwable): String {
     val causes = generateSequence(error) { it.cause }.toList()
-    val status = causes.filterIsInstance<InvalidStatusException>().firstOrNull()?.status
+    val status = causes.filterIsInstance<JellyfinHttpException>().firstOrNull()?.statusCode
     if (status == 401) return "Usuário ou senha incorretos."
     if (status == 404) return "API Jellyfin não encontrada. Confira o IP, a porta e o caminho base do servidor."
     if (status != null && status >= 500) return "O servidor Jellyfin respondeu com erro HTTP $status. Verifique o servidor."
+    if (status != null) return "O servidor Jellyfin respondeu com HTTP $status. Confira o endereço e as credenciais."
 
     return when {
       causes.any { it is UnknownHostException } ->
@@ -133,6 +170,11 @@ class JellyfinRepository(context: Context) {
       else -> error.localizedMessage ?: "Falha ao autenticar no Jellyfin. Confira o endereço e tente novamente."
     }
   }
+
+  /** Same MediaBrowser header format used for authenticated SDK calls and the TV Canais login flow. */
+  private fun mediaBrowserAuthorizationHeader(): String =
+    "MediaBrowser Client=\"Nexus Media\", Device=\"Android\", " +
+      "DeviceId=\"${deviceInfo.id}\", Version=\"1.0.0\""
 
   suspend fun initiateQuickConnect(serverUrl: String): Result<QuickConnectResult> =
     withContext(Dispatchers.IO) {
@@ -448,6 +490,9 @@ class JellyfinRepository(context: Context) {
 
   private companion object {
     const val DEFAULT_HTTP_PORT = 8096
+    const val NETWORK_TIMEOUT_MS = 8_000
     val SCHEME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
   }
+
+  private class JellyfinHttpException(val statusCode: Int) : IOException("Jellyfin HTTP $statusCode")
 }
