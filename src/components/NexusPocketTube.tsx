@@ -328,13 +328,6 @@ export default function NexusPocketTube({ theme, initialTab = 'feeds', initialAc
 
 const createStyles = (theme: MediaTheme) => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
-  hubContent: { paddingBottom: 24 },
-  hubButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 14, marginBottom: 11 },
-  hubIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  hubIconText: { color: theme.accent, fontSize: 21, fontWeight: '900' },
-  hubButtonTitle: { color: theme.text, fontSize: 14, fontWeight: '900' },
-  hubButtonSub: { color: theme.textDim, fontSize: 10, marginTop: 4 },
-  hubCount: { color: theme.textDim, fontSize: 10, textAlign: 'center', marginTop: 8 },
   title: { color: theme.text, fontSize: 21, fontWeight: '900', marginBottom: 8 },
   subtitle: { color: theme.textDim, fontSize: 12, marginBottom: 16, lineHeight: 18 },
   importButton: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, padding: 14, alignItems: 'center', marginBottom: 14 },
