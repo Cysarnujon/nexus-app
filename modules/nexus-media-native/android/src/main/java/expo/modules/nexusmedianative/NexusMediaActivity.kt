@@ -14,6 +14,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,6 +50,7 @@ import expo.modules.nexusmedianative.data.MediaHubSection
 import expo.modules.nexusmedianative.ui.HomeScreen
 import expo.modules.nexusmedianative.ui.JellyfinCatalogScreen
 import expo.modules.nexusmedianative.ui.JellyfinDetailsScreen
+import expo.modules.nexusmedianative.ui.LiveTvScreen
 import expo.modules.nexusmedianative.ui.MediaNavigationDrawerContent
 import expo.modules.nexusmedianative.ui.MediaPlayerScreen
 import expo.modules.nexusmedianative.ui.SettingsScreen
@@ -194,6 +197,9 @@ private fun NexusMediaApp(
             }
           },
           actions = {
+            IconButton(onClick = { viewModel.selectDestination(MainDestination.SETTINGS) }) {
+              Icon(Icons.Default.Settings, contentDescription = "Configurações")
+            }
             IconButton(onClick = { coroutineScope.launch { drawerState.open() } }) {
               Icon(Icons.Default.Menu, contentDescription = "Abrir menu de mídia")
             }
@@ -209,10 +215,22 @@ private fun NexusMediaApp(
             label = { Text(MainDestination.HOME.label) },
           )
           NavigationBarItem(
-            selected = state.destination == MainDestination.SETTINGS,
-            onClick = { viewModel.selectDestination(MainDestination.SETTINGS) },
-            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-            label = { Text(MainDestination.SETTINGS.label) },
+            selected = state.destination == MainDestination.YOUTUBE,
+            onClick = { viewModel.selectDestination(MainDestination.YOUTUBE) },
+            icon = { Icon(Icons.Default.VideoLibrary, contentDescription = null) },
+            label = { Text(MainDestination.YOUTUBE.label) },
+          )
+          NavigationBarItem(
+            selected = state.destination == MainDestination.JELLYFIN,
+            onClick = { viewModel.selectDestination(MainDestination.JELLYFIN) },
+            icon = { Icon(Icons.Default.Movie, contentDescription = null) },
+            label = { Text(MainDestination.JELLYFIN.label) },
+          )
+          NavigationBarItem(
+            selected = state.destination == MainDestination.LIVE_TV,
+            onClick = { viewModel.selectDestination(MainDestination.LIVE_TV) },
+            icon = { Icon(Icons.Default.LiveTv, contentDescription = null) },
+            label = { Text(MainDestination.LIVE_TV.label) },
           )
         }
       },
@@ -223,45 +241,45 @@ private fun NexusMediaApp(
           .padding(innerPadding),
       ) {
         when (state.destination) {
-          MainDestination.HOME -> when (state.mediaSection) {
-            MediaHubSection.HOME -> HomeScreen(
-              state = state,
-              onPlayJellyfinItem = viewModel::playJellyfinItem,
-              onOpenJellyfinDetails = viewModel::openJellyfinDetails,
-              onPlayChannel = viewModel::playM3uChannel,
-              onToggleChannelFavorite = viewModel::toggleChannelFavorite,
-              onOpenYouTubeVideo = viewModel::openYouTubeVideo,
-              onRefreshAll = viewModel::refreshAllSources,
-              onOpenSettings = { viewModel.selectDestination(MainDestination.SETTINGS) },
-              onOpenYouTubeSettings = openYouTubeSettings,
-              onSelectMediaSection = viewModel::selectMediaSection,
-              onSearchMedia = viewModel::searchMedia,
-            )
+          MainDestination.HOME -> HomeScreen(
+            state = state,
+            onPlayJellyfinItem = viewModel::playJellyfinItem,
+            onOpenJellyfinDetails = viewModel::openJellyfinDetails,
+            onPlayChannel = viewModel::playM3uChannel,
+            onToggleChannelFavorite = viewModel::toggleChannelFavorite,
+            onOpenYouTubeVideo = viewModel::openYouTubeVideo,
+            onRefreshAll = viewModel::refreshAllSources,
+            onOpenSettings = { viewModel.selectDestination(MainDestination.SETTINGS) },
+            onOpenYouTubeSettings = openYouTubeSettings,
+            onSelectMediaSection = viewModel::selectMediaSection,
+            onSearchMedia = viewModel::searchMedia,
+          )
 
-            MediaHubSection.MOVIES,
-            MediaHubSection.SERIES,
-            MediaHubSection.ANIME,
-            MediaHubSection.TELENOVELAS,
-            MediaHubSection.MY_LIST,
-            MediaHubSection.HISTORY,
-            MediaHubSection.SEARCH -> JellyfinCatalogScreen(
-              section = state.mediaSection,
-              state = state,
-              onRefresh = { viewModel.refreshJellyfinCatalog() },
-              onSelectItem = viewModel::openJellyfinDetails,
-              onOpenSettings = { viewModel.selectDestination(MainDestination.SETTINGS) },
-              onSearchQueryChange = viewModel::updateCatalogSearch,
-              onGenreSelect = viewModel::selectCatalogGenre,
-              onLoadMore = viewModel::loadMoreJellyfinCatalog,
-            )
+          MainDestination.YOUTUBE -> YouTubePocketScreen(
+            state = state,
+            onOpenVideo = viewModel::openYouTubeVideo,
+            onRefresh = viewModel::refreshYouTubeFeed,
+            onConfigure = openYouTubeSettings,
+          )
 
-            MediaHubSection.YOUTUBE -> YouTubePocketScreen(
-              state = state,
-              onOpenVideo = viewModel::openYouTubeVideo,
-              onRefresh = viewModel::refreshYouTubeFeed,
-              onConfigure = openYouTubeSettings,
-            )
-          }
+          MainDestination.JELLYFIN -> JellyfinCatalogScreen(
+            section = state.mediaSection.takeIf { it.catalogKind != null } ?: MediaHubSection.MOVIES,
+            state = state,
+            onRefresh = { viewModel.refreshJellyfinCatalog() },
+            onSelectItem = viewModel::openJellyfinDetails,
+            onOpenSettings = { viewModel.selectDestination(MainDestination.SETTINGS) },
+            onSearchQueryChange = viewModel::updateCatalogSearch,
+            onGenreSelect = viewModel::selectCatalogGenre,
+            onLoadMore = viewModel::loadMoreJellyfinCatalog,
+          )
+
+          MainDestination.LIVE_TV -> LiveTvScreen(
+            state = state,
+            onPlayChannel = viewModel::playM3uChannel,
+            onToggleFavorite = viewModel::toggleChannelFavorite,
+            onRefresh = viewModel::refreshAllSources,
+            onOpenSettings = { viewModel.selectDestination(MainDestination.SETTINGS) },
+          )
 
           MainDestination.SETTINGS -> SettingsScreen(
             state = state,
