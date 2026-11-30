@@ -35,8 +35,8 @@ class XmlTvParser {
     }
   }
 
-  fun parse(xml: String): List<EpgProgram> {
-    if (xml.isBlank()) return emptyList()
+  fun parse(xml: String): List<EpgProgram> = runCatching {
+    if (xml.isBlank()) return@runCatching emptyList()
     val parser = Xml.newPullParser()
     parser.setInput(StringReader(xml))
     val programs = mutableListOf<EpgProgram>()
@@ -64,8 +64,8 @@ class XmlTvParser {
       }
       event = parser.next()
     }
-    return programs.sortedBy { it.startMillis }
-  }
+    programs.sortedBy { it.startMillis }
+  }.getOrDefault(emptyList())
 
   private fun parseXmlTvDate(value: String?): Long? {
     if (value.isNullOrBlank()) return null

@@ -54,7 +54,7 @@ class M3uParser {
 
       if (line.startsWith("#EXTINF", ignoreCase = true)) {
         pendingLogo = logoRegex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
-        pendingTvgId = tvgIdRegex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+        pendingTvgId = tvgIdRegex.find(line)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }
         pendingGroup = groupRegex.find(line)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Geral"
         val commaIndex = line.lastIndexOf(',')
         pendingName = if (commaIndex >= 0 && commaIndex + 1 < line.length) {
