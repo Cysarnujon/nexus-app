@@ -135,7 +135,7 @@ data class YouTubeVideo(
 data class YouTubePocketGroup(
   val id: String,
   val name: String,
-  val videoIds: List<String> = emptyList(),
+  val videos: List<YouTubeVideo> = emptyList(),
   val channelIds: List<String> = emptyList(),
 )
 
