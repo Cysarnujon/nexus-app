@@ -81,6 +81,19 @@ fun MediaPlayerScreen(
   var controlsVisible by remember(target.streamUrl) { mutableStateOf(true) }
   var controlsLocked by remember(target.streamUrl) { mutableStateOf(false) }
   var playerView by remember(target.streamUrl) { mutableStateOf<PlayerView?>(null) }
+  var gestureFeedback by remember(target.streamUrl) { mutableStateOf<String?>(null) }
+  val gestureController = remember(context, activity) {
+    PlayerGestureController(context, activity?.window) { gestureFeedback = it }
+  }
+  DisposableEffect(gestureController) {
+    onDispose { gestureController.dispose() }
+  }
+  LaunchedEffect(gestureFeedback) {
+    if (gestureFeedback != null) {
+      delay(850)
+      gestureFeedback = null
+    }
+  }
   val currentOnProgress by rememberUpdatedState(onProgress)
   val currentOnCompleted by rememberUpdatedState(onCompleted)
   val trackSelector = remember(target.streamUrl) { DefaultTrackSelector(context) }
@@ -182,6 +195,9 @@ fun MediaPlayerScreen(
              }
            )
           player = exoPlayer
+          setOnTouchListener { touchedView, event ->
+            gestureController.onTouch(touchedView, event)
+          }
           keepScreenOn = true
           playerView = this
           showController()
@@ -192,6 +208,9 @@ fun MediaPlayerScreen(
           view.player = exoPlayer
         }
         view.controllerShowTimeoutMs = 5_000
+        view.setOnTouchListener { touchedView, event ->
+          gestureController.onTouch(touchedView, event)
+        }
       },
     )
 
@@ -283,6 +302,20 @@ fun MediaPlayerScreen(
           color = MaterialTheme.colorScheme.onErrorContainer,
           style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.padding(12.dp),
+        )
+      }
+    }
+    gestureFeedback?.let { feedback ->
+      Surface(
+        modifier = Modifier.align(Alignment.Center),
+        color = Color.Black.copy(alpha = 0.72f),
+        shape = MaterialTheme.shapes.medium,
+      ) {
+        Text(
+          text = feedback,
+          color = Color.White,
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
         )
       }
     }
