@@ -203,6 +203,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
               </View>
               {mediaPickerOpen && <View style={{ borderTopWidth: 1, borderTopColor: '#E5E7EB', padding: 8, backgroundColor: '#FFFFFF' }}>
                 {[
+                  { label: 'YouTube PocketTube', icon: '▶️', action: () => { setMediaPickerLabel('YouTube PocketTube'); setYoutubeInitialTab('feeds'); setYoutubeInitialAction(undefined); setSection('youtube'); } },
                   { label: 'TV ao vivo', icon: '📡', action: () => { setMediaPickerLabel('TV ao vivo'); setHomeSelection('live'); setSection('home'); } },
                   { label: 'Filmes', icon: '🎬', action: () => { setMediaPickerLabel('Filmes'); setSelectedSearchTitle(''); setSelectedMediaCategory('Filmes'); setHomeSelection('Filmes'); setSection('home'); } },
                   { label: 'Séries', icon: '📺', action: () => { setMediaPickerLabel('Séries'); setSelectedSearchTitle(''); setSelectedMediaCategory('Séries'); setHomeSelection('Séries'); setSection('home'); } },
