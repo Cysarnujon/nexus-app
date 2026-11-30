@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +43,20 @@ import expo.modules.nexusmedianative.data.YouTubeVideo
 @Composable
 fun YouTubeVideoPlayerScreen(video: YouTubeVideo, onClose: () -> Unit) {
   BackHandler(onBack = onClose)
+  val context = LocalContext.current
+  var gestureFeedback by remember(video.videoId) { mutableStateOf<String?>(null) }
+  val gestureController = remember(context, video.videoId) {
+    PlayerGestureController(context, context.findPlayerActivity()?.window) { gestureFeedback = it }
+  }
+  DisposableEffect(gestureController) {
+    onDispose { gestureController.dispose() }
+  }
+  LaunchedEffect(gestureFeedback) {
+    if (gestureFeedback != null) {
+      delay(850)
+      gestureFeedback = null
+    }
+  }
   var controlsVisible by remember(video.videoId) { mutableStateOf(true) }
   var controlsLocked by remember(video.videoId) { mutableStateOf(false) }
   var interactionTick by remember(video.videoId) { mutableIntStateOf(0) }
@@ -74,7 +90,7 @@ fun YouTubeVideoPlayerScreen(video: YouTubeVideo, onClose: () -> Unit) {
         }
       },
       update = { webView ->
-        webView.setOnTouchListener { _, event ->
+        webView.setOnTouchListener { touchedView, event ->
           if (controlsLocked) {
             true
           } else {
@@ -82,7 +98,7 @@ fun YouTubeVideoPlayerScreen(video: YouTubeVideo, onClose: () -> Unit) {
               controlsVisible = true
               interactionTick++
             }
-            false
+            gestureController.onTouch(touchedView, event)
           }
         }
       },
@@ -118,6 +134,20 @@ fun YouTubeVideoPlayerScreen(video: YouTubeVideo, onClose: () -> Unit) {
           controlsVisible = true
           interactionTick++
         }
+      }
+    }
+    gestureFeedback?.let { feedback ->
+      Surface(
+        modifier = Modifier.align(Alignment.Center),
+        color = Color.Black.copy(alpha = 0.72f),
+        shape = MaterialTheme.shapes.medium,
+      ) {
+        Text(
+          text = feedback,
+          color = Color.White,
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        )
       }
     }
   }
