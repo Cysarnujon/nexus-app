@@ -222,7 +222,7 @@ class JellyfinRepository(context: Context) {
       resultOf {
         if (!config.isConnected) return@resultOf emptyList<JellyfinMediaItem>() to emptyList()
         val api = buildApi(config.serverUrl, config.accessToken)
-        val userUuid = UUID.fromString(config.userId)
+        val userUuid = parseJellyfinUuid(config.userId)
 
         coroutineScope {
           val resumeItems = async {
@@ -270,7 +270,7 @@ class JellyfinRepository(context: Context) {
       }
       val pageSize = 40
       val response = api.itemsApi.getItems(
-          userId = UUID.fromString(config.userId),
+          userId = parseJellyfinUuid(config.userId),
           recursive = true,
           includeItemTypes = itemTypes,
           sortBy = listOf(if (section == MediaHubSection.HISTORY) ItemSortBy.DATE_PLAYED else ItemSortBy.DATE_CREATED),
@@ -298,7 +298,7 @@ class JellyfinRepository(context: Context) {
     withContext(Dispatchers.IO) {
       resultOf {
         val api = buildApi(config.serverUrl, config.accessToken)
-        api.userLibraryApi.getItem(UUID.fromString(itemId), UUID.fromString(config.userId)).content.toMediaItem(api)
+        api.userLibraryApi.getItem(parseJellyfinUuid(itemId), parseJellyfinUuid(config.userId)).content.toMediaItem(api)
       }
     }
 
@@ -307,8 +307,8 @@ class JellyfinRepository(context: Context) {
       resultOf {
         val api = buildApi(config.serverUrl, config.accessToken)
         api.itemsApi.getItems(
-          userId = UUID.fromString(config.userId),
-          parentId = UUID.fromString(seriesId),
+          userId = parseJellyfinUuid(config.userId),
+          parentId = parseJellyfinUuid(seriesId),
           recursive = true,
           includeItemTypes = listOf(BaseItemKind.SEASON),
           sortBy = listOf(ItemSortBy.INDEX_NUMBER),
@@ -324,8 +324,8 @@ class JellyfinRepository(context: Context) {
       resultOf {
         val api = buildApi(config.serverUrl, config.accessToken)
         api.itemsApi.getItems(
-          userId = UUID.fromString(config.userId),
-          parentId = UUID.fromString(seasonId),
+          userId = parseJellyfinUuid(config.userId),
+          parentId = parseJellyfinUuid(seasonId),
           recursive = true,
           includeItemTypes = listOf(BaseItemKind.EPISODE),
           sortBy = listOf(ItemSortBy.INDEX_NUMBER),
@@ -341,8 +341,8 @@ class JellyfinRepository(context: Context) {
     withContext(Dispatchers.IO) {
       resultOf {
         val api = buildApi(config.serverUrl, config.accessToken)
-        val id = UUID.fromString(itemId)
-        val userId = UUID.fromString(config.userId)
+        val id = parseJellyfinUuid(itemId)
+        val userId = parseJellyfinUuid(config.userId)
         val response = if (favorite) api.userLibraryApi.markFavoriteItem(id, userId)
         else api.userLibraryApi.unmarkFavoriteItem(id, userId)
         response.content.isFavorite
@@ -358,8 +358,8 @@ class JellyfinRepository(context: Context) {
   ): Result<Unit> = withContext(Dispatchers.IO) {
     resultOf {
       val api = buildApi(config.serverUrl, config.accessToken)
-      val id = UUID.fromString(itemId)
-      val userId = UUID.fromString(config.userId)
+      val id = parseJellyfinUuid(itemId)
+      val userId = parseJellyfinUuid(config.userId)
       if (completed) {
         api.playStateApi.markPlayedItem(id, userId)
       } else {
@@ -384,8 +384,8 @@ class JellyfinRepository(context: Context) {
       resultOf {
         if (!item.streamUrl.isNullOrBlank()) return@resultOf item.streamUrl
         val api = buildApi(config.serverUrl, config.accessToken)
-        val userUuid = UUID.fromString(config.userId)
-        val parentUuid = UUID.fromString(item.id)
+        val userUuid = parseJellyfinUuid(config.userId)
+        val parentUuid = parseJellyfinUuid(item.id)
         val episodes = api.itemsApi.getItems(
           userId = userUuid,
           parentId = parentUuid,
@@ -488,10 +488,24 @@ class JellyfinRepository(context: Context) {
     Result.failure(error)
   }
 
+  /** Jellyfin usually returns UUIDs with hyphens, but some servers return the compact 32-hex form. */
+  private fun parseJellyfinUuid(value: String): UUID {
+    val normalized = value.trim().let { raw ->
+      if (COMPACT_UUID_PATTERN.matches(raw)) {
+        "${raw.substring(0, 8)}-${raw.substring(8, 12)}-${raw.substring(12, 16)}-" +
+          "${raw.substring(16, 20)}-${raw.substring(20)}"
+      } else {
+        raw
+      }
+    }
+    return UUID.fromString(normalized)
+  }
+
   private companion object {
     const val DEFAULT_HTTP_PORT = 8096
     const val NETWORK_TIMEOUT_MS = 8_000
     val SCHEME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+    val COMPACT_UUID_PATTERN = Regex("^[0-9a-fA-F]{32}$")
   }
 
   private class JellyfinHttpException(val statusCode: Int) : IOException("Jellyfin HTTP $statusCode")
