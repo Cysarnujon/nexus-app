@@ -137,14 +137,14 @@ function YouTubePlayer({ videoId, theme }: { videoId: string; theme: MediaTheme 
   );
 }
 
-export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
+export default function NexusPocketTube({ theme, initialTab = 'feeds', initialAction }: { theme: MediaTheme; initialTab?: 'channels' | 'feeds' | 'groups'; initialAction?: 'import' }) {
   const styles = createStyles(theme);
   const [channels, setChannels] = useState<Channel[]>(() => {
     try { const raw = getAppMeta(STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
   const [selected, setSelected] = useState<Channel | null>(null);
-  const [showHub, setShowHub] = useState(true);
-  const [activeTab, setActiveTab] = useState<'channels' | 'feeds' | 'groups'>('feeds');
+  const [showHub] = useState(false);
+  const [activeTab] = useState<'channels' | 'feeds' | 'groups'>(initialTab);
   const [groups, setGroups] = useState<ChannelGroup[]>(() => { try { const raw = getAppMeta(GROUPS_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; } });
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [groupName, setGroupName] = useState('');
@@ -243,6 +243,10 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
     }
   };
 
+  useEffect(() => {
+    if (initialAction === 'import') handleImport();
+  }, []);
+
   const renderFeed = (items: Video[]) => items.map(video => (
     <TouchableOpacity key={video.id} style={styles.videoCard} activeOpacity={0.88} onPress={() => { setVideos(items); setPlayingTitle(video.title); setPlaying(video.id); }}>
       <View style={styles.videoWideThumb}>
@@ -312,7 +316,6 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
         </TouchableOpacity>
         <Text style={styles.hubCount}>{channels.length} canais salvos · {groups.length} grupos</Text>
       </ScrollView> : <ScrollView keyboardShouldPersistTaps="handled">
-        <TouchableOpacity onPress={() => { setShowHub(true); setSelectedGroupId(null); setSelected(null); setPlaying(null); }} style={styles.back}><Text style={styles.backText}>‹  Menu YouTube Pocket</Text></TouchableOpacity>
         <Text style={styles.title}>{activeTab === 'channels' ? 'Canais' : activeTab === 'feeds' ? 'Feeds' : 'Grupos'}</Text>
         {activeTab === 'channels' ? <>
           <TouchableOpacity style={styles.importButton} onPress={handleImport}><Text style={styles.importText}>＋ Importar inscrições do Google Takeout (CSV)</Text></TouchableOpacity>
