@@ -80,7 +80,7 @@ fun SettingsScreen(
 
   LaunchedEffect(focusYouTubeSettings) {
     if (focusYouTubeSettings) {
-      listState.animateScrollToItem(index = 3)
+      listState.animateScrollToItem(index = 4)
       onYouTubeSettingsFocusConsumed()
     }
   }
