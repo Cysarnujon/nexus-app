@@ -36,6 +36,9 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
   const [section, setSection] = useState<'home' | 'search' | 'addons' | 'library' | 'journey' | 'live' | 'youtube'>('home');
   const [openJellyfinConfig, setOpenJellyfinConfig] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [expandedMenuItem, setExpandedMenuItem] = useState<string | null>(null);
+  const [youtubeInitialTab, setYoutubeInitialTab] = useState<'channels' | 'feeds' | 'groups'>('feeds');
+  const [youtubeInitialAction, setYoutubeInitialAction] = useState<'import' | undefined>(undefined);
   const jellyfinConnected = (() => { try { const raw = getAppMeta('nexus_jellyfin_config'); const value = raw ? JSON.parse(raw) : null; return !!(value?.url && value?.userId && value?.token); } catch { return false; } })();
   const styles = createStyles(theme);
   const palette = { ...theme, textDim: theme.textDim || theme.textMuted || '#64748B', hero: theme.surfaceAlt, nav: theme.surface };
@@ -155,8 +158,31 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           { label: 'Servidor Jellyfin', icon: '🖥️', action: () => { setOpenJellyfinConfig(true); setSection('search'); } },
           { label: 'Minha biblioteca', icon: '🗂️', action: () => setSection('library') },
           { label: 'Minha Jornada', icon: '🎯', action: () => setSection('journey') },
-          { label: 'YouTube PocketTube', icon: '▶️', action: () => setSection('youtube') },
-        ].map(item => <TouchableOpacity key={item.label} onPress={() => { item.action(); setMenuOpen(false); }} style={[styles.topMenuItem, { borderBottomColor: palette.border }]}><Text style={styles.topMenuIcon}>{item.icon}</Text><Text style={[styles.topMenuLabel, { color: palette.text }]}>{item.label}</Text><Text style={{ color: palette.accent, fontSize: 20 }}>›</Text></TouchableOpacity>)}
+          { label: 'YouTube PocketTube', icon: '▶️', action: () => setExpandedMenuItem(v => v === 'YouTube PocketTube' ? null : 'YouTube PocketTube'), children: [
+            { label: 'Importar arquivo CSV', icon: '⇧', action: () => { setYoutubeInitialTab('channels'); setYoutubeInitialAction('import'); setSection('youtube'); } },
+            { label: 'Feeds', icon: '▤', action: () => { setYoutubeInitialTab('feeds'); setYoutubeInitialAction(undefined); setSection('youtube'); } },
+            { label: 'Grupos', icon: '▦', action: () => { setYoutubeInitialTab('groups'); setYoutubeInitialAction(undefined); setSection('youtube'); } },
+            { label: 'Canais', icon: '▶', action: () => { setYoutubeInitialTab('channels'); setYoutubeInitialAction(undefined); setSection('youtube'); } },
+          ] },
+        ].map(item => (
+          <View key={item.label}>
+            <TouchableOpacity onPress={() => {
+              item.action();
+              if (!('children' in item)) setMenuOpen(false);
+            }} style={[styles.topMenuItem, { borderBottomColor: palette.border }]}>
+              <Text style={styles.topMenuIcon}>{item.icon}</Text>
+              <Text style={[styles.topMenuLabel, { color: palette.text }]}>{item.label}</Text>
+              <Text style={{ color: palette.accent, fontSize: 18 }}>{'children' in item ? (expandedMenuItem === item.label ? '⌄' : '›') : '›'}</Text>
+            </TouchableOpacity>
+            {'children' in item && expandedMenuItem === item.label && item.children.map(child => (
+              <TouchableOpacity key={child.label} onPress={() => { child.action(); setMenuOpen(false); setExpandedMenuItem(null); }} style={[styles.topMenuItem, { paddingLeft: 42, backgroundColor: palette.bg, borderBottomColor: palette.border }]}>
+                <Text style={[styles.topMenuIcon, { width: 26 }]}>{child.icon}</Text>
+                <Text style={[styles.topMenuLabel, { color: palette.text }]}>{child.label}</Text>
+                <Text style={{ color: palette.accent, fontSize: 18 }}>›</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ))}
         </ScrollView>
       </View>}
       <View style={[styles.content, { backgroundColor: palette.bg }]}>
@@ -192,7 +218,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
           </View>
 
           {homeSelection === 'live' && <View style={{ flex: 1, minHeight: 0 }}><NexusLiveTV theme={theme} /></View>}
-          {homeSelection === 'youtube' && <View style={{ flex: 1, minHeight: 0 }}><NexusPocketTube theme={theme} /></View>}
+          {homeSelection === 'youtube' && <View style={{ flex: 1, minHeight: 0 }}><NexusPocketTube theme={theme} initialTab={youtubeInitialTab} initialAction={youtubeInitialAction} /></View>}
           {(homeSelection === 'Filmes' || homeSelection === 'Séries' || homeSelection === 'Animes' || homeSelection === 'Novelas') && <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
             {homeLoading && <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}><ActivityIndicator color={palette.accent} /><Text style={{ color: palette.textDim, fontSize: 11, marginLeft: 8 }}>Carregando Jellyfin…</Text></View>}
             {!!homeError && <Text style={{ color: palette.textDim, fontSize: 11, marginBottom: 14 }}>{homeError}</Text>}
