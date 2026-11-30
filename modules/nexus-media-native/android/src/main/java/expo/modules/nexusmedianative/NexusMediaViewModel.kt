@@ -12,6 +12,7 @@ import expo.modules.nexusmedianative.data.JellyfinMediaClassifier
 import expo.modules.nexusmedianative.data.JellyfinRepository
 import expo.modules.nexusmedianative.data.M3uChannel
 import expo.modules.nexusmedianative.data.M3uParser
+import expo.modules.nexusmedianative.data.M3uPlaylistSource
 import expo.modules.nexusmedianative.data.MainDestination
 import expo.modules.nexusmedianative.data.MediaHubSection
 import expo.modules.nexusmedianative.data.MediaStorage
@@ -63,6 +64,8 @@ data class NexusMediaUiState(
   val m3uLoading: Boolean = false,
   val m3uError: String? = null,
   val m3uChannels: List<M3uChannel> = emptyList(),
+  val m3uSources: List<M3uPlaylistSource> = emptyList(),
+  val activeM3uSourceId: String = "",
   val youtubeChannels: List<YouTubeChannel> = emptyList(),
   val youtubeVideos: List<YouTubeVideo> = emptyList(),
   val youtubeGroups: List<YouTubePocketGroup> = emptyList(),
@@ -106,14 +109,30 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     val savedM3uRaw = storage.loadM3uRaw()
     val favorites = storage.loadFavoriteChannels()
     val parsedChannels = m3uParser.parse(savedM3uRaw, favorites)
+    var savedM3uSources = storage.loadM3uSources()
+    if (savedM3uSources.isEmpty() && savedM3uUrl.isNotBlank()) {
+      val legacySource = M3uPlaylistSource(
+        id = savedM3uUrl.hashCode().toString(),
+        name = "Minha lista",
+        url = savedM3uUrl,
+      )
+      savedM3uSources = listOf(legacySource)
+      storage.saveM3uSources(savedM3uSources)
+      storage.saveActiveM3uSourceId(legacySource.id)
+    }
+    val storedActiveId = storage.loadActiveM3uSourceId()
+    val activeSourceId = savedM3uSources.firstOrNull { it.id == storedActiveId }?.id
+      ?: savedM3uSources.firstOrNull()?.id.orEmpty()
     val ytChannels = storage.loadYouTubeChannels()
     val ytGroups = storage.loadYouTubeGroups()
 
     _uiState.update {
       it.copy(
         jellyfinConfig = jfConfig,
-        m3uUrl = savedM3uUrl,
+        m3uUrl = savedM3uSources.firstOrNull { it.id == activeSourceId }?.url ?: savedM3uUrl,
         m3uChannels = parsedChannels,
+        m3uSources = savedM3uSources,
+        activeM3uSourceId = activeSourceId,
         youtubeChannels = ytChannels,
         youtubeGroups = ytGroups,
       )
@@ -688,17 +707,18 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
-  fun loadM3uFromUrl(url: String) {
-    if (url.isBlank()) {
+  fun loadM3uFromUrl(url: String, playlistName: String = "Minha lista") {
+    val cleanUrl = url.trim()
+    if (cleanUrl.isBlank()) {
       _uiState.update { it.copy(m3uError = "Cole uma URL M3U válida.") }
       return
     }
     m3uJob?.cancel()
     m3uJob = viewModelScope.launch {
-      _uiState.update { it.copy(m3uLoading = true, m3uError = null, m3uUrl = url.trim()) }
-      m3uParser.fetchFromUrl(url).fold(
+      _uiState.update { it.copy(m3uLoading = true, m3uError = null) }
+      m3uParser.fetchFromUrl(cleanUrl).fold(
         onSuccess = { raw ->
-          applyM3uRaw(raw, sourceUrl = url.trim())
+          applyM3uRaw(raw, sourceUrl = cleanUrl, sourceName = playlistName)
         },
         onFailure = { error ->
           _uiState.update {
@@ -709,6 +729,38 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
           }
         },
       )
+    }
+  }
+
+  fun activateM3uSource(sourceId: String) {
+    val source = _uiState.value.m3uSources.firstOrNull { it.id == sourceId } ?: return
+    loadM3uFromUrl(source.url, source.name)
+  }
+
+  fun removeM3uSource(sourceId: String) {
+    val remaining = _uiState.value.m3uSources.filterNot { it.id == sourceId }
+    storage.saveM3uSources(remaining)
+    if (_uiState.value.activeM3uSourceId == sourceId) {
+      val next = remaining.firstOrNull()
+      if (next != null) {
+        activateM3uSource(next.id)
+      } else {
+        storage.saveActiveM3uSourceId("")
+        storage.saveM3uUrl("")
+        storage.saveM3uRaw("")
+        _uiState.update {
+          it.copy(
+            m3uSources = emptyList(),
+            activeM3uSourceId = "",
+            m3uUrl = "",
+            m3uChannels = emptyList(),
+            m3uError = null,
+            statusBanner = "Lista M3U removida.",
+          )
+        }
+      }
+    } else {
+      _uiState.update { it.copy(m3uSources = remaining, statusBanner = "Fonte M3U removida.") }
     }
   }
 
@@ -726,8 +778,19 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
-  private fun applyM3uRaw(raw: String, sourceUrl: String?) {
-    if (sourceUrl != null) storage.saveM3uUrl(sourceUrl)
+  private fun applyM3uRaw(raw: String, sourceUrl: String?, sourceName: String? = null) {
+    if (sourceUrl != null) {
+      storage.saveM3uUrl(sourceUrl)
+      val id = sourceUrl.hashCode().toString()
+      val currentSources = _uiState.value.m3uSources
+      val updatedSources = currentSources.filterNot { it.id == id } + M3uPlaylistSource(
+        id = id,
+        name = sourceName?.trim().takeUnless { it.isNullOrBlank() } ?: "Minha lista",
+        url = sourceUrl,
+      )
+      storage.saveM3uSources(updatedSources)
+      storage.saveActiveM3uSourceId(id)
+    }
     storage.saveM3uRaw(raw)
     val favorites = storage.loadFavoriteChannels()
     val channels = m3uParser.parse(raw, favorites)
@@ -736,6 +799,12 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
         m3uLoading = false,
         m3uError = if (channels.isEmpty()) "Nenhum canal encontrado no M3U." else null,
         m3uChannels = channels,
+        m3uSources = if (sourceUrl != null) _uiState.value.m3uSources.filterNot { it.id == sourceUrl.hashCode().toString() } + M3uPlaylistSource(
+          id = sourceUrl.hashCode().toString(),
+          name = sourceName?.trim().takeUnless { it.isNullOrBlank() } ?: "Minha lista",
+          url = sourceUrl,
+        ) else it.m3uSources,
+        activeM3uSourceId = sourceUrl?.hashCode()?.toString() ?: it.activeM3uSourceId,
         statusBanner = "${channels.size} canais M3U carregados.",
       )
     }
