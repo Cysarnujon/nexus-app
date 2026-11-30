@@ -143,6 +143,7 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
     try { const raw = getAppMeta(STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
   const [selected, setSelected] = useState<Channel | null>(null);
+  const [showHub, setShowHub] = useState(true);
   const [activeTab, setActiveTab] = useState<'channels' | 'feeds' | 'groups'>('feeds');
   const [groups, setGroups] = useState<ChannelGroup[]>(() => { try { const raw = getAppMeta(GROUPS_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; } });
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
@@ -286,16 +287,33 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
         </View>}
         <Text style={styles.sectionLabel}>FEED DO GRUPO</Text>
         {feedLoading ? <ActivityIndicator color={theme.accent} style={{ marginTop: 24 }} /> : feedError ? <Text style={styles.empty}>{feedError}</Text> : groupVideos.length ? renderFeed(groupVideos) : <Text style={styles.empty}>{selectedGroup.channelIds.length ? 'Nenhum vídeo recente encontrado nos canais deste grupo.' : 'Adicione canais ao grupo para montar seu feed.'}</Text>}
-      </ScrollView> : <ScrollView keyboardShouldPersistTaps="handled">
+      </ScrollView> : showHub ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.hubContent}>
         <Text style={styles.title}>▶ YouTube PocketTube</Text>
-        <Text style={styles.subtitle}>Organize suas inscrições em canais, feeds e grupos personalizados.</Text>
-        <View style={styles.tabs}>
-          {([{ id: 'channels', label: 'Canais' }, { id: 'feeds', label: 'Feeds' }, { id: 'groups', label: 'Grupos' }] as const).map(tab => (
-            <TouchableOpacity key={tab.id} style={[styles.tab, activeTab === tab.id && styles.tabActive]} onPress={() => { setActiveTab(tab.id); setSelectedGroupId(null); }}>
-              <Text style={[styles.tabText, activeTab === tab.id && styles.tabTextActive]}>{tab.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <Text style={styles.subtitle}>Escolha o que deseja fazer com suas inscrições do YouTube.</Text>
+        <TouchableOpacity style={styles.hubButton} activeOpacity={0.82} onPress={handleImport}>
+          <View style={styles.hubIcon}><Text style={styles.hubIconText}>⇧</Text></View>
+          <View style={{ flex: 1 }}><Text style={styles.hubButtonTitle}>Importar arquivo CSV</Text><Text style={styles.hubButtonSub}>Importe suas inscrições do Google Takeout</Text></View>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.hubButton} activeOpacity={0.82} onPress={() => { setActiveTab('feeds'); setShowHub(false); }}>
+          <View style={styles.hubIcon}><Text style={styles.hubIconText}>▤</Text></View>
+          <View style={{ flex: 1 }}><Text style={styles.hubButtonTitle}>Feeds</Text><Text style={styles.hubButtonSub}>Veja os vídeos mais recentes dos canais</Text></View>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.hubButton} activeOpacity={0.82} onPress={() => { setActiveTab('groups'); setShowHub(false); setSelectedGroupId(null); }}>
+          <View style={styles.hubIcon}><Text style={styles.hubIconText}>▦</Text></View>
+          <View style={{ flex: 1 }}><Text style={styles.hubButtonTitle}>Grupos</Text><Text style={styles.hubButtonSub}>Organize canais por assunto</Text></View>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.hubButton} activeOpacity={0.82} onPress={() => { setActiveTab('channels'); setShowHub(false); }}>
+          <View style={styles.hubIcon}><Text style={styles.hubIconText}>▶</Text></View>
+          <View style={{ flex: 1 }}><Text style={styles.hubButtonTitle}>Canais</Text><Text style={styles.hubButtonSub}>Consulte e abra seus canais salvos</Text></View>
+          <Text style={styles.arrow}>›</Text>
+        </TouchableOpacity>
+        <Text style={styles.hubCount}>{channels.length} canais salvos · {groups.length} grupos</Text>
+      </ScrollView> : <ScrollView keyboardShouldPersistTaps="handled">
+        <TouchableOpacity onPress={() => { setShowHub(true); setSelectedGroupId(null); setSelected(null); setPlaying(null); }} style={styles.back}><Text style={styles.backText}>‹  Menu YouTube Pocket</Text></TouchableOpacity>
+        <Text style={styles.title}>{activeTab === 'channels' ? 'Canais' : activeTab === 'feeds' ? 'Feeds' : 'Grupos'}</Text>
         {activeTab === 'channels' ? <>
           <TouchableOpacity style={styles.importButton} onPress={handleImport}><Text style={styles.importText}>＋ Importar inscrições do Google Takeout (CSV)</Text></TouchableOpacity>
           <TextInput value={search} onChangeText={setSearch} placeholder="Buscar canal..." placeholderTextColor={theme.textDim} style={styles.input} />
@@ -332,6 +350,13 @@ export default function NexusPocketTube({ theme }: { theme: MediaTheme }) {
 
 const createStyles = (theme: MediaTheme) => StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.bg },
+  hubContent: { paddingBottom: 24 },
+  hubButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 14, marginBottom: 11 },
+  hubIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  hubIconText: { color: theme.accent, fontSize: 21, fontWeight: '900' },
+  hubButtonTitle: { color: theme.text, fontSize: 14, fontWeight: '900' },
+  hubButtonSub: { color: theme.textDim, fontSize: 10, marginTop: 4 },
+  hubCount: { color: theme.textDim, fontSize: 10, textAlign: 'center', marginTop: 8 },
   title: { color: theme.text, fontSize: 21, fontWeight: '900', marginBottom: 8 },
   subtitle: { color: theme.textDim, fontSize: 12, marginBottom: 16, lineHeight: 18 },
   importButton: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, padding: 14, alignItems: 'center', marginBottom: 14 },
