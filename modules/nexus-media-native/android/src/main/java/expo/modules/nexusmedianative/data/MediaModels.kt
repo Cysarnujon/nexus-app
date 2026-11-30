@@ -5,6 +5,9 @@ package expo.modules.nexusmedianative.data
  */
 enum class MainDestination(val label: String) {
   HOME("Início"),
+  YOUTUBE("YouTube Pocket"),
+  JELLYFIN("Jellyfin"),
+  LIVE_TV("TV ao Vivo"),
   SETTINGS("Configurações"),
 }
 
