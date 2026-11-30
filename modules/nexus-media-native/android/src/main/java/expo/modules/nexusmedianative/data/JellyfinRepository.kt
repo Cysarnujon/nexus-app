@@ -1,6 +1,12 @@
 package expo.modules.nexusmedianative.data
 
 import android.content.Context
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.URI
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -39,14 +45,37 @@ class JellyfinRepository(context: Context) {
   }
 
   private fun normalizeBaseUrl(rawUrl: String): String {
-    val trimmed = rawUrl.trim().trimEnd('/')
-    return if (trimmed.startsWith("http://", ignoreCase = true) ||
-      trimmed.startsWith("https://", ignoreCase = true)
-    ) {
-      trimmed
-    } else {
-      "http://$trimmed"
+    val input = rawUrl.trim().trimEnd('/')
+    require(input.isNotBlank()) { "Informe o endereço IP ou domínio do servidor Jellyfin." }
+
+    val candidate = if (SCHEME_PATTERN.containsMatchIn(input)) input else "http://$input"
+    val parsed = try {
+      URI(candidate)
+    } catch (error: Exception) {
+      throw IllegalArgumentException("Endereço inválido. Informe o IP e, se necessário, a porta do Jellyfin.", error)
     }
+
+    val scheme = parsed.scheme?.lowercase()
+    require(scheme == "http" || scheme == "https") {
+      "Use um endereço HTTP ou HTTPS para o servidor Jellyfin."
+    }
+    val host = parsed.host
+    require(!host.isNullOrBlank()) {
+      "Endereço inválido. Informe somente o IP ou domínio, por exemplo 192.168.1.20."
+    }
+    require(parsed.userInfo == null && parsed.rawQuery == null && parsed.rawFragment == null) {
+      "Informe apenas o endereço base do servidor, sem usuário, senha, consulta ou fragmento."
+    }
+    require(parsed.port == -1 || parsed.port in 1..65535) {
+      "Porta inválida. Informe uma porta entre 1 e 65535."
+    }
+
+    // Jellyfin's default HTTP port is 8096. HTTPS keeps its standard 443 default.
+    val port = if (parsed.port == -1 && scheme == "http") DEFAULT_HTTP_PORT else parsed.port
+    val authorityHost = if (host.contains(':') && !host.startsWith('[')) "[$host]" else host
+    val authority = if (port == -1) authorityHost else "$authorityHost:$port"
+    val basePath = parsed.rawPath.orEmpty().trimEnd('/')
+    return "$scheme://$authority$basePath"
   }
 
   private fun buildApi(serverUrl: String, accessToken: String? = null): ApiClient =
@@ -77,10 +106,31 @@ class JellyfinRepository(context: Context) {
         accessToken = token,
       )
     }.recoverCatching { throwable ->
-      if (throwable is InvalidStatusException && throwable.status == 401) {
-        error("Usuário ou senha incorretos.")
-      }
-      throw throwable
+      throw IllegalStateException(loginErrorMessage(throwable), throwable)
+    }
+  }
+
+  private fun loginErrorMessage(error: Throwable): String {
+    val causes = generateSequence(error) { it.cause }.toList()
+    val status = causes.filterIsInstance<InvalidStatusException>().firstOrNull()?.status
+    if (status == 401) return "Usuário ou senha incorretos."
+    if (status == 404) return "API Jellyfin não encontrada. Confira o IP, a porta e o caminho base do servidor."
+    if (status != null && status >= 500) return "O servidor Jellyfin respondeu com erro HTTP $status. Verifique o servidor."
+
+    return when {
+      causes.any { it is UnknownHostException } ->
+        "Não foi possível localizar o servidor. Confira o IP e se o celular está na rede correta."
+      causes.any { it is ConnectException } ->
+        "Não foi possível abrir conexão com o servidor. Confira a porta Jellyfin (padrão HTTP: 8096), a rede Wi-Fi e o firewall."
+      causes.any { it is SocketTimeoutException } ->
+        "Tempo esgotado ao conectar. Confira se o celular alcança o IP do servidor e se a porta Jellyfin está aberta."
+      causes.any { it is SSLException } ->
+        "Falha na conexão HTTPS. Confira o certificado e o endereço HTTPS do servidor Jellyfin."
+      causes.any { it is SecurityException } ->
+        "O Android bloqueou o acesso à rede. Confira a permissão de internet e a política de HTTP do aplicativo."
+      causes.any { it is IOException } ->
+        "Falha de rede ao conectar ao Jellyfin. Confira o IP, a porta e a conexão do celular à rede local."
+      else -> error.localizedMessage ?: "Falha ao autenticar no Jellyfin. Confira o endereço e tente novamente."
     }
   }
 
@@ -394,5 +444,10 @@ class JellyfinRepository(context: Context) {
     throw cancelled
   } catch (error: Throwable) {
     Result.failure(error)
+  }
+
+  private companion object {
+    const val DEFAULT_HTTP_PORT = 8096
+    val SCHEME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
   }
 }
