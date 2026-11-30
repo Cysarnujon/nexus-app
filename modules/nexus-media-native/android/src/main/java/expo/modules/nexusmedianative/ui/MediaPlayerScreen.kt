@@ -4,10 +4,12 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +78,9 @@ fun MediaPlayerScreen(
   val activity = remember(context) { context.findActivity() }
   var playerError by remember(target.streamUrl) { mutableStateOf<String?>(null) }
   var completionReported by remember(target.streamUrl) { mutableStateOf(false) }
+  var controlsVisible by remember(target.streamUrl) { mutableStateOf(true) }
+  var controlsLocked by remember(target.streamUrl) { mutableStateOf(false) }
+  var playerView by remember(target.streamUrl) { mutableStateOf<PlayerView?>(null) }
   val currentOnProgress by rememberUpdatedState(onProgress)
   val currentOnCompleted by rememberUpdatedState(onCompleted)
   val trackSelector = remember(target.streamUrl) { DefaultTrackSelector(context) }
@@ -170,68 +175,95 @@ fun MediaPlayerScreen(
             ViewGroup.LayoutParams.MATCH_PARENT,
           )
           useController = true
+          controllerShowTimeoutMs = 5_000
+          setControllerVisibilityListener { visibility ->
+            controlsVisible = visibility == View.VISIBLE
+          }
           player = exoPlayer
           keepScreenOn = true
+          playerView = this
+          showController()
         }
       },
       update = { view ->
         if (view.player !== exoPlayer) {
           view.player = exoPlayer
         }
+        view.controllerShowTimeoutMs = 5_000
       },
     )
 
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .statusBarsPadding()
-        .background(Color.Black.copy(alpha = 0.55f))
-        .padding(horizontal = 8.dp, vertical = 6.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      IconButton(onClick = onClose) {
-        Icon(
-          imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-          contentDescription = "Fechar player",
-          tint = Color.White,
-        )
-      }
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = target.title,
-          color = Color.White,
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.Bold,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        if (target.subtitle.isNotBlank()) {
-          Text(
-            text = target.subtitle,
-            color = Color.White.copy(alpha = 0.78f),
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
+    if (controlsLocked) {
+      Box(
+        modifier = Modifier.fillMaxSize().clickable { },
+      )
+    }
+
+    if (controlsVisible || controlsLocked) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .statusBarsPadding()
+          .background(Color.Black.copy(alpha = 0.55f))
+          .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        if (controlsVisible) {
+          IconButton(onClick = onClose) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+              contentDescription = "Fechar player",
+              tint = Color.White,
+            )
+          }
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = target.title,
+              color = Color.White,
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            if (target.subtitle.isNotBlank()) {
+              Text(
+                text = target.subtitle,
+                color = Color.White.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+          IconButton(onClick = {
+            TrackSelectionDialogBuilder(context, "Áudio", exoPlayer, C.TRACK_TYPE_AUDIO).build().show()
+          }) {
+            Icon(Icons.Default.Audiotrack, contentDescription = "Selecionar áudio", tint = Color.White)
+          }
+          IconButton(onClick = {
+            TrackSelectionDialogBuilder(context, "Legendas", exoPlayer, C.TRACK_TYPE_TEXT)
+              .setShowDisableOption(true)
+              .build()
+              .show()
+          }) {
+            Icon(Icons.Default.Subtitles, contentDescription = "Selecionar legendas", tint = Color.White)
+          }
+          if (showNextEpisode) {
+            IconButton(onClick = onNextEpisode) {
+              Icon(Icons.Default.SkipNext, contentDescription = "Próximo episódio", tint = Color.White)
+            }
+          }
         }
-      }
-      IconButton(onClick = {
-        TrackSelectionDialogBuilder(context, "Áudio", exoPlayer, C.TRACK_TYPE_AUDIO).build().show()
-      }) {
-        Icon(Icons.Default.Audiotrack, contentDescription = "Selecionar áudio", tint = Color.White)
-      }
-      IconButton(onClick = {
-        TrackSelectionDialogBuilder(context, "Legendas", exoPlayer, C.TRACK_TYPE_TEXT)
-          .setShowDisableOption(true)
-          .build()
-          .show()
-      }) {
-        Icon(Icons.Default.Subtitles, contentDescription = "Selecionar legendas", tint = Color.White)
-      }
-      if (showNextEpisode) {
-        IconButton(onClick = onNextEpisode) {
-          Icon(Icons.Default.SkipNext, contentDescription = "Próximo episódio", tint = Color.White)
+        PlayerLockButton(locked = controlsLocked) {
+          controlsLocked = !controlsLocked
+          if (controlsLocked) {
+            playerView?.hideController()
+            controlsVisible = false
+          } else {
+            playerView?.showController()
+            controlsVisible = true
+          }
         }
       }
     }
