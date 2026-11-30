@@ -208,12 +208,12 @@ fun YouTubePocketScreen(
   addVideo?.let { video ->
     GroupPickerDialog("Adicionar vídeo a grupos", state.youtubeGroups,
       state.youtubeGroups.filter { group -> group.videos.any { it.videoId == video.videoId } }.map { it.id }.toSet(),
-      onDismiss = { addVideo = null }, onSelect = { group -> onAddVideoToGroup(group.id, video) })
+      onDismiss = { addVideo = null }, onToggle = { group, checked -> if (checked) onAddVideoToGroup(group.id, video) else onRemoveVideoFromGroup(group.id, video.videoId) })
   }
   addChannel?.let { channel ->
     GroupPickerDialog("Adicionar canal a grupos", state.youtubeGroups,
       state.youtubeGroups.filter { channel.channelId in it.channelIds }.map { it.id }.toSet(),
-      onDismiss = { addChannel = null }, onSelect = { group -> onAddChannelToGroup(group.id, channel) })
+      onDismiss = { addChannel = null }, onToggle = { group, checked -> if (checked) onAddChannelToGroup(group.id, channel) else onRemoveChannelFromGroup(group.id, channel.channelId) })
   }
 }
 
@@ -230,7 +230,7 @@ private fun GroupNameDialog(title: String, initialValue: String, confirmLabel: S
 }
 
 @Composable
-private fun GroupPickerDialog(title: String, groups: List<YouTubePocketGroup>, selectedIds: Set<String>, onDismiss: () -> Unit, onSelect: (YouTubePocketGroup) -> Unit) {
+private fun GroupPickerDialog(title: String, groups: List<YouTubePocketGroup>, selectedIds: Set<String>, onDismiss: () -> Unit, onToggle: (YouTubePocketGroup, Boolean) -> Unit) {
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title) },
@@ -238,7 +238,7 @@ private fun GroupPickerDialog(title: String, groups: List<YouTubePocketGroup>, s
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         groups.forEach { group ->
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = group.id in selectedIds, onCheckedChange = { onSelect(group) })
+            Checkbox(checked = group.id in selectedIds, onCheckedChange = { checked -> onToggle(group, checked) })
             Text(group.name)
           }
         }
