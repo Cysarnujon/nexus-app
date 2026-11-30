@@ -82,6 +82,44 @@ class MediaStorage(context: Context) {
     prefs.edit().putString(KEY_YT_CHANNELS, array.toString()).apply()
   }
 
+
+  fun loadYouTubeGroups(): List<YouTubePocketGroup> {
+    val raw = prefs.getString(KEY_YT_GROUPS, "").orEmpty()
+    if (raw.isBlank()) return emptyList()
+    return runCatching {
+      val array = JSONArray(raw)
+      buildList {
+        for (i in 0 until array.length()) {
+          val obj = array.optJSONObject(i) ?: continue
+          val id = obj.optString("id").trim()
+          val name = obj.optString("name").trim()
+          if (id.isBlank() || name.isBlank()) continue
+          val videos = obj.optJSONArray("videoIds")?.let { list ->
+            buildList { for (j in 0 until list.length()) add(list.optString(j)) }
+          }.orEmpty()
+          val channels = obj.optJSONArray("channelIds")?.let { list ->
+            buildList { for (j in 0 until list.length()) add(list.optString(j)) }
+          }.orEmpty()
+          add(YouTubePocketGroup(id, name, videos, channels))
+        }
+      }
+    }.getOrDefault(emptyList())
+  }
+
+  fun saveYouTubeGroups(groups: List<YouTubePocketGroup>) {
+    val array = JSONArray()
+    groups.forEach { group ->
+      array.put(
+        JSONObject()
+          .put("id", group.id)
+          .put("name", group.name)
+          .put("videoIds", JSONArray(group.videoIds))
+          .put("channelIds", JSONArray(group.channelIds))
+      )
+    }
+    prefs.edit().putString(KEY_YT_GROUPS, array.toString()).apply()
+  }
+
   private companion object {
     const val PREFS_NAME = "nexus_media_native_prefs"
     const val KEY_JF_URL = "jellyfin_url"
@@ -92,5 +130,6 @@ class MediaStorage(context: Context) {
     const val KEY_M3U_RAW = "m3u_raw"
     const val KEY_M3U_FAVORITES = "m3u_favorites"
     const val KEY_YT_CHANNELS = "youtube_channels_json"
+    const val KEY_YT_GROUPS = "youtube_groups_json"
   }
 }
