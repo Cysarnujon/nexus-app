@@ -64,7 +64,10 @@ fun MediaNavigationDrawerContent(
     ).forEach { item ->
       NavigationDrawerItem(
         label = { Text(item.label) },
-        selected = destination == MainDestination.HOME && section == item,
+        selected = when (item) {
+          MediaHubSection.HOME -> destination == MainDestination.HOME
+          else -> destination == MainDestination.JELLYFIN && section == item
+        },
         onClick = { onSelectSection(item) },
         modifier = Modifier.padding(horizontal = 12.dp),
       )
@@ -88,7 +91,7 @@ fun MediaNavigationDrawerContent(
       Column {
         NavigationDrawerItem(
           label = { Text("Assistir") },
-          selected = destination == MainDestination.HOME && section == MediaHubSection.YOUTUBE,
+          selected = destination == MainDestination.YOUTUBE,
           onClick = { onSelectSection(MediaHubSection.YOUTUBE) },
           modifier = Modifier.padding(start = 28.dp, end = 12.dp),
         )
