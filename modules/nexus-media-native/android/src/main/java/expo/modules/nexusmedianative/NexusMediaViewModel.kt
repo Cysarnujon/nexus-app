@@ -743,6 +743,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     if (_uiState.value.activeM3uSourceId == sourceId) {
       val next = remaining.firstOrNull()
       if (next != null) {
+        _uiState.update { it.copy(m3uSources = remaining, activeM3uSourceId = "") }
         activateM3uSource(next.id)
       } else {
         storage.saveActiveM3uSourceId("")
@@ -798,6 +799,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
       it.copy(
         m3uLoading = false,
         m3uError = if (channels.isEmpty()) "Nenhum canal encontrado no M3U." else null,
+        m3uUrl = sourceUrl ?: it.m3uUrl,
         m3uChannels = channels,
         m3uSources = if (sourceUrl != null) _uiState.value.m3uSources.filterNot { it.id == sourceUrl.hashCode().toString() } + M3uPlaylistSource(
           id = sourceUrl.hashCode().toString(),
