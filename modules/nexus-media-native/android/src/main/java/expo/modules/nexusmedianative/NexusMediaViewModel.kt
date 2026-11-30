@@ -120,11 +120,18 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   }
 
   fun selectDestination(destination: MainDestination) {
-    if (destination == MainDestination.HOME) {
-      selectMediaSection(MediaHubSection.HOME)
-      return
+    when (destination) {
+      MainDestination.HOME -> selectMediaSection(MediaHubSection.HOME)
+      MainDestination.YOUTUBE -> _uiState.update {
+        it.copy(destination = MainDestination.YOUTUBE, mediaSection = MediaHubSection.YOUTUBE, statusBanner = null)
+      }
+      MainDestination.JELLYFIN -> {
+        val currentSection = _uiState.value.mediaSection
+        selectMediaSection(currentSection.takeIf { it.catalogKind != null } ?: MediaHubSection.MOVIES)
+      }
+      MainDestination.LIVE_TV,
+      MainDestination.SETTINGS -> _uiState.update { it.copy(destination = destination, statusBanner = null) }
     }
-    _uiState.update { it.copy(destination = destination, statusBanner = null) }
   }
 
   fun selectMediaSection(section: MediaHubSection) {
@@ -141,7 +148,11 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
       ?.let(jellyfinCatalogCache::get).orEmpty()
     _uiState.update {
       it.copy(
-        destination = MainDestination.HOME,
+        destination = when (section) {
+          MediaHubSection.HOME -> MainDestination.HOME
+          MediaHubSection.YOUTUBE -> MainDestination.YOUTUBE
+          else -> MainDestination.JELLYFIN
+        },
         mediaSection = section,
         jellyfinCatalogItems = cachedItems,
         jellyfinCatalogRawItems = cachedRawItems,
@@ -166,7 +177,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     catalogSearchJob?.cancel()
     _uiState.update {
       it.copy(
-        destination = MainDestination.HOME,
+        destination = MainDestination.JELLYFIN,
         mediaSection = MediaHubSection.SEARCH,
         catalogSearchQuery = query,
         catalogGenreFilter = null,
