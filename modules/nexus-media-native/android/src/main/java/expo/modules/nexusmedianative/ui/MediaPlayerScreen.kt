@@ -176,9 +176,11 @@ fun MediaPlayerScreen(
           )
           useController = true
           controllerShowTimeoutMs = 5_000
-          setControllerVisibilityListener { visibility ->
-            controlsVisible = visibility == View.VISIBLE
-          }
+          setControllerVisibilityListener(
+             PlayerView.ControllerVisibilityListener { visibility: Int ->
+               controlsVisible = visibility == View.VISIBLE
+             }
+           )
           player = exoPlayer
           keepScreenOn = true
           playerView = this
