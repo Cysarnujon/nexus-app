@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -25,8 +25,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,26 +62,30 @@ fun JellyfinCatalogScreen(
         val layout = listState.layoutInfo
         layout.visibleItemsInfo.lastOrNull()?.index to layout.totalItemsCount
       }.collectLatest { (lastVisible, total) ->
-        if (lastVisible != null && lastVisible >= total - 4 && state.catalogHasMore && !state.jellyfinCatalogLoading) {
+        if (lastVisible != null && lastVisible >= total - 3 && state.catalogHasMore && !state.jellyfinCatalogLoading) {
           onLoadMore()
         }
       }
     }
   }
+
   LazyColumn(
     state = listState,
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     item {
-      OutlinedTextField(
-        value = state.catalogSearchQuery,
-        onValueChange = onSearchQueryChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        label = { Text("Pesquisar no Jellyfin") },
-      )
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(section.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        OutlinedTextField(
+          value = state.catalogSearchQuery,
+          onValueChange = onSearchQueryChange,
+          modifier = Modifier.fillMaxWidth(),
+          singleLine = true,
+          label = { Text("Pesquisar no Jellyfin") },
+        )
+      }
     }
 
     if (state.catalogAvailableGenres.isNotEmpty()) {
@@ -91,7 +95,7 @@ fun JellyfinCatalogScreen(
             FilterChip(
               selected = state.catalogGenreFilter == null,
               onClick = { onGenreSelect(null) },
-              label = { Text("Todos os gêneros") },
+              label = { Text("Todos") },
             )
           }
           items(state.catalogAvailableGenres) { genre ->
@@ -106,14 +110,24 @@ fun JellyfinCatalogScreen(
     }
 
     item {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
+      Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
-          Text(section.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
           Text(
-            "Catálogo da sua biblioteca Jellyfin",
+            when (section) {
+              MediaHubSection.MOVIES -> "Filmes"
+              MediaHubSection.SERIES -> "Séries"
+              MediaHubSection.ANIME -> "Animes"
+              MediaHubSection.TELENOVELAS -> "Novelas"
+              MediaHubSection.MY_LIST -> "Minha lista"
+              MediaHubSection.HISTORY -> "Histórico"
+              else -> section.label
+            },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+          )
+          Text(
+            if (state.jellyfinCatalogItems.isEmpty()) "Sua biblioteca Jellyfin"
+            else "\${state.jellyfinCatalogItems.size} itens carregados",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -131,7 +145,7 @@ fun JellyfinCatalogScreen(
     if (!state.jellyfinConfig.isConnected) {
       item {
         EmptySourceCard(
-          message = "Conecte seu servidor Jellyfin para navegar por ${section.label.lowercase()}.",
+          message = "Conecte seu servidor Jellyfin para navegar por \${section.label.lowercase()}.",
           actionLabel = "Configurar Jellyfin",
           onAction = onOpenSettings,
         )
@@ -150,39 +164,56 @@ fun JellyfinCatalogScreen(
       if (!state.jellyfinCatalogLoading && state.jellyfinCatalogItems.isEmpty() && state.jellyfinCatalogError == null) {
         item {
           EmptySourceCard(
-            message = if (state.catalogHasMore) "Ainda procurando itens nesta categoria." else "Nenhum item encontrado em ${section.label.lowercase()}.",
+            message = if (state.catalogHasMore) "Ainda procurando itens nesta categoria." else "Nenhum item encontrado em \${section.label.lowercase()}.",
             actionLabel = if (state.catalogHasMore) "Buscar mais" else "Atualizar",
             onAction = if (state.catalogHasMore) onLoadMore else onRefresh,
           )
         }
       }
-      items(state.jellyfinCatalogItems, key = { it.id }) { item ->
-        CatalogItemCard(item = item, onClick = { onSelectItem(item) })
+
+      items(state.jellyfinCatalogItems.chunked(3)) { rowItems ->
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(9.dp),
+          verticalAlignment = Alignment.Top,
+        ) {
+          rowItems.forEach { media ->
+            JellyfinPosterCard(
+              item = media,
+              modifier = Modifier.weight(1f),
+              onClick = { onSelectItem(media) },
+            )
+          }
+          repeat(3 - rowItems.size) { Spacer(modifier = Modifier.weight(1f)) }
+        }
       }
+
       if (state.jellyfinCatalogLoading && state.jellyfinCatalogItems.isNotEmpty()) {
-        item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+        item {
+          Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+          }
+        }
       }
     }
   }
 }
 
 @Composable
-private fun CatalogItemCard(item: JellyfinMediaItem, onClick: () -> Unit) {
+private fun JellyfinPosterCard(
+  item: JellyfinMediaItem,
+  modifier: Modifier = Modifier,
+  onClick: () -> Unit,
+) {
   Card(
     onClick = onClick,
-    shape = RoundedCornerShape(14.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+    modifier = modifier,
+    shape = RoundedCornerShape(10.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
   ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(10.dp),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
       Box(
-        modifier = Modifier
-          .width(82.dp)
-          .height(116.dp)
-          .clip(RoundedCornerShape(10.dp)),
+        modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center,
       ) {
         if (!item.imageUrl.isNullOrBlank()) {
@@ -193,21 +224,25 @@ private fun CatalogItemCard(item: JellyfinMediaItem, onClick: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
           )
         } else {
-          Icon(Icons.Default.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+          Icon(Icons.Default.Movie, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(34.dp))
         }
       }
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (item.genres.isNotEmpty()) {
-          Text(item.genres.take(3).joinToString(" • "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Default.Movie, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-          Spacer(Modifier.width(4.dp))
-          Text("Abrir", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        }
-      }
+      Text(
+        item.title,
+        modifier = Modifier.padding(horizontal = 3.dp),
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        item.productionYear?.toString() ?: item.kindLabel,
+        modifier = Modifier.padding(horizontal = 3.dp).padding(bottom = 4.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }
