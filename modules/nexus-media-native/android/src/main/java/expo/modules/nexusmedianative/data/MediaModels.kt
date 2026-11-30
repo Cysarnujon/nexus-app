@@ -130,6 +130,15 @@ data class YouTubeVideo(
   val watchUrl: String,
 )
 
+
+/** User-created YouTube Pocket groups; videos and channels can belong to multiple groups. */
+data class YouTubePocketGroup(
+  val id: String,
+  val name: String,
+  val videoIds: List<String> = emptyList(),
+  val channelIds: List<String> = emptyList(),
+)
+
 /**
  * Active playback target passed to the full-screen Media3 player overlay.
  */
