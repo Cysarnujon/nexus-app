@@ -107,6 +107,13 @@ data class M3uChannel(
   val isFavorite: Boolean = false,
 )
 
+/** A saved remote M3U playlist source. */
+data class M3uPlaylistSource(
+  val id: String,
+  val name: String,
+  val url: String,
+)
+
 /**
  * Subscribed YouTube channel extracted from an imported CSV file.
  */
