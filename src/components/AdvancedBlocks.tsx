@@ -33,7 +33,7 @@ interface AdvancedBlockProps {
 
 const CHART_COLORS = ['#6366F1', '#000000', '#34D399', '#F59E0B', '#000000', '#F43F5E'];
 
-export default function AdvancedBlockView({
+function AdvancedBlockView({
   block,
   allBlocks,
   isPreviewMode,
@@ -1185,3 +1185,13 @@ const styles = StyleSheet.create({
     padding: 10,
   },
 });
+
+function areAdvancedBlockPropsEqual(previous: AdvancedBlockProps, next: AdvancedBlockProps): boolean {
+  return previous.block === next.block &&
+    (previous.block.type !== 'toc' || previous.allBlocks === next.allBlocks) &&
+    previous.isPreviewMode === next.isPreviewMode &&
+    previous.isFocused === next.isFocused &&
+    previous.theme === next.theme;
+}
+
+export default React.memo(AdvancedBlockView, areAdvancedBlockPropsEqual);
