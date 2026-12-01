@@ -74,6 +74,7 @@ export interface MindMapNode {
   attachmentMimeType?: string;
   tableData?: string[][];
   chartData?: MindMapChartItem[];
+  chartType?: 'bar' | 'progress' | 'list';
   url?: string;
   connLabel?: string;
 }

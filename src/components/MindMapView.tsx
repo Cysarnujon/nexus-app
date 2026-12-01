@@ -2057,6 +2057,13 @@ export default function MindMapView({
                 <TouchableOpacity onPress={() => setDraftNode((d) => d ? { ...d, tableData: undefined } : null)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, alignItems: 'center' }]}><Text style={{ color: theme.text, fontWeight: '700', fontSize: 12 }}>Limpar</Text></TouchableOpacity>
               </View>
               <Text style={[styles.fieldLbl, { color: theme.textDim }]}>DADOS PARA GRÁFICO</Text>
+              <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
+                {([['bar', 'Barras'], ['progress', 'Progresso'], ['list', 'Lista']] as const).map(([chartType, label]) => (
+                  <TouchableOpacity key={chartType} onPress={() => setDraftNode((d) => d ? { ...d, chartType } : null)} style={{ flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center', backgroundColor: (draftNode?.chartType ?? 'bar') === chartType ? theme.accent : theme.surfaceAlt }}>
+                    <Text style={{ color: (draftNode?.chartType ?? 'bar') === chartType ? '#FFF' : theme.text, fontSize: 11, fontWeight: '700' }}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
               {(draftNode?.chartData ?? []).map((item, index) => (
                 <View key={item.id} style={{ flexDirection: 'row', gap: 6, marginBottom: 6, alignItems: 'center' }}>
                   <TextInput value={item.label} onChangeText={(label) => setDraftNode((d) => d ? { ...d, chartData: (d.chartData ?? []).map((entry, i) => i === index ? { ...entry, label } : entry) } : null)} placeholder="Categoria" placeholderTextColor={theme.textDim} style={[styles.input, { flex: 1, marginBottom: 0, backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]} />
@@ -2715,11 +2722,20 @@ export default function MindMapView({
             <ScrollView>
               {!!previewNode?.tableData?.length && <View style={{ marginBottom: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 8, overflow: 'hidden' }}>{previewNode.tableData.map((row, rowIndex) => <View key={`preview-table-${rowIndex}`} style={{ flexDirection: 'row', borderBottomWidth: rowIndex === previewNode.tableData!.length - 1 ? 0 : 1, borderColor: theme.border }}>{row.map((cell, colIndex) => <Text key={`preview-cell-${rowIndex}-${colIndex}`} style={{ flex: 1, padding: 8, color: theme.text, fontWeight: rowIndex === 0 ? '800' : '400', backgroundColor: rowIndex === 0 ? theme.surfaceAlt : theme.surface }}>{cell || '—'}</Text>)}</View>)}</View>}
               {!!previewNode?.chartData?.length && <View style={{ marginBottom: 12, padding: 10, backgroundColor: theme.surfaceAlt, borderRadius: 8 }}>
-                <Text style={{ color: theme.text, fontWeight: '800', marginBottom: 8 }}>📊 Dados do gráfico</Text>
-                {previewNode.chartData.map((item) => { const maxValue = Math.max(1, ...previewNode.chartData!.map((entry) => Math.max(0, entry.value))); return <View key={item.id} style={{ marginBottom: 8 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: theme.text, flex: 1 }}>{item.label}</Text><Text style={{ color: theme.text, fontWeight: '700' }}>{item.value}</Text></View>
-                  <View style={{ height: 7, borderRadius: 5, backgroundColor: theme.border, overflow: 'hidden', marginTop: 4 }}><View style={{ width: `${Math.max(0, item.value) / maxValue * 100}%`, height: 7, backgroundColor: theme.accent, borderRadius: 5 }} /></View>
-                </View>; })}
+                <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '800', marginBottom: 10 }}>{(previewNode.chartType ?? 'bar') === 'bar' ? 'GRÁFICO DE BARRAS' : previewNode.chartType === 'progress' ? 'INDICADORES DE PROGRESSO' : 'DADOS EM LISTA'}</Text>
+                {previewNode.chartData.map((item) => {
+                  const maxValue = Math.max(1, ...previewNode.chartData!.map((entry) => Math.max(0, entry.value)));
+                  const percentage = Math.max(0, Math.min(100, item.value / maxValue * 100));
+                  return <View key={item.id} style={{ marginBottom: 9 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <Text style={{ color: theme.text, fontSize: 12, flex: 1 }}>{item.label}</Text>
+                      <Text style={{ color: theme.text, fontSize: 12, fontWeight: '800' }}>{item.value}{previewNode.chartType === 'progress' ? '%' : ''}</Text>
+                    </View>
+                    {previewNode.chartType !== 'list' && <View style={{ height: previewNode.chartType === 'progress' ? 12 : 18, borderRadius: 6, backgroundColor: theme.border, overflow: 'hidden' }}>
+                      <View style={{ width: percentage + '%', height: '100%', backgroundColor: theme.accent, borderRadius: 6 }} />
+                    </View>}
+                  </View>;
+                })}
               </View>}
               {!!previewNode?.notes && <Text style={{ color: theme.text, fontSize: 14, lineHeight: 21, marginBottom: 12 }}>{previewNode.notes}</Text>}
               {!!previewNode?.imageUri && <Image source={{ uri: previewNode.imageUri }} style={{ width: '100%', height: 180, borderRadius: 10, marginBottom: 12 }} resizeMode="contain" />}
@@ -2727,7 +2743,12 @@ export default function MindMapView({
               {!!previewNode?.audioUri && <NodeAudioPlayer uri={previewNode.audioUri} theme={theme} />}
               {(previewNode?.todos ?? []).map((todo) => <Text key={todo.id} style={{ color: theme.text, paddingVertical: 4 }}>{todo.done ? '☑' : '☐'} {todo.text}</Text>)}
               {!!previewNode?.attachmentUri && <TouchableOpacity onPress={async () => { try { await shareLocalFile(previewNode.attachmentUri!, previewNode.attachmentMimeType); } catch (err) { Alert.alert('Erro ao abrir arquivo', String(err)); } }} style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt, marginTop: 10 }]}><Text style={{ color: theme.accent, fontWeight: '700' }}>📎 Abrir arquivo: {previewNode.attachmentName || 'Anexo'}</Text></TouchableOpacity>}
-               {!!previewNode?.url && <TouchableOpacity onPress={() => Linking.openURL(previewNode.url!)} style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt, marginTop: 10 }]}><Text style={{ color: theme.accent, fontWeight: '700' }}>🔗 Abrir link associado</Text></TouchableOpacity>}
+               {!!previewNode?.url && <View style={{ backgroundColor: theme.surfaceAlt, borderColor: theme.border, borderWidth: 1, borderRadius: 10, padding: 12, marginTop: 10 }}>
+                 <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '800', marginBottom: 5 }}>PRÉVIA DO LINK</Text>
+                 <Text numberOfLines={2} style={{ color: theme.text, fontWeight: '800', fontSize: 13, marginBottom: 4 }}>{previewNode.title || 'Link associado'}</Text>
+                 <Text numberOfLines={2} style={{ color: theme.accent, fontSize: 12 }}>{previewNode.url}</Text>
+                 <TouchableOpacity onPress={() => Linking.openURL(previewNode.url!.startsWith('http://') || previewNode.url!.startsWith('https://') ? previewNode.url! : 'https://' + previewNode.url!)} style={[styles.menuBtn, { backgroundColor: theme.accent, marginTop: 10, marginBottom: 0 }]}><Text style={{ color: '#FFF', fontWeight: '800', textAlign: 'center' }}>↗ Abrir página no navegador</Text></TouchableOpacity>
+               </View>}
               {!previewNode?.notes && !previewNode?.tableData?.length && !previewNode?.chartData?.length && !previewNode?.imageUri && !previewNode?.audioUri && !previewNode?.videoUri && !previewNode?.attachmentUri && !(previewNode?.todos?.length) && !previewNode?.url && <Text style={{ color: theme.textDim }}>Este tópico ainda não possui conteúdo adicional.</Text>}
             </ScrollView>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
