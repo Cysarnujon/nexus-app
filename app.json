@@ -29,6 +29,7 @@
       ],
       "expo-video",
       "./plugins/with-android-network-security"
-    ]
+    ],
+    "scheme": "nexus"
   }
 }
