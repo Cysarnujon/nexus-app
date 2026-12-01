@@ -64,6 +64,78 @@ function VideoPlayerBox({ uri }: { uri: string }) {
   );
 }
 
+function AudioRecorderControls({
+  blockId,
+  theme,
+  onUpdateBlock,
+  onPickAudio,
+}: {
+  blockId: string;
+  theme: EditorTheme;
+  onUpdateBlock: MediaBlockProps['onUpdateBlock'];
+  onPickAudio: () => void;
+}) {
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(audioRecorder);
+
+  const startVoiceRecord = async () => {
+    try {
+      const perm = await AudioModule.requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Permissão necessária', 'Autorize o acesso ao microfone para gravar áudio.');
+        return;
+      }
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+    } catch (err) {
+      Alert.alert('Erro ao gravar', String(err));
+    }
+  };
+
+  const stopVoiceRecord = async () => {
+    try {
+      await audioRecorder.stop();
+      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+      const recordedUri = audioRecorder.uri;
+      if (recordedUri) {
+        const savedUri = await persistMediaFile(recordedUri, 'nota_voz.m4a');
+        onUpdateBlock(blockId, { mediaUri: savedUri, mediaName: 'Nota de Voz' }, true);
+      }
+    } catch (err) {
+      Alert.alert('Erro ao finalizar gravação', String(err));
+    }
+  };
+
+  return (
+    <View style={[styles.actionsRow, { marginTop: 8 }]}>
+      {recorderState.isRecording ? (
+        <TouchableOpacity
+          style={[styles.actionBtn, { backgroundColor: '#000000' }]}
+          onPress={stopVoiceRecord}
+        >
+          <Text style={[styles.actionText, { color: '#FFF' }]}>
+            ■ Parar ({formatSeconds((recorderState.durationMillis ?? 0) / 1000)})
+          </Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          style={[styles.actionBtn, { backgroundColor: theme.accent }]}
+          onPress={startVoiceRecord}
+        >
+          <Text style={[styles.actionText, { color: '#FFF' }]}>● Gravar Voz</Text>
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity
+        style={[styles.actionBtn, { backgroundColor: theme.surfaceAlt }]}
+        onPress={onPickAudio}
+      >
+        <Text style={[styles.actionText, { color: theme.text }]}>🎵 Arquivo Áudio</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 function AudioPlayerBox({
   uri,
   theme,
@@ -140,8 +212,6 @@ export default function MediaBlockView({
   onUpdateBlock,
 }: MediaBlockProps) {
   const [fullscreenUri, setFullscreenUri] = useState<string | null>(null);
-  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const recorderState = useAudioRecorderState(audioRecorder);
 
   const focusBorder = isFocused
     ? { borderWidth: 1.5, borderColor: theme.accent }
@@ -297,51 +367,6 @@ export default function MediaBlockView({
       }
     } catch (err) {
       Alert.alert('Erro ao anexar arquivo', String(err));
-    }
-  };
-
-  const startVoiceRecord = async () => {
-    try {
-      const perm = await AudioModule.requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert(
-          'Permissão necessária',
-          'Autorize o acesso ao microfone para gravar áudio.'
-        );
-        return;
-      }
-      await setAudioModeAsync({
-        playsInSilentMode: true,
-        allowsRecording: true,
-      });
-      await audioRecorder.prepareToRecordAsync();
-      audioRecorder.record();
-    } catch (err) {
-      Alert.alert('Erro ao gravar', String(err));
-    }
-  };
-
-  const stopVoiceRecord = async () => {
-    try {
-      await audioRecorder.stop();
-      await setAudioModeAsync({
-        playsInSilentMode: true,
-        allowsRecording: false,
-      });
-      const recordedUri = audioRecorder.uri;
-      if (recordedUri) {
-        const savedUri = await persistMediaFile(recordedUri, 'nota_voz.m4a');
-        onUpdateBlock(
-          block.id,
-          {
-            mediaUri: savedUri,
-            mediaName: 'Nota de Voz',
-          },
-          true
-        );
-      }
-    } catch (err) {
-      Alert.alert('Erro ao finalizar gravação', String(err));
     }
   };
 
@@ -587,36 +612,12 @@ export default function MediaBlockView({
         )}
 
         {!isPreviewMode && (
-          <View style={[styles.actionsRow, { marginTop: 8 }]}>
-            {recorderState.isRecording ? (
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: '#000000' }]}
-                onPress={stopVoiceRecord}
-              >
-                <Text style={[styles.actionText, { color: '#FFF' }]}>
-                  ■ Parar ({formatSeconds((recorderState.durationMillis ?? 0) / 1000)})
-                </Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={[styles.actionBtn, { backgroundColor: theme.accent }]}
-                onPress={startVoiceRecord}
-              >
-                <Text style={[styles.actionText, { color: '#FFF' }]}>
-                  ● Gravar Voz
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: theme.surfaceAlt }]}
-              onPress={() => pickDocument('audio/*')}
-            >
-              <Text style={[styles.actionText, { color: theme.text }]}>
-                🎵 Arquivo Áudio
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <AudioRecorderControls
+            blockId={block.id}
+            theme={theme}
+            onUpdateBlock={onUpdateBlock}
+            onPickAudio={() => pickDocument('audio/*')}
+          />
         )}
 
         {!isPreviewMode && (
