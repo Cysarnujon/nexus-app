@@ -27,6 +27,7 @@ interface ProductivityHubViewProps {
   courses: CourseItem[];
   lessons: CourseLessonItem[];
   theme: EditorTheme;
+  geminiApiKey: string;
   onBackHome: () => void;
   onOpenDrawer: () => void;
   onGoToTasks: () => void;
@@ -42,6 +43,7 @@ export default function ProductivityHubView({
   courses,
   lessons,
   theme,
+  geminiApiKey,
   onBackHome,
   onOpenDrawer,
   onGoToTasks,
@@ -147,6 +149,7 @@ export default function ProductivityHubView({
           courses={courses}
           lessons={lessons}
           theme={theme}
+          geminiApiKey={geminiApiKey}
           onOpenInBrowser={onOpenInBrowser}
           onExportToSpaces={onExportToSpaces}
         />

@@ -60,6 +60,7 @@ import {
 
 interface MindMapViewProps {
   theme: EditorTheme;
+  geminiApiKey: string;
   onOpenInBrowser?: (url: string, title: string) => void;
   onExportToSpaces: (title: string, serializedContent: string) => void;
 }
@@ -139,6 +140,7 @@ function NodeVideoPlayer({ uri }: { uri: string }) {
 
 export default function MindMapView({
   theme,
+  geminiApiKey,
   onOpenInBrowser,
   onExportToSpaces,
 }: MindMapViewProps) {
@@ -201,6 +203,7 @@ export default function MindMapView({
   const [previewNodeId, setPreviewNodeId] = useState<string | null>(null);
   const [newTodoText, setNewTodoText] = useState('');
   const [aiTopicInput, setAiTopicInput] = useState('');
+  const [aiGenerating, setAiGenerating] = useState(false);
   const [importMarkdownText, setImportMarkdownText] = useState('');
 
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -752,51 +755,88 @@ export default function MindMapView({
     );
   };
 
-  const generateSmartMapFromTopic = () => {
+  const generateSmartMapFromTopic = async (mode: 'new' | 'expand' = 'new') => {
     const topic = aiTopicInput.trim();
-    if (!topic) return;
-    const th = MAP_THEMES[activeDoc.theme];
-    const rootId = makeId('mm');
-    const c1 = makeId('mm');
-    const c2 = makeId('mm');
-    const c3 = makeId('mm');
-    const c4 = makeId('mm');
-
-    const newNodes: MindMapNode[] = [
-      { id: rootId, parentId: null, title: topic, emoji: '🧠', shape: 'ellipse', fillColor: th.rootFill, textColor: '#FFF', bold: true, fontSize: 15, x: 0, y: 0 },
-      { id: c1, parentId: rootId, title: 'Fundamentos', emoji: '📚', shape: 'rounded', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
-      { id: makeId('mm'), parentId: c1, title: `O que é ${topic}`, shape: 'underline', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
-      { id: makeId('mm'), parentId: c1, title: 'Por que importa', shape: 'underline', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
-      { id: c2, parentId: rootId, title: 'Estratégia & Passos', emoji: '🎯', shape: 'rounded', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
-      { id: makeId('mm'), parentId: c2, title: 'Passo 1: Planejar', shape: 'rounded', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
-      { id: makeId('mm'), parentId: c2, title: 'Passo 2: Executar', shape: 'rounded', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
-      { id: c3, parentId: rootId, title: 'Ferramentas & Recursos', emoji: '🧰', shape: 'rounded', fillColor: th.branchColors[2], textColor: '#FFF', x: 0, y: 0 },
-      { id: c4, parentId: rootId, title: 'Desafios & Soluções', emoji: '⚡', shape: 'diamond', fillColor: th.branchColors[3], textColor: '#FFF', x: 0, y: 0 },
-    ];
-
-    const newDoc: MindMapDoc = {
-      id: makeId('doc'),
-      title: topic,
-      theme: activeDoc.theme,
-      layout: 'radial',
-      lineStyle: 'curved',
-      nodes: computeAutoLayout(newNodes, 'radial'),
-      updatedAt: Date.now(),
-    };
-    persistDocs([newDoc, ...docs]);
-    setActiveDocId(newDoc.id);
-    setSelectedIds([rootId]);
-    setAiTopicInput('');
-    setAiImportModalVisible(false);
-    setTimeout(
-      () =>
-        webViewRef.current?.injectJavaScript(
-          'window.resetView && window.resetView(); true;'
-        ),
-      120
-    );
+    if (mode === 'new' && !topic) return;
+    if (!geminiApiKey.trim()) {
+      Alert.alert('Configure o Gemini', 'Adicione sua chave de API em Configurações > IA para gerar mapas com inteligência artificial.');
+      return;
+    }
+    if (mode === 'expand' && !selectedNode) {
+      Alert.alert('Selecione um tópico', 'Escolha primeiro o tópico que deseja expandir.');
+      return;
+    }
+    const targetTopic = mode === 'expand' ? selectedNode!.title : topic;
+    setAiGenerating(true);
+    try {
+      const taskPrompt = mode === 'new'
+        ? `Crie um mapa mental didático e bem organizado sobre: ${targetTopic}. Inclua fundamentos, conceitos, etapas, exemplos, ferramentas, aplicações, riscos e próximos passos quando forem pertinentes. Gere entre 12 e 28 tópicos, com 2 a 4 níveis de profundidade, sem repetir ideias.`
+        : `Expanda o tópico '${targetTopic}' em um mapa de conhecimento útil. Contexto atual do mapa: ${buildOutlineMarkdown().slice(0, 9000)}. Gere entre 8 e 18 novos subtópicos, com hierarquia de até 3 níveis, exemplos práticos e conceitos importantes. Não repita os tópicos filhos que já existem.`;
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey.trim())}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Você é especialista em mapas mentais. Responda exclusivamente com JSON válido, sem markdown, no formato {"title":"Título do mapa","nodes":[{"key":"root","parentKey":null,"title":"Tópico principal","emoji":"🧠","notes":"Descrição curta opcional"},{"key":"a","parentKey":"root","title":"Subtópico","emoji":"📚","notes":""}]}. Use chaves únicas e parentKey referenciando uma chave anterior. ${taskPrompt}` }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.35 },
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error?.message || `Falha na API Gemini (HTTP ${response.status}).`);
+      const rawText = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('').trim() ?? '';
+      if (!rawText) throw new Error('O Gemini não retornou conteúdo. Tente novamente.');
+      const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+      const parsed = JSON.parse(cleaned) as { title?: unknown; nodes?: unknown };
+      if (!Array.isArray(parsed.nodes)) throw new Error('A resposta da IA não contém uma lista de tópicos válida.');
+      const rawNodes = parsed.nodes.slice(0, 60) as { key?: unknown; parentKey?: unknown; title?: unknown; emoji?: unknown; notes?: unknown }[];
+      const validItems = rawNodes.filter((item) => item && typeof item.title === 'string' && item.title.trim());
+      if (validItems.length < 2) throw new Error('A IA retornou poucos tópicos. Tente reformular o tema.');
+      const th = MAP_THEMES[activeDoc.theme];
+      if (mode === 'new') {
+        const rootId = makeId('mm');
+        const idsByKey = new Map<string, string>();
+        const generated: MindMapNode[] = [];
+        const first = validItems[0];
+        const rootTitle = (typeof parsed.title === 'string' && parsed.title.trim()) ? parsed.title.trim() : first.title!.trim();
+        const rootKey = typeof first.key === 'string' ? first.key : 'root';
+        idsByKey.set(rootKey, rootId);
+        generated.push({ id: rootId, parentId: null, title: rootTitle.slice(0, 120), emoji: typeof first.emoji === 'string' ? first.emoji.slice(0, 8) : '🧠', shape: 'ellipse', fillColor: th.rootFill, textColor: '#FFF', bold: true, fontSize: 15, x: 0, y: 0, notes: typeof first.notes === 'string' ? first.notes.slice(0, 1500) : undefined });
+        validItems.slice(1).forEach((item, index) => {
+          const key = typeof item.key === 'string' && !idsByKey.has(item.key) ? item.key : `generated-${index}`;
+          const parentKey = typeof item.parentKey === 'string' ? item.parentKey : rootKey;
+          const parentId = idsByKey.get(parentKey) ?? rootId;
+          const depth = parentId === rootId ? 1 : 2;
+          const id = makeId('mm');
+          idsByKey.set(key, id);
+          generated.push({ id, parentId, title: item.title!.trim().slice(0, 120), emoji: typeof item.emoji === 'string' ? item.emoji.slice(0, 8) : undefined, shape: depth === 1 ? 'rounded' : 'underline', fillColor: th.branchColors[Math.max(0, Math.min(4, depth - 1 + (index % 2)))], textColor: '#FFF', x: 0, y: 0, notes: typeof item.notes === 'string' ? item.notes.slice(0, 1500) : undefined });
+        });
+        const newDoc: MindMapDoc = { id: makeId('doc'), title: rootTitle.slice(0, 80), theme: activeDoc.theme, layout: 'radial', lineStyle: 'curved', nodes: optimizeMindMapLayout(generated, 'radial'), updatedAt: Date.now() };
+        persistDocs([newDoc, ...docs]);
+        setActiveDocId(newDoc.id);
+        setSelectedIds([rootId]);
+        setTimeout(() => webViewRef.current?.injectJavaScript('window.resetView && window.resetView(); true;'), 120);
+      } else {
+        const parent = selectedNode!;
+        const idsByKey = new Map<string, string>();
+        const additions: MindMapNode[] = [];
+        validItems.forEach((item, index) => {
+          const key = typeof item.key === 'string' && !idsByKey.has(item.key) ? item.key : `expanded-${index}`;
+          const parentId = typeof item.parentKey === 'string' ? (idsByKey.get(item.parentKey) ?? parent.id) : parent.id;
+          const id = makeId('mm');
+          idsByKey.set(key, id);
+          additions.push({ id, parentId, title: item.title!.trim().slice(0, 120), emoji: typeof item.emoji === 'string' ? item.emoji.slice(0, 8) : undefined, shape: parentId === parent.id ? 'rounded' : 'underline', fillColor: parent.fillColor || th.branchColors[index % th.branchColors.length], textColor: parent.textColor || '#FFF', x: parent.x, y: parent.y, notes: typeof item.notes === 'string' ? item.notes.slice(0, 1500) : undefined });
+        });
+        const updatedDoc = { ...activeDoc, nodes: optimizeMindMapLayout([...activeDoc.nodes, ...additions], activeDoc.layout), updatedAt: Date.now() };
+        commitActiveDoc(updatedDoc, true);
+        setSelectedIds([parent.id]);
+      }
+      setAiTopicInput('');
+      setAiImportModalVisible(false);
+    } catch (error) {
+      Alert.alert('Não foi possível gerar o mapa', error instanceof Error ? error.message : String(error));
+    } finally {
+      setAiGenerating(false);
+    }
   };
-
   const importFromIndentedMarkdown = () => {
     const lines = importMarkdownText
       .split('\n')
@@ -2639,16 +2679,29 @@ export default function MindMapView({
                 placeholder="Digite o tema (ex: Produção Musical, Marketing)..."
                 placeholderTextColor={theme.textDim}
               />
+              <Text style={{ color: theme.textDim, fontSize: 11, marginBottom: 8 }}>
+                {geminiApiKey.trim() ? 'Gemini conectado: a IA vai criar uma estrutura personalizada.' : 'Configure sua chave Gemini em Configurações > IA para ativar a geração real.'}
+              </Text>
               <View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>
                 <TouchableOpacity
-                  onPress={generateSmartMapFromTopic}
+                  disabled={aiGenerating}
+                  onPress={() => generateSmartMapFromTopic('new')}
                   style={[
                     styles.saveBtn,
-                    { flex: 1, backgroundColor: theme.accent, alignItems: 'center' },
+                    { flex: 1, backgroundColor: theme.accent, alignItems: 'center', opacity: aiGenerating ? 0.55 : 1 },
                   ]}
                 >
                   <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 12 }}>
-                    ⚡ Gerar Agora
+                    {aiGenerating ? '⏳ Gerando...' : '✨ Gerar com Gemini'}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={aiGenerating || !selectedNode}
+                  onPress={() => generateSmartMapFromTopic('expand')}
+                  style={[styles.saveBtn, { flex: 1, backgroundColor: theme.surfaceAlt, alignItems: 'center', opacity: aiGenerating || !selectedNode ? 0.45 : 1 }]}
+                >
+                  <Text style={{ color: theme.text, fontWeight: '700', fontSize: 12 }}>
+                    ＋ Expandir selecionado
                   </Text>
                 </TouchableOpacity>
                 {onOpenInBrowser && (

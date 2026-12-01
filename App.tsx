@@ -1674,6 +1674,7 @@ export default function App() {
       ) : overlayScreen?.kind === 'productivity' ? (
         <ProductivityHubView
           nodes={nodes}
+          geminiApiKey={geminiApiKey}
           courses={courses}
           lessons={courseLessons}
           theme={theme}
