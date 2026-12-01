@@ -2,7 +2,7 @@ name: Build Nexus APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, codex/nexus-google-login-phase1 ]
   workflow_dispatch:
 
 jobs:
@@ -54,6 +54,8 @@ jobs:
       - name: Build Nexus Debug APK
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m"
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           cd android
           chmod +x gradlew
