@@ -100,6 +100,16 @@ export interface MindMapNodeGroup {
   collapsed?: boolean;
 }
 
+export interface MindMapZone {
+  id: string;
+  title: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: string;
+}
+
 export interface MindMapDoc {
   id: string;
   title: string;
@@ -110,6 +120,7 @@ export interface MindMapDoc {
   connections?: MindMapConnection[];
   nodeGroups?: MindMapNodeGroup[];
   nodeFavorites?: string[];
+  zones?: MindMapZone[];
   updatedAt: number;
 }
 
