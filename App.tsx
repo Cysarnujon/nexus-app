@@ -232,10 +232,10 @@ function NexusAppContent() {
   const [backupJsonInput, setBackupJsonInput] = useState('');
   const [backupPassword, setBackupPassword] = useState('');
   const [hasPendingNodeWrites, setHasPendingNodeWrites] = useState(false);
-  const pendingNodeWritesRef = useRef(new Map());
+  const pendingNodeWritesRef = useRef(new Map<string, { title: string; content: string; updatedAt: number }>());
   const pendingNodeWriteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const flushPendingNodeWrites = () => {
+  const flushPendingNodeWrites = (updateUi = true) => {
     if (pendingNodeWriteTimerRef.current) {
       clearTimeout(pendingNodeWriteTimerRef.current);
       pendingNodeWriteTimerRef.current = null;
@@ -249,7 +249,7 @@ function NexusAppContent() {
         console.warn('Não foi possível salvar a nota ' + id + ':', error);
       }
     }
-    setHasPendingNodeWrites(pendingNodeWritesRef.current.size > 0);
+    if (updateUi) setHasPendingNodeWrites(pendingNodeWritesRef.current.size > 0);
   };
 
   const theme = LIGHT_THEME;
@@ -271,7 +271,7 @@ function NexusAppContent() {
         clearTimeout(pendingNodeWriteTimerRef.current);
         pendingNodeWriteTimerRef.current = null;
       }
-      flushPendingNodeWrites();
+      flushPendingNodeWrites(false);
     };
   }, []);
 
@@ -2048,8 +2048,8 @@ function NexusAppContent() {
                 <TouchableOpacity
                   key={tab.key}
                   style={[styles.tabBtn, active && styles.tabBtnActive]}
-                      flushPendingNodeWrites();
                   onPress={() => {
+                    flushPendingNodeWrites();
                     if (tab.key === 'nexus') {
                       setPageHistory([]);
                       setOverlayScreen({ kind: 'media' });
