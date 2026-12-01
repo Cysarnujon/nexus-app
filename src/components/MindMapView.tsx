@@ -84,7 +84,8 @@ function cloneSavedTemplate(template: SavedMindMapTemplate): MindMapDoc {
     sourceNodeId: idMap.get(connection.sourceNodeId) ?? '',
     targetNodeId: idMap.get(connection.targetNodeId) ?? '',
   })).filter((connection) => connection.sourceNodeId && connection.targetNodeId);
-  return { ...template.doc, id: makeId('doc'), title: template.name, nodes, connections, updatedAt: Date.now() };
+  const zones = (template.doc.zones ?? []).map((zone) => ({ ...zone, id: makeId('zone') }));
+  return { ...template.doc, id: makeId('doc'), title: template.name, nodes, connections, zones, updatedAt: Date.now() };
 }
 
 function NodeAudioPlayer({ uri, theme }: { uri: string; theme: EditorTheme }) {
@@ -1142,8 +1143,23 @@ export default function MindMapView({
       const idMap = new Map(sourceNodes.map((node) => [node.id, makeId('mm')]));
       const importedNodes = sourceNodes.map((node) => ({ ...node, id: idMap.get(node.id)!, parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null, todos: node.todos?.map((todo) => ({ ...todo, id: makeId('todo') })) }));
       const importedConnections = (Array.isArray(parsed.connections) ? parsed.connections : []).filter((connection) => connection && idMap.has(connection.sourceNodeId) && idMap.has(connection.targetNodeId)).map((connection) => ({ ...connection, id: makeId('conn'), sourceNodeId: idMap.get(connection.sourceNodeId)!, targetNodeId: idMap.get(connection.targetNodeId)! }));
+      const importedZones: MindMapZone[] = (Array.isArray(parsed.zones) ? parsed.zones : [])
+        .filter((zone: any) => zone && typeof zone === 'object'
+          && Number.isFinite(zone.x) && Number.isFinite(zone.y)
+          && Number.isFinite(zone.width) && Number.isFinite(zone.height)
+          && zone.width > 0 && zone.height > 0
+          && zone.width <= 100000 && zone.height <= 100000)
+        .map((zone: any) => ({
+          id: makeId('zone'),
+          title: typeof zone.title === 'string' ? zone.title : 'Área',
+          x: zone.x,
+          y: zone.y,
+          width: zone.width,
+          height: zone.height,
+          color: typeof zone.color === 'string' ? zone.color : '#64748B',
+        }));
       const importedTheme = parsed.theme && Object.prototype.hasOwnProperty.call(MAP_THEMES, parsed.theme) ? parsed.theme : activeDoc.theme;
-      const importedDoc: MindMapDoc = { ...(parsed as MindMapDoc), id: makeId('doc'), title: parsed.title.trim() || 'Mapa importado', theme: importedTheme, nodes: importedNodes, connections: importedConnections, nodeFavorites: (Array.isArray(parsed.nodeFavorites) ? parsed.nodeFavorites : []).map((id) => idMap.get(id)).filter((id): id is string => !!id), nodeGroups: Array.isArray(parsed.nodeGroups) ? parsed.nodeGroups : [], updatedAt: Date.now() };
+      const importedDoc: MindMapDoc = { ...(parsed as MindMapDoc), id: makeId('doc'), title: parsed.title.trim() || 'Mapa importado', theme: importedTheme, nodes: importedNodes, connections: importedConnections, nodeFavorites: (Array.isArray(parsed.nodeFavorites) ? parsed.nodeFavorites : []).map((id) => idMap.get(id)).filter((id): id is string => !!id), nodeGroups: Array.isArray(parsed.nodeGroups) ? parsed.nodeGroups : [], zones: importedZones, updatedAt: Date.now() };
       persistDocs([importedDoc, ...docs]);
       setActiveDocId(importedDoc.id);
       setSelectedIds([importedDoc.nodes.find((node) => !node.parentId)?.id ?? importedDoc.nodes[0].id]);
