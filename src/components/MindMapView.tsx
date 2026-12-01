@@ -26,6 +26,7 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import { getAppMeta, setAppMeta } from '../database/db';
 import {
   EditorBlock,
@@ -118,6 +119,20 @@ function NodeAudioPlayer({ uri, theme }: { uri: string; theme: EditorTheme }) {
         {status.playing ? '⏸ Pausar Voz' : '▶ Ouvir Nota de Voz'}
       </Text>
     </TouchableOpacity>
+  );
+}
+
+function NodeVideoPlayer({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (instance) => {
+    instance.loop = false;
+  });
+  return (
+    <VideoView
+      player={player}
+      style={{ width: '100%', height: 190, borderRadius: 10, backgroundColor: '#000', marginBottom: 10 }}
+      nativeControls
+      contentFit="contain"
+    />
   );
 }
 
@@ -636,6 +651,24 @@ export default function MindMapView({
       }
     } catch (err) {
       Alert.alert('Erro', String(err));
+    }
+  };
+
+  const pickNodeVideo = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) return;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        videoMaxDuration: 600,
+        quality: 1,
+      });
+      if (result.canceled || !result.assets.length) return;
+      const asset = result.assets[0];
+      const saved = await persistMediaFile(asset.uri, asset.fileName ?? 'mindmap_video.mp4');
+      setDraftNode((current) => current ? { ...current, videoUri: saved } : null);
+    } catch (err) {
+      Alert.alert('Erro ao anexar vídeo', String(err));
     }
   };
 
@@ -1843,6 +1876,15 @@ export default function MindMapView({
               {draftNode?.audioUri && (
                 <NodeAudioPlayer uri={draftNode.audioUri} theme={theme} />
               )}
+              <TouchableOpacity
+                onPress={pickNodeVideo}
+                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, alignSelf: 'stretch', alignItems: 'center', marginBottom: 8 }]}
+              >
+                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
+                  {draftNode?.videoUri ? '🎬 Trocar vídeo' : '🎬 Anexar vídeo'}
+                </Text>
+              </TouchableOpacity>
+              {!!draftNode?.videoUri && <NodeVideoPlayer uri={draftNode.videoUri} />}
 
               <Text style={[styles.fieldLbl, { color: theme.textDim }]}>
                 LISTA DE TAREFAS DO NÓ
@@ -2633,11 +2675,12 @@ export default function MindMapView({
               </View>}
               {!!previewNode?.notes && <Text style={{ color: theme.text, fontSize: 14, lineHeight: 21, marginBottom: 12 }}>{previewNode.notes}</Text>}
               {!!previewNode?.imageUri && <Image source={{ uri: previewNode.imageUri }} style={{ width: '100%', height: 180, borderRadius: 10, marginBottom: 12 }} resizeMode="contain" />}
+              {!!previewNode?.videoUri && <NodeVideoPlayer uri={previewNode.videoUri} />}
               {!!previewNode?.audioUri && <NodeAudioPlayer uri={previewNode.audioUri} theme={theme} />}
               {(previewNode?.todos ?? []).map((todo) => <Text key={todo.id} style={{ color: theme.text, paddingVertical: 4 }}>{todo.done ? '☑' : '☐'} {todo.text}</Text>)}
               {!!previewNode?.attachmentUri && <TouchableOpacity onPress={async () => { try { await shareLocalFile(previewNode.attachmentUri!, previewNode.attachmentMimeType); } catch (err) { Alert.alert('Erro ao abrir arquivo', String(err)); } }} style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt, marginTop: 10 }]}><Text style={{ color: theme.accent, fontWeight: '700' }}>📎 Abrir arquivo: {previewNode.attachmentName || 'Anexo'}</Text></TouchableOpacity>}
                {!!previewNode?.url && <TouchableOpacity onPress={() => Linking.openURL(previewNode.url!)} style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt, marginTop: 10 }]}><Text style={{ color: theme.accent, fontWeight: '700' }}>🔗 Abrir link associado</Text></TouchableOpacity>}
-              {!previewNode?.notes && !previewNode?.tableData?.length && !previewNode?.chartData?.length && !previewNode?.imageUri && !previewNode?.audioUri && !previewNode?.attachmentUri && !(previewNode?.todos?.length) && !previewNode?.url && <Text style={{ color: theme.textDim }}>Este tópico ainda não possui conteúdo adicional.</Text>}
+              {!previewNode?.notes && !previewNode?.tableData?.length && !previewNode?.chartData?.length && !previewNode?.imageUri && !previewNode?.audioUri && !previewNode?.videoUri && !previewNode?.attachmentUri && !(previewNode?.todos?.length) && !previewNode?.url && <Text style={{ color: theme.textDim }}>Este tópico ainda não possui conteúdo adicional.</Text>}
             </ScrollView>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
               <TouchableOpacity onPress={() => setPreviewNodeId(null)} style={[styles.saveBtn, { backgroundColor: theme.surfaceAlt, flex: 1, alignItems: 'center' }]}><Text style={{ color: theme.text, fontWeight: '700' }}>Fechar</Text></TouchableOpacity>

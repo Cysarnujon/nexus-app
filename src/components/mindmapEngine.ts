@@ -68,6 +68,7 @@ export interface MindMapNode {
   todos?: NodeTodo[];
   imageUri?: string;
   audioUri?: string;
+  videoUri?: string;
   attachmentUri?: string;
   attachmentName?: string;
   attachmentMimeType?: string;
@@ -869,6 +870,7 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
         var badges = [];
         if (n.imageUri) badges.push('🖼️');
         if (n.audioUri) badges.push('🎙');
+        if (n.videoUri) badges.push('🎬');
         if (n.url) badges.push('🔗');
         if (n.notes) badges.push('📝');
         if (n.todos && n.todos.length) badges.push('☑' + n.todos.filter(function(t) { return t.done; }).length + '/' + n.todos.length);
