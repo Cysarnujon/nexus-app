@@ -20,6 +20,7 @@ export type DrawerDestination =
   | { kind: 'routine' }
   | { kind: 'courses'; courseId?: string }
   | { kind: 'productivity' }
+  | { kind: 'privacy' }
   | { kind: 'memento' }
   | { kind: 'spaces' }
   | { kind: 'bookmarks' }
@@ -57,6 +58,7 @@ const CATEGORIES_BY_ID: Record<string, DrawerCategory> = {
       { icon: '🧠', label: 'Espaços (Notas)', dest: { kind: 'spaces' } },
     ],
   },
+  security: { id: 'security', icon: '🛡️', title: 'Privacidade & Segurança', items: [{ icon: '🔐', label: 'Ferramentas de privacidade', dest: { kind: 'privacy' } }] },
   management: {
     id: 'management',
     icon: '📖',
@@ -91,18 +93,19 @@ export default function AppDrawer({
       const raw = getAppMeta('drawer_cat_order');
       if (raw) {
         const parsed = JSON.parse(raw) as string[];
-        if (Array.isArray(parsed)) return [...parsed.filter((id) => id in CATEGORIES_BY_ID), ...['info', 'personal', 'management'].filter((id) => !parsed.includes(id))];
+        if (Array.isArray(parsed)) return [...parsed.filter((id) => id in CATEGORIES_BY_ID), ...['info', 'personal', 'security', 'management'].filter((id) => !parsed.includes(id))];
       }
     } catch {
       // default
     }
-    return ['info', 'personal', 'management'];
+    return ['info', 'personal', 'security', 'management'];
   });
 
   const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({
     info: false,
     personal: false,
     management: false,
+    security: false,
   });
 
   // Sempre que a barra lateral abrir, inicia todas as categorias recolhidas.
@@ -112,6 +115,7 @@ export default function AppDrawer({
         info: false,
         personal: false,
         management: false,
+        security: false,
       });
       setMenuCatId(null);
     }
