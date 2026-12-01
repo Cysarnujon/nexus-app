@@ -89,6 +89,16 @@ fun YouTubePocketScreen(
   var groupSearch by rememberSaveable { mutableStateOf("") }
   val selectedGroup = state.youtubeGroups.firstOrNull { it.id == selectedGroupId }
   val selectedChannel = state.youtubeChannels.firstOrNull { it.channelId == state.youtubeSelectedChannelId }
+  LaunchedEffect(selectedGroupId, state.youtubeGroupRefreshingIds) {
+    val group = selectedGroup
+    if (
+      group != null &&
+      group.channelIds.any { it !in state.youtubeChannelVideos } &&
+      group.id !in state.youtubeGroupRefreshingIds
+    ) {
+      onRefreshGroup(group.id)
+    }
+  }
   val feedListState = rememberLazyListState()
   val shouldLoadMore by remember {
     derivedStateOf {
