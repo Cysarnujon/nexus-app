@@ -1439,7 +1439,7 @@ export default function MindMapView({
               <Text style={{ color: selectedIds.length > 1 ? '#FFF' : theme.text, fontSize: 11, fontWeight: '700' }}>▦ Organizar ({selectedIds.length})</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => setLayoutModalVisible(true)
+              onPress={() => setLayoutModalVisible(true)}
               style={[styles.subChip, { backgroundColor: theme.surfaceAlt }]}
             >
               <Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>
@@ -3320,3 +3320,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderRadius: 10,
+    marginBottom: 8,
+    gap: 8,
+  },
+  menuBtn: {
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    marginBottom: 8,
+  },
+});
