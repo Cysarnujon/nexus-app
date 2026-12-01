@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import type { BackupModuleAdapter } from '../backup/contracts';
 import type { NexusBackupPayload } from '../backup/contracts';
 import { getBackupModules } from '../backup/registry';
 import { nexusBackupNative } from '../backup/native';
@@ -99,7 +100,10 @@ export async function restoreNexusBackup(uri: string, password: string): Promise
     throw new Error('Este backup contém módulos ainda não disponíveis nesta versão: ' + unknownIds.join(', '));
   }
 
-  const restorePlan = [];
+  const restorePlan: Array<{
+    adapter: BackupModuleAdapter;
+    saved: { version: number; data: unknown };
+  }> = [];
   for (const adapter of adapters) {
     const saved = payload.modules[adapter.id];
     if (!saved) continue;
