@@ -1,4 +1,5 @@
 import * as FileSystem from 'expo-file-system/legacy';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   exportDatabaseSnapshot,
   restoreDatabaseSnapshot,
@@ -56,5 +57,35 @@ registerBackupModule({
   importData: (data) => {
     if (typeof data !== 'string') throw new Error('Preferências nativas inválidas.');
     return nexusBackupNative.importMediaPreferences(data);
+  },
+});
+
+
+registerBackupModule({
+  id: 'nexus.async-storage',
+  version: 1,
+  exportData: async () => {
+    const keys = await AsyncStorage.getAllKeys();
+    const entries = await AsyncStorage.multiGet(keys);
+    return entries.map(([key, value]) => ({ key, value }));
+  },
+  validateData: (data) =>
+    Array.isArray(data) &&
+    data.every((entry) =>
+      !!entry &&
+      typeof entry === 'object' &&
+      typeof entry.key === 'string' &&
+      (typeof entry.value === 'string' || entry.value === null)
+    ),
+  importData: async (data) => {
+    if (!Array.isArray(data)) throw new Error('Dados de armazenamento local inválidos.');
+    const entries = data as Array<{ key: string; value: string | null }>;
+    const existingKeys = await AsyncStorage.getAllKeys();
+    if (existingKeys.length) await AsyncStorage.multiRemove(existingKeys);
+    const values = entries
+      .filter((entry) => typeof entry.key === 'string' && typeof entry.value === 'string')
+      .map((entry) => [entry.key, entry.value as string] as [string, string]);
+    if (values.length) await AsyncStorage.multiSet(values);
+    return values.length;
   },
 });
