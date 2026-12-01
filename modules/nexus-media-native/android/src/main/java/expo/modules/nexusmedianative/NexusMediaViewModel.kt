@@ -76,6 +76,12 @@ data class NexusMediaUiState(
   val youtubeChannels: List<YouTubeChannel> = emptyList(),
   val youtubeVideos: List<YouTubeVideo> = emptyList(),
   val youtubeGroups: List<YouTubePocketGroup> = emptyList(),
+  val youtubeChannelVideos: Map<String, List<YouTubeVideo>> = emptyMap(),
+  val youtubeChannelErrors: Map<String, String> = emptyMap(),
+  val youtubeChannelUpdatedAt: Map<String, Long> = emptyMap(),
+  val youtubeSelectedChannelId: String? = null,
+  val youtubeChannelLoadingId: String? = null,
+  val youtubeChannelsRefreshing: Boolean = false,
   val youtubeLoading: Boolean = false,
   val youtubeLoadingMore: Boolean = false,
   val youtubeHasMore: Boolean = false,
@@ -106,6 +112,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   private var m3uJob: Job? = null
   private var youtubeJob: Job? = null
   private var youtubeFeedJob: Job? = null
+  private var youtubeChannelJob: Job? = null
   private var jellyfinCatalogRequestId = 0L
   private var catalogSearchJob: Job? = null
   private var playbackProgressJob: Job? = null
@@ -998,6 +1005,65 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
     }
   }
 
+
+  fun openYouTubeChannel(channel: YouTubeChannel) {
+    _uiState.update { it.copy(youtubeSelectedChannelId = channel.channelId) }
+    if (channel.channelId !in _uiState.value.youtubeChannelVideos) refreshYouTubeChannel(channel)
+  }
+
+  fun closeYouTubeChannel() {
+    _uiState.update { it.copy(youtubeSelectedChannelId = null) }
+  }
+
+  fun refreshYouTubeChannel(channel: YouTubeChannel) {
+    if (_uiState.value.youtubeChannelLoadingId != null || _uiState.value.youtubeChannelsRefreshing) return
+    youtubeChannelJob?.cancel()
+    youtubeChannelJob = viewModelScope.launch {
+      _uiState.update { it.copy(youtubeChannelLoadingId = channel.channelId, youtubeChannelErrors = it.youtubeChannelErrors - channel.channelId) }
+      val result = runCatching { youtubeRepo.fetchChannelVideos(channel) }
+      val now = System.currentTimeMillis()
+      _uiState.update { current ->
+        result.fold(
+          onSuccess = { videos -> current.copy(
+            youtubeChannelVideos = current.youtubeChannelVideos + (channel.channelId to videos.distinctBy { it.videoId }.sortedByDescending { it.publishedAt }),
+            youtubeChannelUpdatedAt = current.youtubeChannelUpdatedAt + (channel.channelId to now),
+            youtubeChannelLoadingId = null,
+            youtubeChannelErrors = current.youtubeChannelErrors - channel.channelId,
+          ) },
+          onFailure = { error -> current.copy(
+            youtubeChannelLoadingId = null,
+            youtubeChannelErrors = current.youtubeChannelErrors + (channel.channelId to (error.message ?: "Falha ao atualizar canal.")),
+          ) },
+        )
+      }
+    }
+  }
+
+  fun refreshAllYouTubeChannels() {
+    val channels = _uiState.value.youtubeChannels
+    if (channels.isEmpty() || _uiState.value.youtubeChannelsRefreshing || _uiState.value.youtubeChannelLoadingId != null) return
+    youtubeChannelJob?.cancel()
+    youtubeChannelJob = viewModelScope.launch {
+      _uiState.update { it.copy(youtubeChannelsRefreshing = true, youtubeChannelErrors = emptyMap()) }
+      for (channel in channels) {
+        val result = runCatching { youtubeRepo.fetchChannelVideos(channel) }
+        val now = System.currentTimeMillis()
+        _uiState.update { current ->
+          result.fold(
+            onSuccess = { videos -> current.copy(
+              youtubeChannelVideos = current.youtubeChannelVideos + (channel.channelId to videos.distinctBy { it.videoId }.sortedByDescending { it.publishedAt }),
+              youtubeChannelUpdatedAt = current.youtubeChannelUpdatedAt + (channel.channelId to now),
+              youtubeChannelErrors = current.youtubeChannelErrors - channel.channelId,
+            ) },
+            onFailure = { error -> current.copy(
+              youtubeChannelErrors = current.youtubeChannelErrors + (channel.channelId to (error.message ?: "Falha ao atualizar canal.")),
+            ) },
+          )
+        }
+      }
+      _uiState.update { it.copy(youtubeChannelsRefreshing = false) }
+    }
+  }
 
   fun createYouTubeGroup(name: String) {
     val cleanName = name.trim()
