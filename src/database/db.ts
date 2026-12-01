@@ -282,7 +282,22 @@ export function initDatabase(): void {
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
     );
-  `);
+    CREATE INDEX IF NOT EXISTS idx_nodes_sort_updated
+      ON nodes (sort_order ASC, updated_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_nodes_parent_sort
+      ON nodes (parent_id, sort_order);
+    CREATE INDEX IF NOT EXISTS idx_snapshots_node_created
+      ON snapshots (node_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_courses_sort_created
+      ON courses (sort_order ASC, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_course_modules_sort_created
+      ON course_modules (sort_order ASC, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_course_modules_course_sort
+      ON course_modules (course_id, sort_order);
+    CREATE INDEX IF NOT EXISTS idx_course_lessons_sort_created
+      ON course_lessons (sort_order ASC, created_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_course_lessons_module_sort
+      ON course_lessons (module_id, sort_order);
 
   const seededRow = db.getFirstSync<MetaRow>(
     'SELECT value FROM app_meta WHERE key = ?',
