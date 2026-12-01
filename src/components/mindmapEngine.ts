@@ -40,6 +40,12 @@ export interface NodeTodo {
   done: boolean;
 }
 
+export interface MindMapChartItem {
+  id: string;
+  label: string;
+  value: number;
+}
+
 export interface MindMapNode {
   id: string;
   parentId: string | null;
@@ -58,8 +64,23 @@ export interface MindMapNode {
   todos?: NodeTodo[];
   imageUri?: string;
   audioUri?: string;
+  attachmentUri?: string;
+  attachmentName?: string;
+  attachmentMimeType?: string;
+  tableData?: string[][];
+  chartData?: MindMapChartItem[];
   url?: string;
   connLabel?: string;
+}
+
+export interface MindMapConnection {
+  id: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  label?: string;
+  color?: string;
+  style?: 'solid' | 'dashed';
+  arrow?: boolean;
 }
 
 export interface MindMapDoc {
@@ -69,6 +90,7 @@ export interface MindMapDoc {
   layout: MapLayoutMode;
   lineStyle: LineStyle;
   nodes: MindMapNode[];
+  connections?: MindMapConnection[];
   updatedAt: number;
 }
 
@@ -205,18 +227,44 @@ export function getVisibleNodeIds(nodes: MindMapNode[]): Set<string> {
     let ok = true;
     let cur: MindMapNode | undefined = n;
     const guard = new Set<string>();
-    while (cur && cur.parentId && !guard.has(cur.id)) {
+    while (cur && cur.parentId) {
+      if (guard.has(cur.id)) { ok = false; break; }
       guard.add(cur.id);
       const p = byId.get(cur.parentId);
-      if (!p || p.collapsed) {
-        ok = false;
-        break;
-      }
+      if (!p || p.collapsed) { ok = false; break; }
       cur = p;
     }
     if (ok) visible.add(n.id);
   }
   return visible;
+}
+
+export function getDescendantNodeIds(nodes: MindMapNode[], nodeId: string): Set<string> {
+  const children = new Map<string, string[]>();
+  nodes.forEach((node) => {
+    if (!node.parentId) return;
+    const list = children.get(node.parentId) ?? [];
+    list.push(node.id);
+    children.set(node.parentId, list);
+  });
+  const visited = new Set<string>([nodeId]);
+  const descendants = new Set<string>();
+  const queue = [...(children.get(nodeId) ?? [])];
+  while (queue.length) {
+    const id = queue.shift()!;
+    if (visited.has(id)) continue;
+    visited.add(id);
+    descendants.add(id);
+    (children.get(id) ?? []).forEach((childId) => queue.push(childId));
+  }
+  return descendants;
+}
+
+export function canReparentMindMapNode(nodes: MindMapNode[], nodeId: string, nextParentId: string): boolean {
+  const node = nodes.find((item) => item.id === nodeId);
+  if (!node || node.parentId === null || nodeId === nextParentId) return false;
+  if (!nodes.some((item) => item.id === nextParentId)) return false;
+  return !getDescendantNodeIds(nodes, nodeId).has(nextParentId);
 }
 
 export function computeAutoLayout(
@@ -240,14 +288,13 @@ export function computeAutoLayout(
   }
 
   const weightMemo = new Map<string, number>();
-  const getWeight = (id: string): number => {
+  const getWeight = (id: string, visiting = new Set<string>()): number => {
     if (weightMemo.has(id)) return weightMemo.get(id)!;
+    if (visiting.has(id)) return 1;
+    const next = new Set(visiting); next.add(id);
     const ch = childrenMap.get(id) ?? [];
-    if (ch.length === 0) {
-      weightMemo.set(id, 1);
-      return 1;
-    }
-    const sum = ch.reduce((acc, c) => acc + getWeight(c.id), 0);
+    if (ch.length === 0) { weightMemo.set(id, 1); return 1; }
+    const sum = ch.reduce((acc, c) => acc + getWeight(c.id, next), 0);
     weightMemo.set(id, sum);
     return sum;
   };
@@ -256,12 +303,15 @@ export function computeAutoLayout(
   root.y = 0;
 
   if (layout === 'radial') {
+    const radialVisited = new Set<string>();
     const placeRadial = (
       node: MindMapNode,
       startAngle: number,
       endAngle: number,
       depth: number
     ) => {
+      if (radialVisited.has(node.id)) return;
+      radialVisited.add(node.id);
       const ch = childrenMap.get(node.id) ?? [];
       if (ch.length === 0) return;
       const totalW = ch.reduce((acc, c) => acc + getWeight(c.id), 0);
@@ -282,7 +332,10 @@ export function computeAutoLayout(
   } else if (layout === 'tree_right') {
     const stepX = 215;
     const stepY = 74;
+    const rightVisited = new Set<string>();
     const placeRight = (node: MindMapNode, depth: number, topY: number): number => {
+      if (rightVisited.has(node.id)) return stepY;
+      rightVisited.add(node.id);
       const ch = childrenMap.get(node.id) ?? [];
       if (ch.length === 0) {
         node.x = depth * stepX;
@@ -304,7 +357,10 @@ export function computeAutoLayout(
   } else if (layout === 'org_down') {
     const stepX = 165;
     const stepY = 125;
+    const downVisited = new Set<string>();
     const placeDown = (node: MindMapNode, depth: number, leftX: number): number => {
+      if (downVisited.has(node.id)) return stepX;
+      downVisited.add(node.id);
       const ch = childrenMap.get(node.id) ?? [];
       if (ch.length === 0) {
         node.x = leftX;
@@ -335,6 +391,7 @@ export function computeAutoLayout(
     const stepX = 210;
     const stepY = 74;
 
+    const balancedVisited = new Set<string>();
     const placeSide = (
       list: MindMapNode[],
       dir: 1 | -1,
@@ -343,6 +400,8 @@ export function computeAutoLayout(
     ): number => {
       let curY = startY;
       for (const item of list) {
+        if (balancedVisited.has(item.id)) continue;
+        balancedVisited.add(item.id);
         const ch = childrenMap.get(item.id) ?? [];
         if (ch.length === 0) {
           item.x = dir * depth * stepX;
@@ -369,7 +428,7 @@ export function computeAutoLayout(
 }
 
 export function createTemplateDoc(
-  templateId: 'blank' | 'study' | 'project' | 'brainstorm' | 'org',
+  templateId: 'blank' | 'study' | 'project' | 'brainstorm' | 'org' | 'business' | 'personal' | 'course' | 'decision',
   themeKey: MapThemeKey = 'obsidian'
 ): MindMapDoc {
   const th = MAP_THEMES[themeKey];
@@ -424,6 +483,59 @@ export function createTemplateDoc(
       { id: d2, parentId: rootId, title: 'Marketing & Vendas', shape: 'rounded', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
       { id: makeId('mm'), parentId: d1, title: 'Design', shape: 'ellipse', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
       { id: makeId('mm'), parentId: d2, title: 'Conteúdo', shape: 'ellipse', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
+    ];
+  } else if (templateId === 'business') {
+    title = 'Plano de Negócio';
+    layout = 'tree_right';
+    const product = makeId('mm');
+    const market = makeId('mm');
+    const operations = makeId('mm');
+    nodes = [
+      { id: rootId, parentId: null, title: 'Meu Negócio', emoji: '🏢', shape: 'rounded', fillColor: th.rootFill, textColor: '#FFF', bold: true, fontSize: 15, x: 0, y: 0 },
+      { id: product, parentId: rootId, title: 'Produto ou Serviço', emoji: '🛠️', shape: 'rounded', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: product, title: 'Proposta de valor', shape: 'underline', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
+      { id: market, parentId: rootId, title: 'Mercado e Clientes', emoji: '🎯', shape: 'rounded', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: market, title: 'Público-alvo', shape: 'ellipse', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
+      { id: operations, parentId: rootId, title: 'Operação e Custos', emoji: '⚙️', shape: 'rounded', fillColor: th.branchColors[2], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: operations, title: 'Recursos necessários', shape: 'rounded', fillColor: th.branchColors[2], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Marketing e Vendas', emoji: '📣', shape: 'rounded', fillColor: th.branchColors[3], textColor: '#FFF', x: 0, y: 0 },
+    ];
+  } else if (templateId === 'personal') {
+    title = 'Planejamento Pessoal';
+    layout = 'balanced';
+    nodes = [
+      { id: rootId, parentId: null, title: 'Minha Vida', emoji: '🌱', shape: 'ellipse', fillColor: th.rootFill, textColor: '#FFF', bold: true, fontSize: 15, x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Saúde', emoji: '💪', shape: 'rounded', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0, todos: [{ id: makeId('t'), text: 'Definir uma meta', done: false }] },
+      { id: makeId('mm'), parentId: rootId, title: 'Família e Relações', emoji: '❤️', shape: 'rounded', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Carreira e Estudos', emoji: '📚', shape: 'rounded', fillColor: th.branchColors[2], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Finanças', emoji: '💰', shape: 'rounded', fillColor: th.branchColors[3], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Lazer e Propósito', emoji: '✨', shape: 'rounded', fillColor: th.branchColors[4], textColor: '#FFF', x: 0, y: 0 },
+    ];
+  } else if (templateId === 'course') {
+    title = 'Estrutura de Curso';
+    layout = 'tree_right';
+    const module1 = makeId('mm');
+    const module2 = makeId('mm');
+    nodes = [
+      { id: rootId, parentId: null, title: 'Nome do Curso', emoji: '🎓', shape: 'rounded', fillColor: th.rootFill, textColor: '#FFF', bold: true, fontSize: 15, x: 0, y: 0 },
+      { id: module1, parentId: rootId, title: 'Módulo 1 — Fundamentos', emoji: '📘', shape: 'rounded', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: module1, title: 'Aula 1', shape: 'underline', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: module1, title: 'Exercício prático', shape: 'rounded', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
+      { id: module2, parentId: rootId, title: 'Módulo 2 — Prática', emoji: '🎧', shape: 'rounded', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: module2, title: 'Aula 2', shape: 'underline', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Materiais e Recursos', emoji: '📎', shape: 'rounded', fillColor: th.branchColors[2], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Revisão e Avaliação', emoji: '✅', shape: 'rounded', fillColor: th.branchColors[3], textColor: '#FFF', x: 0, y: 0 },
+    ];
+  } else if (templateId === 'decision') {
+    title = 'Análise de Decisão';
+    layout = 'radial';
+    nodes = [
+      { id: rootId, parentId: null, title: 'Decisão a Tomar', emoji: '⚖️', shape: 'ellipse', fillColor: th.rootFill, textColor: '#FFF', bold: true, fontSize: 15, x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Opção A', emoji: '🅰️', shape: 'rounded', fillColor: th.branchColors[0], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Opção B', emoji: '🅱️', shape: 'rounded', fillColor: th.branchColors[1], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Benefícios', emoji: '👍', shape: 'rounded', fillColor: th.branchColors[2], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Riscos e Custos', emoji: '⚠️', shape: 'diamond', fillColor: th.branchColors[3], textColor: '#FFF', x: 0, y: 0 },
+      { id: makeId('mm'), parentId: rootId, title: 'Critérios de Escolha', emoji: '📋', shape: 'rounded', fillColor: th.branchColors[4], textColor: '#FFF', x: 0, y: 0 },
     ];
   } else {
     title = 'Mapa Mental';
@@ -553,6 +665,27 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       nodesLayer.innerHTML = '';
       var nodeMap = {};
       data.nodes.forEach(function(n) { nodeMap[n.id] = n; });
+      (data.connections || []).forEach(function(connection) {
+        var source = nodeMap[connection.sourceNodeId], target = nodeMap[connection.targetNodeId];
+        if (!source || !target || source.id === target.id) return;
+        var mx = (source.x + target.x) / 2, my = (source.y + target.y) / 2;
+        var d = 'M ' + source.x + ',' + source.y + ' Q ' + (mx + 18) + ',' + (my - 18) + ' ' + target.x + ',' + target.y;
+        var attrs = { d: d, fill: 'none', stroke: connection.color || data.theme.lineColor, 'stroke-width': '2', opacity: '0.9', 'stroke-linecap': 'round' };
+        if (connection.style !== 'solid') attrs['stroke-dasharray'] = '6 5';
+        edgesLayer.appendChild(createSvgEl('path', attrs));
+        if (connection.arrow) {
+          var angle = Math.atan2(target.y - source.y, target.x - source.x);
+          var tipX = target.x - Math.cos(angle) * 22, tipY = target.y - Math.sin(angle) * 22;
+          var baseX = tipX - Math.cos(angle) * 10, baseY = tipY - Math.sin(angle) * 10;
+          var sideX = Math.sin(angle) * 5, sideY = -Math.cos(angle) * 5;
+          edgesLayer.appendChild(createSvgEl('polygon', { points: tipX + ',' + tipY + ' ' + (baseX + sideX) + ',' + (baseY + sideY) + ' ' + (baseX - sideX) + ',' + (baseY - sideY), fill: connection.color || data.theme.lineColor }));
+        }
+        if (connection.label) {
+          var label = createSvgEl('text', { x: mx + 18, y: my - 22, 'text-anchor': 'middle', fill: data.theme.canvasBg === '#F8FAFC' ? '#334155' : '#cbd5e1', 'font-size': '10', 'font-weight': '700' });
+          label.textContent = connection.label;
+          edgesLayer.appendChild(label);
+        }
+      });
       data.nodes.forEach(function(n) {
         if (!n.parentId || !nodeMap[n.parentId]) return;
         var p = nodeMap[n.parentId], x1 = p.x, y1 = p.y, x2 = n.x, y2 = n.y;
@@ -616,6 +749,8 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       applyCam();
     };
     var mode = 'none', activeNodeId = null, startTouch = { x: 0, y: 0 }, startCam = { x: 0, y: 0, scale: 1 }, startNodePos = { x: 0, y: 0 }, movedDist = 0, pinchStartDist = 0;
+    var longPressTimer = null, longPressTriggered = false, lastTapAt = 0;
+    function clearLongPress() { if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; } }
     svg.addEventListener('touchstart', function(e) {
       if (e.touches.length === 2) {
         mode = 'pinch';
@@ -634,7 +769,18 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       }
       if (activeNodeId && curData) {
         var found = curData.nodes.find(function(n) { return n.id === activeNodeId; });
-        if (found) { mode = 'dragNode'; startNodePos = { x: found.x, y: found.y }; return; }
+        if (found) {
+          mode = 'dragNode'; startNodePos = { x: found.x, y: found.y };
+          longPressTriggered = false;
+          var previewId = activeNodeId;
+          longPressTimer = setTimeout(function() {
+            if (movedDist <= 7 && activeNodeId === previewId) {
+              longPressTriggered = true; mode = 'preview';
+              send({ type: 'PREVIEW_NODE', id: previewId });
+            }
+          }, 480);
+          return;
+        }
       }
       mode = 'pan'; activeNodeId = null; startCam = { x: cam.x, y: cam.y, scale: cam.scale };
     }, { passive: false });
@@ -655,6 +801,7 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       if (e.touches.length !== 1) return;
       var t = e.touches[0], dx = t.clientX - startTouch.x, dy = t.clientY - startTouch.y;
       movedDist = Math.hypot(dx, dy);
+      if (movedDist > 7) clearLongPress();
       if (mode === 'pan') { cam.x = startCam.x + dx; cam.y = startCam.y + dy; applyCam(); }
       else if (mode === 'dragNode' && activeNodeId && movedDist > 5) {
         var nd = curData.nodes.find(function(n) { return n.id === activeNodeId; });
@@ -662,14 +809,18 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       }
     }, { passive: false });
     svg.addEventListener('touchend', function() {
-      if (mode === 'dragNode' && activeNodeId) {
-        if (movedDist <= 7) send({ type: 'SELECT_NODE', id: activeNodeId });
-        else {
+      clearLongPress();
+      if (mode === 'dragNode' && activeNodeId && !longPressTriggered) {
+        if (movedDist <= 7) {
+          var now = Date.now();
+          if (now - lastTapAt < 320) { window.focusNode(activeNodeId); lastTapAt = 0; }
+          else { send({ type: 'SELECT_NODE', id: activeNodeId }); lastTapAt = now; }
+        } else {
           var nd = curData.nodes.find(function(n) { return n.id === activeNodeId; });
           if (nd) send({ type: 'MOVE_NODE', id: activeNodeId, x: nd.x, y: nd.y });
         }
       }
-      mode = 'none'; activeNodeId = null;
+      mode = 'none'; activeNodeId = null; longPressTriggered = false;
     });
   </script>
 </body>

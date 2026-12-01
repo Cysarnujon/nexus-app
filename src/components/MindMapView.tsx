@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import {
@@ -33,7 +34,7 @@ import {
   makeId,
   serializeBlocks,
 } from '../editor/blocks';
-import { persistMediaFile } from '../utils/media';
+import { persistMediaFile, shareLocalFile } from '../utils/media';
 import {
   COLOR_SWATCHES,
   EMOJI_PRESETS,
@@ -42,11 +43,14 @@ import {
   MAP_THEMES,
   MINDMAP_SHELL_HTML,
   MapThemeKey,
+  MindMapConnection,
   MindMapDoc,
   MindMapNode,
   NODE_SHAPES,
+  canReparentMindMapNode,
   computeAutoLayout,
   createTemplateDoc,
+  getDescendantNodeIds,
   getVisibleNodeIds,
 } from './mindmapEngine';
 
@@ -57,6 +61,25 @@ interface MindMapViewProps {
 }
 
 const STORAGE_KEY = 'prod_mindmaps_v1';
+const CUSTOM_TEMPLATES_KEY = 'prod_mindmap_custom_templates_v1';
+type SavedMindMapTemplate = { id: string; name: string; doc: MindMapDoc; savedAt: number };
+
+function cloneSavedTemplate(template: SavedMindMapTemplate): MindMapDoc {
+  const idMap = new Map(template.doc.nodes.map((node) => [node.id, makeId('mm')]));
+  const nodes = template.doc.nodes.map((node) => ({
+    ...node,
+    id: idMap.get(node.id)!,
+    parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null,
+    todos: node.todos?.map((todo) => ({ ...todo, id: makeId('todo') })),
+  }));
+  const connections = (template.doc.connections ?? []).map((connection) => ({
+    ...connection,
+    id: makeId('conn'),
+    sourceNodeId: idMap.get(connection.sourceNodeId) ?? '',
+    targetNodeId: idMap.get(connection.targetNodeId) ?? '',
+  })).filter((connection) => connection.sourceNodeId && connection.targetNodeId);
+  return { ...template.doc, id: makeId('doc'), title: template.name, nodes, connections, updatedAt: Date.now() };
+}
 
 function NodeAudioPlayer({ uri, theme }: { uri: string; theme: EditorTheme }) {
   const player = useAudioPlayer(uri);
@@ -117,8 +140,15 @@ export default function MindMapView({
   });
 
   const [activeDocId, setActiveDocId] = useState<string>(() => docs[0].id);
-  const [undoStack, setUndoStack] = useState<MindMapDoc[]>([]);
-  const [redoStack, setRedoStack] = useState<MindMapDoc[]>([]);
+  const [customTemplates, setCustomTemplates] = useState<SavedMindMapTemplate[]>(() => {
+    try { const raw = getAppMeta(CUSTOM_TEMPLATES_KEY); const parsed = raw ? JSON.parse(raw) : []; return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+  });
+  const [templateSaveVisible, setTemplateSaveVisible] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const [undoHistory, setUndoHistory] = useState<Record<string, MindMapDoc[]>>({});
+  const [redoHistory, setRedoHistory] = useState<Record<string, MindMapDoc[]>>({});
+  const undoStack = undoHistory[activeDocId] ?? [];
+  const redoStack = redoHistory[activeDocId] ?? [];
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() => [
     docs[0].nodes[0]?.id ?? '',
@@ -143,6 +173,9 @@ export default function MindMapView({
   const [exportModalVisible, setExportModalVisible] = useState(false);
 
   const [draftNode, setDraftNode] = useState<MindMapNode | null>(null);
+  const [draftConnection, setDraftConnection] = useState<MindMapConnection | null>(null);
+  const [connectionModalVisible, setConnectionModalVisible] = useState(false);
+  const [previewNodeId, setPreviewNodeId] = useState<string | null>(null);
   const [newTodoText, setNewTodoText] = useState('');
   const [aiTopicInput, setAiTopicInput] = useState('');
   const [importMarkdownText, setImportMarkdownText] = useState('');
@@ -154,12 +187,36 @@ export default function MindMapView({
     () => docs.find((d) => d.id === activeDocId) ?? docs[0],
     [docs, activeDocId]
   );
+  const previewNode = previewNodeId ? activeDoc.nodes.find((node) => node.id === previewNodeId) ?? null : null;
 
   const primaryNodeId = selectedIds[0] ?? activeDoc.nodes[0]?.id ?? '';
   const selectedNode = useMemo(
     () => activeDoc.nodes.find((n) => n.id === primaryNodeId) ?? null,
     [activeDoc.nodes, primaryNodeId]
   );
+
+  const persistCustomTemplates = (nextTemplates: SavedMindMapTemplate[]) => {
+    setCustomTemplates(nextTemplates);
+    setAppMeta(CUSTOM_TEMPLATES_KEY, JSON.stringify(nextTemplates));
+  };
+
+  const saveActiveAsTemplate = () => {
+    const name = templateName.trim();
+    if (!name) { Alert.alert('Nome necessário', 'Digite um nome para o modelo.'); return; }
+    const saved: SavedMindMapTemplate = { id: makeId('tpl'), name, doc: JSON.parse(JSON.stringify(activeDoc)), savedAt: Date.now() };
+    persistCustomTemplates([saved, ...customTemplates]);
+    setTemplateName('');
+    setTemplateSaveVisible(false);
+    Alert.alert('Modelo salvo', 'Seu mapa foi adicionado à biblioteca de modelos personalizados.');
+  };
+
+  const createMapFromSavedTemplate = (template: SavedMindMapTemplate) => {
+    const newDoc = cloneSavedTemplate(template);
+    persistDocs([newDoc, ...docs]);
+    setActiveDocId(newDoc.id);
+    setSelectedIds([newDoc.nodes[0]?.id ?? '']);
+    setMapsModalVisible(false);
+  };
 
   const persistDocs = (nextDocs: MindMapDoc[]) => {
     setDocs(nextDocs);
@@ -168,26 +225,28 @@ export default function MindMapView({
 
   const commitActiveDoc = (nextDoc: MindMapDoc, pushHistory = true) => {
     if (pushHistory) {
-      setUndoStack((prev) => [...prev.slice(-20), activeDoc]);
-      setRedoStack([]);
+      setUndoHistory((prev) => ({ ...prev, [activeDoc.id]: [...(prev[activeDoc.id] ?? []).slice(-20), activeDoc] }));
+      setRedoHistory((prev) => ({ ...prev, [activeDoc.id]: [] }));
     }
-    const updated = { ...nextDoc, updatedAt: Date.now() };
-    persistDocs(docs.map((d) => (d.id === updated.id ? updated : d)));
+    const updated = { ...nextDoc, updatedAt: Date.now() };    persistDocs(docs.map((d) => (d.id === updated.id ? updated : d)));
   };
 
   const handleUndo = () => {
     if (undoStack.length === 0) return;
     const prevDoc = undoStack[undoStack.length - 1];
-    setRedoStack((r) => [...r.slice(-20), activeDoc]);
-    setUndoStack((u) => u.slice(0, -1));
+    setRedoHistory((r) => ({
+      ...r,
+      [activeDoc.id]: [...(r[activeDoc.id] ?? []).slice(-20), activeDoc],
+    }));
+    setUndoHistory((u) => ({ ...u, [activeDoc.id]: (u[activeDoc.id] ?? []).slice(0, -1) }));
     persistDocs(docs.map((d) => (d.id === prevDoc.id ? prevDoc : d)));
   };
 
   const handleRedo = () => {
     if (redoStack.length === 0) return;
     const nextDoc = redoStack[redoStack.length - 1];
-    setUndoStack((u) => [...u.slice(-20), activeDoc]);
-    setRedoStack((r) => r.slice(0, -1));
+    setUndoHistory((u) => ({ ...u, [activeDoc.id]: [...(u[activeDoc.id] ?? []).slice(-20), activeDoc] }));
+    setRedoHistory((r) => ({ ...r, [activeDoc.id]: (r[activeDoc.id] ?? []).slice(0, -1) }));
     persistDocs(docs.map((d) => (d.id === nextDoc.id ? nextDoc : d)));
   };
 
@@ -196,13 +255,7 @@ export default function MindMapView({
     const visibleSet = getVisibleNodeIds(activeDoc.nodes);
     const hiddenCounts: Record<string, number> = {};
     for (const n of activeDoc.nodes) {
-      if (n.collapsed) {
-        const countDesc = (pid: string): number => {
-          const ch = activeDoc.nodes.filter((x) => x.parentId === pid);
-          return ch.reduce((acc, c) => acc + 1 + countDesc(c.id), 0);
-        };
-        hiddenCounts[n.id] = countDesc(n.id);
-      }
+      if (n.collapsed) hiddenCounts[n.id] = getDescendantNodeIds(activeDoc.nodes, n.id).size;
     }
 
     const visibleNodes = activeDoc.nodes
@@ -215,6 +268,7 @@ export default function MindMapView({
       selectedIds,
       highlightId,
       nodes: visibleNodes,
+      connections: (activeDoc.connections ?? []).filter((connection) => visibleSet.has(connection.sourceNodeId) && visibleSet.has(connection.targetNodeId)),
     };
 
     webViewRef.current?.injectJavaScript(
@@ -234,7 +288,9 @@ export default function MindMapView({
         x?: number;
         y?: number;
       };
-      if (msg.type === 'SELECT_NODE' && msg.id) {
+      if (msg.type === 'PREVIEW_NODE' && msg.id) {
+        setPreviewNodeId(msg.id);
+      } else if (msg.type === 'SELECT_NODE' && msg.id) {
         if (multiSelectMode) {
           setSelectedIds((prev) =>
             prev.includes(msg.id!)
@@ -325,7 +381,8 @@ export default function MindMapView({
     }
     const remaining = activeDoc.nodes.filter((n) => !toRemove.has(n.id));
     const laidOut = computeAutoLayout(remaining, activeDoc.layout);
-    commitActiveDoc({ ...activeDoc, nodes: laidOut }, true);
+    const connections = (activeDoc.connections ?? []).filter((connection) => !toRemove.has(connection.sourceNodeId) && !toRemove.has(connection.targetNodeId));
+    commitActiveDoc({ ...activeDoc, nodes: laidOut, connections }, true);
     setSelectedIds([laidOut[0]?.id ?? '']);
   };
 
@@ -346,6 +403,51 @@ export default function MindMapView({
     setSelectedIds([clone.id]);
   };
 
+  const createFreeConnection = () => {
+    if (selectedIds.length !== 2 || selectedIds[0] === selectedIds[1]) return;
+    const [sourceNodeId, targetNodeId] = selectedIds;
+    const exists = (activeDoc.connections ?? []).some((connection) => (connection.sourceNodeId === sourceNodeId && connection.targetNodeId === targetNodeId) || (connection.sourceNodeId === targetNodeId && connection.targetNodeId === sourceNodeId));
+    if (exists) { Alert.alert('Ligação existente', 'Esses dois tópicos já possuem uma ligação livre.'); return; }
+    const connection: MindMapConnection = { id: makeId('link'), sourceNodeId, targetNodeId, label: 'Relação', color: MAP_THEMES[activeDoc.theme].lineColor, style: 'dashed' };
+    commitActiveDoc({ ...activeDoc, connections: [...(activeDoc.connections ?? []), connection] }, true);
+  };
+
+  const openConnectionEditor = () => {
+    if (selectedIds.length !== 2) return;
+    const [a, b] = selectedIds;
+    const connection = (activeDoc.connections ?? []).find((item) =>
+      (item.sourceNodeId === a && item.targetNodeId === b) ||
+      (item.sourceNodeId === b && item.targetNodeId === a)
+    );
+    if (!connection) return;
+    setDraftConnection({ ...connection });
+    setConnectionModalVisible(true);
+  };
+
+  const saveConnection = () => {
+    if (!draftConnection) return;
+    const connections = (activeDoc.connections ?? []).map((item) =>
+      item.id === draftConnection.id ? draftConnection : item
+    );
+    commitActiveDoc({ ...activeDoc, connections }, true);
+    setConnectionModalVisible(false);
+    setDraftConnection(null);
+  };
+
+  const removeFreeConnection = () => {
+    if (selectedIds.length !== 2) return;
+    const [a, b] = selectedIds;
+    const connections = (activeDoc.connections ?? []).filter((connection) => !((connection.sourceNodeId === a && connection.targetNodeId === b) || (connection.sourceNodeId === b && connection.targetNodeId === a)));
+    if (connections.length !== (activeDoc.connections ?? []).length) commitActiveDoc({ ...activeDoc, connections }, true);
+  };
+
+  const focusSelectedNode = () => {
+    if (!primaryNodeId) return;
+    webViewRef.current?.injectJavaScript(
+      `if (window.focusNode) { window.focusNode(${JSON.stringify(primaryNodeId)}); } true;`
+    );
+  };
+
   const batchStyleSelected = (patch: Partial<MindMapNode>) => {
     const selSet = new Set(selectedIds);
     const nextNodes = activeDoc.nodes.map((n) =>
@@ -353,14 +455,33 @@ export default function MindMapView({
     );
     commitActiveDoc({ ...activeDoc, nodes: nextNodes }, true);
   };
-
   const openEditModal = (node: MindMapNode) => {
     setDraftNode({
       ...node,
-      todos: node.todos ? node.todos.map((t) => ({ ...t })) : [],
-    });
+      todos: node.todos ? node.todos.map((t) => ({ ...t })) : [],    });
     setNewTodoText('');
     setEditNodeModalVisible(true);
+  };
+
+  const pickNodeDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const saved = await persistMediaFile(asset.uri, asset.name || 'mindmap_document');
+      setDraftNode((current) => current ? { ...current, attachmentUri: saved, attachmentName: asset.name, attachmentMimeType: asset.mimeType } : null);
+    } catch (err) {
+      Alert.alert('Erro ao anexar arquivo', String(err));
+    }
+  };
+
+  const openNodeDocument = async () => {
+    if (!draftNode?.attachmentUri) return;
+    try {
+      await shareLocalFile(draftNode.attachmentUri, draftNode.attachmentMimeType);
+    } catch (err) {
+      Alert.alert('Não foi possível abrir o arquivo', String(err));
+    }
   };
 
   const pickNodeImage = async () => {
@@ -410,12 +531,13 @@ export default function MindMapView({
   const orderedPresentationNodes = useMemo(() => {
     const visible = getVisibleNodeIds(activeDoc.nodes);
     const list: MindMapNode[] = [];
+    const visited = new Set<string>();
     const visit = (pid: string | null) => {
       activeDoc.nodes
         .filter((n) => n.parentId === pid && visible.has(n.id))
         .forEach((n) => {
-          list.push(n);
-          visit(n.id);
+          if (visited.has(n.id)) return;
+          visited.add(n.id); list.push(n); visit(n.id);
         });
     };
     visit(null);
@@ -532,20 +654,21 @@ export default function MindMapView({
       lineStyle: 'curved',
       nodes: computeAutoLayout(parsedNodes, 'balanced'),
       updatedAt: Date.now(),
-    };
-    persistDocs([newDoc, ...docs]);
+    };    persistDocs([newDoc, ...docs]);
     setActiveDocId(newDoc.id);
     setSelectedIds([parsedNodes[0].id]);
     setImportMarkdownText('');
-    setAiImportModalVisible(false);
-  };
+    setAiImportModalVisible(false);  };
 
   const buildOutlineMarkdown = (): string => {
     const lines: string[] = [];
+    const visited = new Set<string>();
     const walk = (pid: string | null, depth: number) => {
       activeDoc.nodes
         .filter((n) => n.parentId === pid)
         .forEach((n) => {
+          if (visited.has(n.id)) return;
+          visited.add(n.id);
           const prefix = depth === 0 ? '# ' : `${'  '.repeat(depth - 1)}- `;
           lines.push(`${prefix}${n.emoji ? `${n.emoji} ` : ''}${n.title}`);
           if (n.notes) lines.push(`${'  '.repeat(depth)}  > ${n.notes}`);
@@ -580,10 +703,13 @@ export default function MindMapView({
         `Exportado do Mapa Mental (miMind): ${activeDoc.title}`
       ),
     ];
+    const visited = new Set<string>();
     const walk = (pid: string | null, depth: number) => {
       activeDoc.nodes
         .filter((n) => n.parentId === pid)
         .forEach((n) => {
+          if (visited.has(n.id)) return;
+          visited.add(n.id);
           const label = `${n.emoji ? `${n.emoji} ` : ''}${n.title}`;
           if (depth === 0) blocks.push(createBlock('h1', label));
           else if (depth === 1) blocks.push(createBlock('h2', label));
@@ -707,8 +833,7 @@ export default function MindMapView({
         <View style={{ flexDirection: 'row', gap: 5, alignItems: 'center' }}>
           <TouchableOpacity
             onPress={handleUndo}
-            disabled={undoStack.length === 0}
-            style={[
+            disabled={undoStack.length === 0}            style={[
               styles.iconBtn,
               {
                 backgroundColor: theme.surfaceAlt,
@@ -717,8 +842,7 @@ export default function MindMapView({
             ]}
           >
             <Text style={{ color: theme.text, fontWeight: '700' }}>↶</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          </TouchableOpacity>          <TouchableOpacity
             onPress={handleRedo}
             disabled={redoStack.length === 0}
             style={[
@@ -820,6 +944,32 @@ export default function MindMapView({
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              onPress={focusSelectedNode}
+              style={[styles.subChip, { backgroundColor: theme.surfaceAlt }]}
+              disabled={!selectedNode}
+            >
+              <Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>
+                ⌖ Centralizar
+              </Text>
+            </TouchableOpacity>
+            {selectedIds.length === 2 && (
+              <>
+                <TouchableOpacity onPress={createFreeConnection} style={[styles.subChip, { backgroundColor: '#0F766E' }]}>
+                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>↗ Ligar tópicos</Text>
+                </TouchableOpacity>
+                {(activeDoc.connections ?? []).some((connection) => (connection.sourceNodeId === selectedIds[0] && connection.targetNodeId === selectedIds[1]) || (connection.sourceNodeId === selectedIds[1] && connection.targetNodeId === selectedIds[0])) && (
+                  <>
+                    <TouchableOpacity onPress={openConnectionEditor} style={[styles.subChip, { backgroundColor: '#1D4ED8' }]}>
+                      <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>✎ Personalizar</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={removeFreeConnection} style={[styles.subChip, { backgroundColor: '#7F1D1D' }]}>
+                      <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>Remover ligação</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </>
+            )}
+            <TouchableOpacity
               onPress={() => {
                 setMultiSelectMode((m) => !m);
                 if (multiSelectMode && selectedIds.length > 1) {
@@ -888,8 +1038,7 @@ export default function MindMapView({
             style={[
               styles.searchInput,
               {
-                backgroundColor: theme.bg,
-                borderColor: theme.border,
+                backgroundColor: theme.bg,                borderColor: theme.border,
                 color: theme.text,
               },
             ]}
@@ -897,8 +1046,7 @@ export default function MindMapView({
             onChangeText={setSearchQuery}
             placeholder="Encontrar nó no mapa..."
             placeholderTextColor={theme.textDim}
-            autoFocus
-          />
+            autoFocus          />
           {searchMatches.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
@@ -1038,6 +1186,14 @@ export default function MindMapView({
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
+                onPress={focusSelectedNode}
+                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
+              >
+                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
+                  ⌖ Centralizar
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
                 onPress={() => openEditModal(selectedNode)}
                 style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
               >
@@ -1069,16 +1225,14 @@ export default function MindMapView({
                   >
                     <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
                       🔀 Mover
-                    </Text>
-                  </TouchableOpacity>
+                    </Text>                  </TouchableOpacity>
                   <TouchableOpacity
                     onPress={duplicateSelectedNode}
                     style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
                   >
                     <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
                       ⎘ Duplicar
-                    </Text>
-                  </TouchableOpacity>
+                    </Text>                  </TouchableOpacity>
                   <TouchableOpacity
                     onPress={deleteSelectedNodes}
                     style={[styles.actBtn, { backgroundColor: '#450A0A' }]}
@@ -1093,6 +1247,49 @@ export default function MindMapView({
           </View>
         )
       )}
+
+      {/* MODAL: Personalizar Ligação Livre */}
+      <Modal
+        visible={connectionModalVisible && !!draftConnection}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConnectionModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Personalizar ligação</Text>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>RÓTULO</Text>
+            <TextInput
+              style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]}
+              value={draftConnection?.label ?? ''}
+              onChangeText={(label) => setDraftConnection((current) => current ? { ...current, label } : null)}
+              placeholder="Ex.: depende de, relacionado a..."
+              placeholderTextColor={theme.textDim}
+            />
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>COR DA LINHA</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 14 }}>
+              {COLOR_SWATCHES.map((hex) => (
+                <TouchableOpacity key={hex} onPress={() => setDraftConnection((current) => current ? { ...current, color: hex } : null)} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: hex, borderWidth: draftConnection?.color === hex ? 3 : 1, borderColor: draftConnection?.color === hex ? theme.accent : theme.border }} />
+              ))}
+            </View>
+            <TouchableOpacity onPress={() => setDraftConnection((current) => current ? { ...current, arrow: !current.arrow } : null)} style={[styles.actBtn, { alignSelf: 'flex-start', marginBottom: 12, backgroundColor: draftConnection?.arrow ? theme.accent : theme.surfaceAlt }]}>
+              <Text style={{ color: draftConnection?.arrow ? '#FFF' : theme.text, fontWeight: '700', fontSize: 12 }}>{draftConnection?.arrow ? '✓ Com seta' : '＋ Adicionar seta'}</Text>
+            </TouchableOpacity>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>ESTILO</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
+              {([{ key: 'solid', label: 'Linha contínua' }, { key: 'dashed', label: 'Tracejada' }] as const).map((option) => (
+                <TouchableOpacity key={option.key} onPress={() => setDraftConnection((current) => current ? { ...current, style: option.key } : null)} style={[styles.actBtn, { backgroundColor: draftConnection?.style === option.key ? theme.accent : theme.surfaceAlt }]}>
+                  <Text style={{ color: draftConnection?.style === option.key ? '#FFF' : theme.text, fontWeight: '700', fontSize: 12 }}>{option.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
+              <TouchableOpacity onPress={() => setConnectionModalVisible(false)} style={{ padding: 8 }}><Text style={{ color: theme.textDim }}>Cancelar</Text></TouchableOpacity>
+              <TouchableOpacity onPress={saveConnection} style={[styles.saveBtn, { backgroundColor: theme.accent }]}><Text style={{ color: '#FFF', fontWeight: '700' }}>Salvar</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* MODAL: Editar Nó Rico */}
       <Modal
@@ -1250,21 +1447,56 @@ export default function MindMapView({
                   onPress={() =>
                     setDraftNode((d) => (d ? { ...d, italic: !d.italic } : null))
                   }
-                  style={[
-                    styles.miniSquare,
+                  style={[                    styles.miniSquare,
                     {
                       backgroundColor: draftNode?.italic
                         ? theme.accent
                         : theme.surfaceAlt,
                     },
-                  ]}
-                >
+                  ]}                >
                   <Text style={{ color: '#FFF', fontStyle: 'italic', fontWeight: '700' }}>
                     I
                   </Text>
                 </TouchableOpacity>
               </View>
 
+              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>
+                COR DO TEXTO
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+                {COLOR_SWATCHES.map((hex) => (
+                  <TouchableOpacity
+                    key={`text-${hex}`}
+                    onPress={() => setDraftNode((d) => (d ? { ...d, textColor: hex } : null))}
+                    style={{
+                      width: 25, height: 25, borderRadius: 13, backgroundColor: hex,
+                      borderWidth: draftNode?.textColor === hex ? 3 : 1,
+                      borderColor: draftNode?.textColor === hex ? theme.accent : theme.border,
+                    }}
+                  />
+                ))}
+              </View>
+              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>
+                TAMANHO DA FONTE
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                <TouchableOpacity
+                  onPress={() => setDraftNode((d) => d ? { ...d, fontSize: Math.max(9, (d.fontSize ?? 13) - 1) } : null)}
+                  style={[styles.miniSquare, { backgroundColor: theme.surfaceAlt }]}
+                >
+                  <Text style={{ color: theme.text, fontWeight: '800' }}>A−</Text>
+                </TouchableOpacity>
+                <Text style={{ color: theme.text, fontWeight: '800', minWidth: 32, textAlign: 'center' }}>
+                  {draftNode?.fontSize ?? 13}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setDraftNode((d) => d ? { ...d, fontSize: Math.min(24, (d.fontSize ?? 13) + 1) } : null)}
+                  style={[styles.miniSquare, { backgroundColor: theme.surfaceAlt }]}
+                >
+                  <Text style={{ color: theme.text, fontWeight: '800' }}>A+</Text>
+                </TouchableOpacity>
+                <Text style={{ color: theme.textDim, fontSize: 11 }}>9–24 pt</Text>
+              </View>
               <TextInput
                 style={[
                   styles.input,
@@ -1363,6 +1595,20 @@ export default function MindMapView({
                 </TouchableOpacity>
               </View>
 
+              <TouchableOpacity
+                onPress={pickNodeDocument}
+                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, alignSelf: 'stretch', alignItems: 'center', marginBottom: 8 }]}
+              >
+                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
+                  {draftNode?.attachmentName ? '📎 Trocar arquivo anexado' : '📎 Anexar documento ou arquivo'}
+                </Text>
+              </TouchableOpacity>
+              {!!draftNode?.attachmentUri && (
+                <TouchableOpacity onPress={openNodeDocument} style={[styles.audioChip, { backgroundColor: theme.surfaceAlt, borderColor: theme.border, marginBottom: 10 }]}>
+                  <Text style={{ color: theme.accent, fontWeight: '700', fontSize: 12 }}>📄 {draftNode.attachmentName || 'Arquivo anexado'} · Abrir/compartilhar</Text>
+                </TouchableOpacity>
+              )}
+
               {draftNode?.imageUri && (
                 <Image
                   source={{ uri: draftNode.imageUri }}
@@ -1431,14 +1677,12 @@ export default function MindMapView({
                       )
                     }
                   >
-                    <Text style={{ color: '#F87171', fontSize: 12 }}>✕</Text>
-                  </TouchableOpacity>
+                    <Text style={{ color: '#F87171', fontSize: 12 }}>✕</Text>                  </TouchableOpacity>
                 </View>
               ))}
               <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
                 <TextInput
-                  style={[
-                    styles.input,
+                  style={[                    styles.input,
                     {
                       flex: 1,
                       marginBottom: 0,
@@ -1479,6 +1723,42 @@ export default function MindMapView({
                 >
                   <Text style={{ color: '#FFF', fontWeight: '800' }}>+</Text>
                 </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>TABELA DO TÓPICO</Text>
+              {(draftNode?.tableData ?? []).map((row, rowIndex) => (
+                <View key={`table-row-${rowIndex}`} style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
+                  {row.map((cell, colIndex) => (
+                    <TextInput key={`table-cell-${rowIndex}-${colIndex}`} value={cell}
+                      onChangeText={(value) => setDraftNode((d) => {
+                        if (!d) return null;
+                        const data = (d.tableData ?? [['Coluna 1', 'Coluna 2'], ['', '']]).map((r) => [...r]);
+                        data[rowIndex][colIndex] = value;
+                        return { ...d, tableData: data };
+                      })}
+                      placeholder={rowIndex === 0 ? `Coluna ${colIndex + 1}` : 'Valor'}
+                      placeholderTextColor={theme.textDim}
+                      style={[styles.input, { flex: 1, minWidth: 0, marginBottom: 0, backgroundColor: theme.bg, borderColor: theme.border, color: theme.text, paddingHorizontal: 8 }]} />
+                  ))}
+                  {rowIndex > 0 && <TouchableOpacity onPress={() => setDraftNode((d) => d ? { ...d, tableData: (d.tableData ?? []).filter((_, i) => i !== rowIndex) } : null)} style={[styles.miniSquare, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text }}>−</Text></TouchableOpacity>}
+                </View>
+              ))}
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                <TouchableOpacity onPress={() => setDraftNode((d) => { if (!d) return null; const current = d.tableData ?? [['Coluna 1', 'Coluna 2'], ['', '']]; return { ...d, tableData: [...current, Array(Math.max(1, current[0]?.length ?? 2)).fill('')] }; })} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, flex: 1, alignItems: 'center' }]}><Text style={{ color: theme.text, fontWeight: '700', fontSize: 12 }}>＋ Linha</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setDraftNode((d) => { if (!d) return null; const current = d.tableData ?? [['Coluna 1', 'Coluna 2'], ['', '']]; return { ...d, tableData: current.map((r, i) => [...r, i === 0 ? `Coluna ${r.length + 1}` : '']) }; })} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, flex: 1, alignItems: 'center' }]}><Text style={{ color: theme.text, fontWeight: '700', fontSize: 12 }}>＋ Coluna</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setDraftNode((d) => d ? { ...d, tableData: undefined } : null)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, alignItems: 'center' }]}><Text style={{ color: theme.text, fontWeight: '700', fontSize: 12 }}>Limpar</Text></TouchableOpacity>
+              </View>
+              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>DADOS PARA GRÁFICO</Text>
+              {(draftNode?.chartData ?? []).map((item, index) => (
+                <View key={item.id} style={{ flexDirection: 'row', gap: 6, marginBottom: 6, alignItems: 'center' }}>
+                  <TextInput value={item.label} onChangeText={(label) => setDraftNode((d) => d ? { ...d, chartData: (d.chartData ?? []).map((entry, i) => i === index ? { ...entry, label } : entry) } : null)} placeholder="Categoria" placeholderTextColor={theme.textDim} style={[styles.input, { flex: 1, marginBottom: 0, backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]} />
+                  <TextInput value={String(item.value)} onChangeText={(raw) => setDraftNode((d) => d ? { ...d, chartData: (d.chartData ?? []).map((entry, i) => i === index ? { ...entry, value: Number(raw.replace(',', '.')) || 0 } : entry) } : null)} keyboardType="numeric" placeholder="Valor" placeholderTextColor={theme.textDim} style={[styles.input, { width: 82, marginBottom: 0, backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]} />
+                  <TouchableOpacity onPress={() => setDraftNode((d) => d ? { ...d, chartData: (d.chartData ?? []).filter((_, i) => i !== index) } : null)} style={[styles.miniSquare, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text }}>−</Text></TouchableOpacity>
+                </View>
+              ))}
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                <TouchableOpacity onPress={() => setDraftNode((d) => d ? { ...d, chartData: [...(d.chartData ?? []), { id: makeId('chart'), label: `Item ${(d.chartData ?? []).length + 1}`, value: 0 }] } : null)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, flex: 1, alignItems: 'center' }]}><Text style={{ color: theme.text, fontWeight: '700', fontSize: 12 }}>＋ Adicionar dado</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setDraftNode((d) => d ? { ...d, chartData: undefined } : null)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, alignItems: 'center' }]}><Text style={{ color: theme.text, fontWeight: '700', fontSize: 12 }}>Limpar</Text></TouchableOpacity>
               </View>
 
               <Text style={[styles.fieldLbl, { color: theme.textDim }]}>
@@ -1528,6 +1808,8 @@ export default function MindMapView({
                     batchStyleSelected({
                       shape: draftNode.shape,
                       fillColor: draftNode.fillColor,
+                      textColor: draftNode.textColor,
+                      fontSize: draftNode.fontSize,
                       bold: draftNode.bold,
                       italic: draftNode.italic,
                     });
@@ -1543,6 +1825,20 @@ export default function MindMapView({
               >
                 <Text style={{ color: '#FFF', fontWeight: '700' }}>Salvar</Text>
               </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={templateSaveVisible} transparent animationType="fade" onRequestClose={() => setTemplateSaveVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Salvar como modelo</Text>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>NOME DO MODELO</Text>
+            <TextInput value={templateName} onChangeText={setTemplateName} placeholder="Ex.: Meu modelo de planejamento" placeholderTextColor={theme.textDim} style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity onPress={() => setTemplateSaveVisible(false)} style={[styles.actBtn, { flex: 1, alignItems: 'center', backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontWeight: '700' }}>Cancelar</Text></TouchableOpacity>
+              <TouchableOpacity onPress={saveActiveAsTemplate} style={[styles.saveBtn, { flex: 1, backgroundColor: theme.accent }]}><Text style={{ color: '#FFF', fontWeight: '700' }}>Salvar modelo</Text></TouchableOpacity>
             </View>
           </View>
         </View>
@@ -1612,15 +1908,30 @@ export default function MindMapView({
                         persistDocs(filtered);
                         if (activeDocId === d.id) {
                           setActiveDocId(filtered[0].id);
-                        }
-                      }}
+                        }                      }}
                     >
                       <Text style={{ color: '#FCA5A5', fontSize: 14 }}>🗑</Text>
                     </TouchableOpacity>
-                  )}
-                </View>
+                  )}                </View>
               ))}
 
+              <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 12 }]}>MINHA BIBLIOTECA DE MODELOS</Text>
+              <TouchableOpacity onPress={() => { setTemplateName(activeDoc.title); setTemplateSaveVisible(true); }} style={[styles.menuBtn, { backgroundColor: theme.accent }]}>
+                <Text style={{ color: '#FFF', fontWeight: '800' }}>＋ Salvar mapa atual como modelo</Text>
+              </TouchableOpacity>
+              {customTemplates.length === 0 ? (
+                <Text style={{ color: theme.textDim, fontSize: 12, padding: 8 }}>Seus modelos personalizados aparecerão aqui.</Text>
+              ) : customTemplates.map((tpl) => (
+                <View key={tpl.id} style={[styles.mapRow, { backgroundColor: theme.surfaceAlt }]}>
+                  <TouchableOpacity style={{ flex: 1 }} onPress={() => createMapFromSavedTemplate(tpl)}>
+                    <Text style={{ color: theme.text, fontWeight: '700' }}>{tpl.name}</Text>
+                    <Text style={{ color: theme.textDim, fontSize: 11 }}>{tpl.doc.nodes.length} nós • Toque para criar uma cópia</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => Alert.alert('Excluir modelo?', `O modelo "${tpl.name}" será removido. Os mapas criados a partir dele não serão afetados.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: () => persistCustomTemplates(customTemplates.filter((item) => item.id !== tpl.id)) }])}>
+                    <Text style={{ color: '#FCA5A5', fontSize: 14, padding: 8 }}>🗑</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
               <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 12 }]}>
                 CRIAR NOVO MAPA COM MODELO:
               </Text>
@@ -1631,6 +1942,10 @@ export default function MindMapView({
                   { k: 'study', l: '📚 Plano de Estudos Balanceado' },
                   { k: 'project', l: '🚀 Plano de Projeto (Árvore)' },
                   { k: 'org', l: '👑 Organograma' },
+                  { k: 'business', l: '🏢 Plano de Negócio' },
+                  { k: 'personal', l: '🌱 Planejamento Pessoal' },
+                  { k: 'course', l: '🎓 Estrutura de Curso' },
+                  { k: 'decision', l: '⚖️ Análise de Decisão' },
                 ] as const
               ).map((tpl) => (
                 <TouchableOpacity
@@ -1793,12 +2108,10 @@ export default function MindMapView({
         animationType="fade"
         onRequestClose={() => setLineModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View
+        <View style={styles.modalBackdrop}>          <View
             style={[
               styles.modalBox,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
+              { backgroundColor: theme.surface, borderColor: theme.border },            ]}
           >
             <Text style={[styles.modalTitle, { color: theme.text }]}>
               〰 Estilo das Conexões
@@ -1858,17 +2171,18 @@ export default function MindMapView({
             </Text>
             <ScrollView>
               {activeDoc.nodes
-                .filter((n) => n.id !== selectedNode?.id)
+                .filter((n) => !!selectedNode && n.id !== selectedNode.id && canReparentMindMapNode(activeDoc.nodes, selectedNode.id, n.id))
                 .map((candidate) => (
                   <TouchableOpacity
                     key={candidate.id}
                     style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt }]}
                     onPress={() => {
-                      if (!selectedNode) return;
+                      if (!selectedNode || !canReparentMindMapNode(activeDoc.nodes, selectedNode.id, candidate.id)) {
+                        Alert.alert('Movimentação inválida', 'Um tópico não pode ser movido para dentro de si mesmo ou de seus descendentes.');
+                        return;
+                      }
                       const nextNodes = activeDoc.nodes.map((n) =>
-                        n.id === selectedNode.id
-                          ? { ...n, parentId: candidate.id }
-                          : n
+                        n.id === selectedNode.id ? { ...n, parentId: candidate.id } : n
                       );
                       const laid = computeAutoLayout(nextNodes, activeDoc.layout);
                       commitActiveDoc({ ...activeDoc, nodes: laid }, true);
@@ -1973,12 +2287,10 @@ export default function MindMapView({
                 2. IMPORTAR ESTRUTURA / MARKDOWN (COLE TÓPICOS COM RECUO)
               </Text>
               <TextInput
-                style={[
-                  styles.input,
+                style={[                  styles.input,
                   {
                     backgroundColor: theme.bg,
-                    borderColor: theme.border,
-                    color: theme.text,
+                    borderColor: theme.border,                    color: theme.text,
                     minHeight: 110,
                     textAlignVertical: 'top',
                   },
@@ -2008,6 +2320,36 @@ export default function MindMapView({
             >
               <Text style={{ color: theme.textDim, fontWeight: '600' }}>Fechar</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL: Prévia rápida do tópico */}
+      <Modal visible={!!previewNode} transparent animationType="fade" onRequestClose={() => setPreviewNodeId(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: '78%' }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>{previewNode?.emoji ? `${previewNode.emoji} ` : ''}{previewNode?.title ?? 'Tópico'}</Text>
+            <ScrollView>
+              {!!previewNode?.tableData?.length && <View style={{ marginBottom: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 8, overflow: 'hidden' }}>{previewNode.tableData.map((row, rowIndex) => <View key={`preview-table-${rowIndex}`} style={{ flexDirection: 'row', borderBottomWidth: rowIndex === previewNode.tableData!.length - 1 ? 0 : 1, borderColor: theme.border }}>{row.map((cell, colIndex) => <Text key={`preview-cell-${rowIndex}-${colIndex}`} style={{ flex: 1, padding: 8, color: theme.text, fontWeight: rowIndex === 0 ? '800' : '400', backgroundColor: rowIndex === 0 ? theme.surfaceAlt : theme.surface }}>{cell || '—'}</Text>)}</View>)}</View>}
+              {!!previewNode?.chartData?.length && <View style={{ marginBottom: 12, padding: 10, backgroundColor: theme.surfaceAlt, borderRadius: 8 }}>
+                <Text style={{ color: theme.text, fontWeight: '800', marginBottom: 8 }}>📊 Dados do gráfico</Text>
+                {previewNode.chartData.map((item) => { const maxValue = Math.max(1, ...previewNode.chartData!.map((entry) => Math.max(0, entry.value))); return <View key={item.id} style={{ marginBottom: 8 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: theme.text, flex: 1 }}>{item.label}</Text><Text style={{ color: theme.text, fontWeight: '700' }}>{item.value}</Text></View>
+                  <View style={{ height: 7, borderRadius: 5, backgroundColor: theme.border, overflow: 'hidden', marginTop: 4 }}><View style={{ width: `${Math.max(0, item.value) / maxValue * 100}%`, height: 7, backgroundColor: theme.accent, borderRadius: 5 }} /></View>
+                </View>; })}
+              </View>}
+              {!!previewNode?.notes && <Text style={{ color: theme.text, fontSize: 14, lineHeight: 21, marginBottom: 12 }}>{previewNode.notes}</Text>}
+              {!!previewNode?.imageUri && <Image source={{ uri: previewNode.imageUri }} style={{ width: '100%', height: 180, borderRadius: 10, marginBottom: 12 }} resizeMode="contain" />}
+              {!!previewNode?.audioUri && <NodeAudioPlayer uri={previewNode.audioUri} theme={theme} />}
+              {(previewNode?.todos ?? []).map((todo) => <Text key={todo.id} style={{ color: theme.text, paddingVertical: 4 }}>{todo.done ? '☑' : '☐'} {todo.text}</Text>)}
+              {!!previewNode?.attachmentUri && <TouchableOpacity onPress={async () => { try { await shareLocalFile(previewNode.attachmentUri!, previewNode.attachmentMimeType); } catch (err) { Alert.alert('Erro ao abrir arquivo', String(err)); } }} style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt, marginTop: 10 }]}><Text style={{ color: theme.accent, fontWeight: '700' }}>📎 Abrir arquivo: {previewNode.attachmentName || 'Anexo'}</Text></TouchableOpacity>}
+               {!!previewNode?.url && <TouchableOpacity onPress={() => Linking.openURL(previewNode.url!)} style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt, marginTop: 10 }]}><Text style={{ color: theme.accent, fontWeight: '700' }}>🔗 Abrir link associado</Text></TouchableOpacity>}
+              {!previewNode?.notes && !previewNode?.tableData?.length && !previewNode?.chartData?.length && !previewNode?.imageUri && !previewNode?.audioUri && !previewNode?.attachmentUri && !(previewNode?.todos?.length) && !previewNode?.url && <Text style={{ color: theme.textDim }}>Este tópico ainda não possui conteúdo adicional.</Text>}
+            </ScrollView>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+              <TouchableOpacity onPress={() => setPreviewNodeId(null)} style={[styles.saveBtn, { backgroundColor: theme.surfaceAlt, flex: 1, alignItems: 'center' }]}><Text style={{ color: theme.text, fontWeight: '700' }}>Fechar</Text></TouchableOpacity>
+              {!!previewNode && <TouchableOpacity onPress={() => { openEditModal(previewNode); setPreviewNodeId(null); }} style={[styles.saveBtn, { backgroundColor: theme.accent, flex: 1, alignItems: 'center' }]}><Text style={{ color: '#FFF', fontWeight: '700' }}>Editar tópico</Text></TouchableOpacity>}
+            </View>
           </View>
         </View>
       </Modal>
@@ -2133,8 +2475,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
+    borderRadius: 10,    paddingHorizontal: 10,
     paddingVertical: 6,
     fontSize: 13,
   },
@@ -2157,8 +2498,7 @@ const styles = StyleSheet.create({
   zoomTxt: { color: '#FFF', fontSize: 16, fontWeight: '800' },
   outlineRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
+    alignItems: 'center',    paddingVertical: 10,
     paddingRight: 10,
     borderBottomWidth: 0.5,
     gap: 6,
@@ -2236,13 +2576,3 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderRadius: 10,
-    marginBottom: 8,
-    gap: 8,
-  },
-  menuBtn: {
-    paddingVertical: 11,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    marginBottom: 8,
-  },
-});
