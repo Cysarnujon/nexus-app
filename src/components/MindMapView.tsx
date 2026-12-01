@@ -781,7 +781,10 @@ export default function MindMapView({
     let batchNumber = 0;
     let totalAdded = 0;
 
-    if (targetNode) idsByKey.set('root', targetNode.id);
+    if (targetNode) {
+      idsByKey.set('root', targetNode.id);
+      seenKeys.add('root');
+    }
     const abortController = new AbortController();
     aiAbortControllerRef.current = abortController;
     setAiGenerating(true);
@@ -840,6 +843,7 @@ export default function MindMapView({
             idsByKey.set(key, id);
             seenKeys.add(key);
             const parentNode = parentId ? generatedNodes.find((node) => node.id === parentId) ?? targetNode : null;
+            const siblingIndex = parentId ? [...(targetNode ? activeDoc.nodes : []), ...generatedNodes].filter((node) => node.parentId === parentId).length : 0;
             const isRoot = parentId === null;
             const node: MindMapNode = {
               id,
@@ -852,7 +856,7 @@ export default function MindMapView({
               bold: isRoot ? true : undefined,
               fontSize: isRoot ? 15 : undefined,
               x: isRoot ? 0 : (parentNode?.x ?? 0) + 180,
-              y: isRoot ? 0 : (parentNode?.y ?? 0) + ((addedThisBatch % 5) - 2) * 90,
+              y: isRoot ? 0 : (parentNode?.y ?? 0) + siblingIndex * 100,
               notes: typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined,
             };
             generatedNodes.push(node);
