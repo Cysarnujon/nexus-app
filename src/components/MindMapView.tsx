@@ -173,7 +173,7 @@ export default function MindMapView({
   onOpenInBrowser,
   onExportToSpaces,
 }: MindMapViewProps) {
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<any>(null);
 
   const [docs, setDocs] = useState<MindMapDoc[]>(() => {
     try {
@@ -932,7 +932,7 @@ export default function MindMapView({
         const batchItems = parsed.nodes as { key?: unknown; parentKey?: unknown; title?: unknown; emoji?: unknown; notes?: unknown }[];
         if (mode === 'new' && batchNumber === 1 && typeof parsed.title === 'string' && parsed.title.trim()) mapTitle = parsed.title.trim();
         let addedThisBatch = 0;
-        const pendingItems = batchItems.filter((item) => item && typeof item.title === 'string' && item.title.trim());
+        const pendingItems = batchItems.filter((item): item is { key?: unknown; parentKey?: unknown; title: string; emoji?: unknown; notes?: unknown } => !!item && typeof item.title === 'string' && item.title.trim().length > 0);
         while (pendingItems.length > 0) {
           let madeProgress = false;
           for (let index = pendingItems.length - 1; index >= 0; index -= 1) {
@@ -2501,8 +2501,6 @@ export default function MindMapView({
                     onPress={() => {
                       setActiveDocId(d.id);
                       setSelectedIds([d.nodes[0]?.id ?? '']);
-                      setUndoStack([]);
-                      setRedoStack([]);
                       setMapsModalVisible(false);
                       setTimeout(
                         () =>

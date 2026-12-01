@@ -2058,7 +2058,7 @@ export default function MilanoteBoardView({
             style={{ flex: 1 }}
             javaScriptEnabled
             originWhitelist={['*']}
-            onMessage={(e: WebViewMessageEvent) => {
+            onMessage={(e: WebViewMessageEvent): void => {
               try {
                 const payload = JSON.parse(e.nativeEvent.data) as {
                   type?: string;

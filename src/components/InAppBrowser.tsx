@@ -130,7 +130,7 @@ export default function InAppBrowser({
   onSaveSearchBookmark,
   onSaveLinkToSpace,
 }: InAppBrowserProps) {
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<any>(null);
 
   const [currentUrl, setCurrentUrl] = useState(initialUrl);
   const [pageTitle, setPageTitle] = useState(initialTitle);
@@ -361,7 +361,7 @@ export default function InAppBrowser({
         }}
         onNavigationStateChange={handleNavChange}
         onMessage={handleWebMessage}
-        onShouldStartLoadWithRequest={(req) => {
+        onShouldStartLoadWithRequest={(req: { url: string }) => {
           if (
             req.url.startsWith('http://') ||
             req.url.startsWith('https://') ||

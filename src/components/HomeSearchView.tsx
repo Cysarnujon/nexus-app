@@ -134,7 +134,7 @@ export default function HomeSearchView({
   const [selectedSourceId, setSelectedSourceId] = useState<string>('google');
   const [query, setQuery] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const searchPillRef = useRef<View>(null);
+  const searchPillRef = useRef<any>(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 16, width: 320, triggerTop: 0, triggerHeight: 0 });
 
   const sourceListMaxHeight = Math.max(
@@ -143,7 +143,7 @@ export default function HomeSearchView({
   );
 
   const openSourceDropdown = () => {
-    searchPillRef.current?.measureInWindow((x, y, width, height) => {
+    searchPillRef.current?.measureInWindow((x: number, y: number, width: number, height: number) => {
       setDropdownPosition({ top: y + height + 6, left: x, width, triggerTop: y, triggerHeight: height });
       setDropdownOpen(true);
     });
@@ -786,7 +786,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sourceModalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'transparent',
   },
   sourceTriggerCloseOverlay: {

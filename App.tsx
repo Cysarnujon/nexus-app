@@ -2051,7 +2051,7 @@ function NexusAppContent() {
                 { key: 'tasks', icon: '☑', label: 'Tarefas' },
               ] as { key: MainTab | 'nexus'; icon: string; label: string }[]
             ).map((tab) => {
-              const active = tab.key === 'nexus' ? overlayScreen?.kind === 'media' : activeTab === tab.key;
+              const active = tab.key !== 'nexus' && activeTab === tab.key;
               return (
                 <TouchableOpacity
                   key={tab.key}

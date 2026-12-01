@@ -48,7 +48,7 @@ export default function FiveSAuditTool({ theme }: { theme: EditorTheme }) {
       const raw = getAppMeta('flow_5s_audit_v1');
       if (raw) return JSON.parse(raw) as AuditData;
     } catch {}
-    return { mode: 'Pessoal', area: 'Casa', items: SENSES.flatMap(s => s.questions.map((q, i) => ({ id: s.id + '-' + i, question: q }))), updatedAt: '' };
+    return { mode: 'Pessoal', area: 'Casa', items: SENSES.flatMap(s => s.questions.map((q, i) => ({ id: s.id + '-' + i, question: q, options: s.options }))), updatedAt: '' };
   };
   const [data, setData] = useState<AuditData>(load);
   const [sense, setSense] = useState('seiri');
@@ -73,7 +73,7 @@ export default function FiveSAuditTool({ theme }: { theme: EditorTheme }) {
       <Text style={[text, { fontSize: 19, fontWeight: '900' }]}>♻ Auditoria 5S</Text>
       <Text style={[muted, { fontSize: 12, marginTop: 4 }]}>Avalie, registre oportunidades e transforme problemas em ações de melhoria.</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        {Object.keys(AREAS).map(m => <TouchableOpacity key={m} onPress={() => { const nextArea = AREAS[m][0]; persist({ ...data, mode: m, area: nextArea, items: SENSES.flatMap(s => s.questions.map((q, i) => ({ id: s.id + '-' + i, question: q }))) }); }} style={{ flex: 1, padding: 8, borderRadius: 9, backgroundColor: data.mode === m ? theme.accent : theme.bg, borderWidth: 1, borderColor: data.mode === m ? theme.accent : theme.border }}><Text style={{ color: data.mode === m ? '#FFF' : theme.text, textAlign: 'center', fontSize: 11, fontWeight: '700' }}>{m}</Text></TouchableOpacity>)}
+        {Object.keys(AREAS).map(m => <TouchableOpacity key={m} onPress={() => { const nextArea = AREAS[m][0]; persist({ ...data, mode: m, area: nextArea, items: SENSES.flatMap(s => s.questions.map((q, i) => ({ id: s.id + '-' + i, question: q, options: s.options }))) }); }} style={{ flex: 1, padding: 8, borderRadius: 9, backgroundColor: data.mode === m ? theme.accent : theme.bg, borderWidth: 1, borderColor: data.mode === m ? theme.accent : theme.border }}><Text style={{ color: data.mode === m ? '#FFF' : theme.text, textAlign: 'center', fontSize: 11, fontWeight: '700' }}>{m}</Text></TouchableOpacity>)}
       </View>
       <Text style={[muted, { fontSize: 11, marginTop: 12, marginBottom: 5 }]}>AMBIENTE / LOCAL AUDITADO</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

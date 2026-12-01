@@ -229,7 +229,7 @@ export default function NexusMediaView({ theme, onBackHome }: Props) {
               <Text style={[styles.topMenuLabel, { color: palette.text }]}>{item.label}</Text>
               <Text style={{ color: palette.accent, fontSize: 18 }}>{'children' in item ? (expandedMenuItem === item.label ? '⌄' : '›') : '›'}</Text>
             </TouchableOpacity>
-            {'children' in item && expandedMenuItem === item.label && item.children.map(child => (
+            {'children' in item && expandedMenuItem === item.label && item.children?.map(child => (
               <TouchableOpacity key={child.label} onPress={() => { child.action(); setMenuOpen(false); setExpandedMenuItem(null); }} style={[styles.topMenuItem, { paddingLeft: 42, backgroundColor: palette.bg, borderBottomColor: palette.border }]}>
                 <Text style={[styles.topMenuIcon, { width: 26 }]}>{child.icon}</Text>
                 <Text style={[styles.topMenuLabel, { color: palette.text }]}>{child.label}</Text>
