@@ -49,6 +49,7 @@ import {
   MindMapDoc,
   MindMapNode,
   MindMapNodeGroup,
+  MindMapZone,
   NODE_SHAPES,
   canReparentMindMapNode,
   computeAutoLayout,
@@ -306,6 +307,34 @@ export default function MindMapView({
     commitActiveDoc({ ...activeDoc, nodes: nextNodes }, true);
   };
 
+  const createZoneFromSelection = () => {
+    const chosen = activeDoc.nodes.filter((node) => selectedIds.includes(node.id));
+    if (chosen.length === 0) {
+      Alert.alert('Selecione tópicos', 'Selecione pelo menos um tópico para criar uma área independente.');
+      return;
+    }
+    const minX = Math.min(...chosen.map((node) => node.x));
+    const maxX = Math.max(...chosen.map((node) => node.x));
+    const minY = Math.min(...chosen.map((node) => node.y));
+    const maxY = Math.max(...chosen.map((node) => node.y));
+    const zones = activeDoc.zones ?? [];
+    const zone: MindMapZone = {
+      id: makeId('zone'),
+      title: 'Área ' + (zones.length + 1),
+      x: minX - 115,
+      y: minY - 78,
+      width: Math.max(230, maxX - minX + 230),
+      height: Math.max(156, maxY - minY + 156),
+      color: COLOR_SWATCHES[zones.length % COLOR_SWATCHES.length],
+    };
+    commitActiveDoc({ ...activeDoc, zones: [...zones, zone] }, true);
+    Alert.alert('Área criada', 'A área foi adicionada atrás dos tópicos. Ela é independente e não altera a hierarquia.');
+  };
+
+  const deleteMindMapZone = (zoneId: string) => {
+    commitActiveDoc({ ...activeDoc, zones: (activeDoc.zones ?? []).filter((zone) => zone.id !== zoneId) }, true);
+  };
+
   const applyStyleToSelection = () => {
     const source = activeDoc.nodes.find((node) => node.id === primaryNodeId);
     if (!source || selectedIds.length < 2) return;
@@ -451,6 +480,7 @@ export default function MindMapView({
       lineStyle: activeDoc.lineStyle,
       selectedIds,
       highlightId,
+      zones: activeDoc.zones ?? [],
       nodes: visibleNodes.map((node) => ({ ...node, groupId: (node as MindMapNode & { groupId?: string }).groupId ?? null })),
       connections: (activeDoc.connections ?? []).filter((connection) => visibleSet.has(connection.sourceNodeId) && visibleSet.has(connection.targetNodeId)),
     };
@@ -2567,6 +2597,19 @@ export default function MindMapView({
               <TouchableOpacity onPress={() => arrangeSelectedNodes('distributeY')} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>↕ Vertical</Text></TouchableOpacity>
             </View>
 
+            <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 14 }]}>ÁREAS INDEPENDENTES DO MAPA</Text>
+            <Text style={{ color: theme.textDim, fontSize: 11, marginBottom: 8 }}>Crie uma região visual atrás dos tópicos selecionados. A área não muda a hierarquia nem prende os nós.</Text>
+            <TouchableOpacity onPress={createZoneFromSelection} disabled={selectedIds.length === 0} style={[styles.menuBtn, { backgroundColor: selectedIds.length ? theme.accent : theme.surfaceAlt, opacity: selectedIds.length ? 1 : 0.5 }]}>
+              <Text style={{ color: selectedIds.length ? '#FFF' : theme.text, fontWeight: '700' }}>＋ Criar área ao redor da seleção ({selectedIds.length})</Text>
+            </TouchableOpacity>
+            {(activeDoc.zones ?? []).map((zone) => (
+              <View key={zone.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.surfaceAlt, borderRadius: 8, padding: 9, marginTop: 7, borderLeftWidth: 4, borderLeftColor: zone.color }}>
+                <Text style={{ color: theme.text, fontWeight: '700', flex: 1 }}>{zone.title}</Text>
+                <TouchableOpacity onPress={() => Alert.alert('Excluir área?', 'Os tópicos continuarão no mapa. Somente esta região visual será removida.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: () => deleteMindMapZone(zone.id) }])} style={[styles.actBtn, { backgroundColor: theme.bg }]}>
+                  <Text style={{ color: '#FCA5A5', fontSize: 11, fontWeight: '700' }}>Excluir</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
             <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 14 }]}>GRUPOS DE TÓPICOS</Text>
             <TextInput value={groupNameDraft} onChangeText={setGroupNameDraft} placeholder="Nome do novo grupo (opcional)" placeholderTextColor={theme.textDim} style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text, marginBottom: 8 }]} />
             <TouchableOpacity disabled={selectedIds.length < 2} onPress={createNodeGroup} style={[styles.menuBtn, { backgroundColor: selectedIds.length > 1 ? theme.accent : theme.surfaceAlt, opacity: selectedIds.length > 1 ? 1 : 0.5 }]}>
