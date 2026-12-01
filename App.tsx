@@ -70,6 +70,7 @@ import HomeSearchView, {
 import InAppBrowser from './src/components/InAppBrowser';
 import CoursesView from './src/components/CoursesView';
 import ProductivityHubView from './src/components/ProductivityHubView';
+import PrivacyHubView from './src/privacy/PrivacyHubView';
 import InfoHubView, { InfoSubTab } from './src/components/InfoHubView';
 import RoutineView from './src/components/RoutineView';
 import MediaTrackerView, { TrackerTab } from './src/components/MediaTrackerView';
@@ -101,6 +102,7 @@ type OverlayScreen =
   | null
   | { kind: 'courses'; courseId?: string | null }
   | { kind: 'productivity' }
+  | { kind: 'privacy' }
   | { kind: 'memento' }
   | { kind: 'info'; tab: InfoSubTab }
   | { kind: 'routine' }
@@ -423,6 +425,8 @@ function NexusAppContent() {
       setOverlayScreen({ kind: 'courses', courseId: dest.courseId ?? null });
     } else if (dest.kind === 'productivity') {
       setOverlayScreen({ kind: 'productivity' });
+    } else if (dest.kind === 'privacy') {
+      setOverlayScreen({ kind: 'privacy' });
     } else if (dest.kind === 'memento') {
       setOverlayScreen({ kind: 'memento' });
     } else if (dest.kind === 'info') {
@@ -1657,7 +1661,9 @@ function NexusAppContent() {
     >
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
 
-      {overlayScreen?.kind === 'office' ? (
+      {overlayScreen?.kind === 'privacy' ? (
+        <PrivacyHubView theme={theme} onBackHome={() => { setOverlayScreen(null); setActiveTab('home'); }} onOpenDrawer={() => setDrawerVisible(true)} />
+      ) : overlayScreen?.kind === 'office' ? (
         <OfficeView
           theme={theme}
           initialTool={overlayScreen.tool}
