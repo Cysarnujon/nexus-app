@@ -84,6 +84,11 @@ class YouTubePocketRepository {
     }
   }
 
+  /** Fetches the currently available RSS entries for one channel. */
+  suspend fun fetchChannelVideos(channel: YouTubeChannel): List<YouTubeVideo> = withContext(Dispatchers.IO) {
+    fetchChannelRss(channel)
+  }
+
   private fun fetchChannelRss(channel: YouTubeChannel): List<YouTubeVideo> {
     val connection = (URL(channel.rssUrl).openConnection() as HttpURLConnection).apply {
       requestMethod = "GET"
@@ -92,7 +97,7 @@ class YouTubePocketRepository {
       setRequestProperty("User-Agent", "NexusMedia/1.0")
     }
     val xml = try {
-      if (connection.responseCode !in 200..299) return emptyList()
+      check(connection.responseCode in 200..299) { "HTTP ${connection.responseCode}" }
       connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     } finally {
       connection.disconnect()
