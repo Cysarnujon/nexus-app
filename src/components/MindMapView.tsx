@@ -583,9 +583,10 @@ export default function MindMapView({
     Alert.alert('Ramo copiado', `${copiedNodes.length} tópicos copiados. Selecione o destino e use “Colar ramo”.`);
   };
   const pasteCopiedBranch = () => {
-    if (!nodeClipboard || !selectedNode) return;
+    if (!nodeClipboard || !selectedNode || nodeClipboard.nodes.length === 0) return;
     const idMap = new Map(nodeClipboard.nodes.map((node) => [node.id, makeId('mm')]));
     const sourceRoot = nodeClipboard.nodes.find((node) => node.parentId === null || !idMap.has(node.parentId)) ?? nodeClipboard.nodes[0];
+    if (!sourceRoot) return;
     const pastedNodes = nodeClipboard.nodes.map((node) => {
       const cloned = { ...node } as MindMapNode & { groupId?: string };
       delete cloned.groupId;
@@ -603,7 +604,8 @@ export default function MindMapView({
       sourceNodeId: idMap.get(connection.sourceNodeId) ?? '',
       targetNodeId: idMap.get(connection.targetNodeId) ?? '',
     })).filter((connection) => connection.sourceNodeId && connection.targetNodeId);
-    const nextNodes = computeAutoLayout([...activeDoc.nodes, ...pastedNodes], activeDoc.layout);
+    const baseNodes = activeDoc.nodes.map((node) => node.id === selectedNode.id ? { ...node, collapsed: false } : node);
+    const nextNodes = computeAutoLayout([...baseNodes, ...pastedNodes], activeDoc.layout);
     commitActiveDoc({ ...activeDoc, nodes: nextNodes, connections: [...(activeDoc.connections ?? []), ...pastedConnections] }, true);
     setSelectedIds([idMap.get(sourceRoot.id)!]);
     Alert.alert('Ramo colado', `${pastedNodes.length} tópicos adicionados ao mapa.`);
