@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AuthProvider, useAuth } from './src/auth/AuthProvider';
 import GoogleLoginScreen from './src/components/GoogleLoginScreen';
 import * as DocumentPicker from 'expo-document-picker';
@@ -6,6 +6,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Image,
   BackHandler,
   Modal,
@@ -230,6 +231,26 @@ function NexusAppContent() {
   const [backupModalVisible, setBackupModalVisible] = useState(false);
   const [backupJsonInput, setBackupJsonInput] = useState('');
   const [backupPassword, setBackupPassword] = useState('');
+  const [hasPendingNodeWrites, setHasPendingNodeWrites] = useState(false);
+  const pendingNodeWritesRef = useRef(new Map());
+  const pendingNodeWriteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushPendingNodeWrites = () => {
+    if (pendingNodeWriteTimerRef.current) {
+      clearTimeout(pendingNodeWriteTimerRef.current);
+      pendingNodeWriteTimerRef.current = null;
+    }
+    const pending = Array.from(pendingNodeWritesRef.current.entries());
+    for (const [id, value] of pending) {
+      try {
+        updateNodeContent(id, value.title, value.content);
+        pendingNodeWritesRef.current.delete(id);
+      } catch (error) {
+        console.warn('Não foi possível salvar a nota ' + id + ':', error);
+      }
+    }
+    setHasPendingNodeWrites(pendingNodeWritesRef.current.size > 0);
+  };
 
   const theme = LIGHT_THEME;
   const isDarkMode = theme.isDark;
@@ -239,6 +260,20 @@ function NexusAppContent() {
     setCourseModules(getAllCourseModules());
     setCourseLessons(getAllCourseLessons());
   };
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') flushPendingNodeWrites();
+    });
+    return () => {
+      subscription.remove();
+      if (pendingNodeWriteTimerRef.current) {
+        clearTimeout(pendingNodeWriteTimerRef.current);
+        pendingNodeWriteTimerRef.current = null;
+      }
+      flushPendingNodeWrites();
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -294,6 +329,7 @@ function NexusAppContent() {
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      flushPendingNodeWrites();
       if (browserSession) return false;
       if (summaryModalVisible) {
         setSummaryModalVisible(false);
@@ -375,6 +411,7 @@ function NexusAppContent() {
   ]);
 
   const handleDrawerNavigate = (dest: DrawerDestination) => {
+    flushPendingNodeWrites();
     setPageHistory([]);
     if (dest.kind === 'home') {
       setOverlayScreen(null);
@@ -832,6 +869,7 @@ function NexusAppContent() {
   };
 
   const openPage = (id: string) => {
+    flushPendingNodeWrites();
     setOverlayScreen(null);
     setPageHistory((prev) => {
       if (prev[prev.length - 1] === id) return prev;
@@ -840,11 +878,13 @@ function NexusAppContent() {
   };
 
   const goBackPage = () => {
+    flushPendingNodeWrites();
     setIsZenMode(false);
     setPageHistory((prev) => prev.slice(0, -1));
   };
 
   const goHome = () => {
+    flushPendingNodeWrites();
     setIsZenMode(false);
     setPageHistory([]);
   };
@@ -901,7 +941,11 @@ function NexusAppContent() {
   };
 
   const handleEditPage = (id: string, title: string, content: string) => {
-    const updatedAt = updateNodeContent(id, title, content);
+    const updatedAt = Date.now();
+    pendingNodeWritesRef.current.set(id, { title, content, updatedAt });
+    setHasPendingNodeWrites(true);
+    if (pendingNodeWriteTimerRef.current) clearTimeout(pendingNodeWriteTimerRef.current);
+    pendingNodeWriteTimerRef.current = setTimeout(flushPendingNodeWrites, 450);
     setNodes((prev) =>
       prev.map((n) =>
         n.id === id ? { ...n, title, content, updatedAt } : n
@@ -970,6 +1014,7 @@ function NexusAppContent() {
         text: 'Excluir',
         style: 'destructive',
         onPress: () => {
+          flushPendingNodeWrites();
           deleteNodesByIds(idsToDelete);
           setNodes((prev) => prev.filter((n) => !idsToDelete.includes(n.id)));
           setPageHistory((prev) =>
@@ -1314,6 +1359,7 @@ function NexusAppContent() {
                   style={[styles.menuItem, { backgroundColor: theme.surfaceAlt }]}
                   onPress={() => {
                     if (!menuNode) return;
+                    flushPendingNodeWrites();
                     saveNodeSnapshot(menuNode.id, menuNode.title, menuNode.content);
                     setMenuNodeId(null);
                     Alert.alert('Versão salva!', 'Ponto de restauração salvo no histórico.');
@@ -1494,6 +1540,7 @@ function NexusAppContent() {
                 style={styles.backupExportBtn}
                 onPress={async () => {
                   try {
+                    flushPendingNodeWrites();
                     const uri = await createNexusBackup(backupPassword);
                     await shareNexusBackup(uri);
                   } catch (error) {
@@ -1532,6 +1579,7 @@ function NexusAppContent() {
                           text: 'Restaurar',
                           onPress: async () => {
                             try {
+                              flushPendingNodeWrites();
                               const count = await restoreNexusBackup(selected.uri, backupPassword);
                               setNodes(getAllNodes());
                               reloadCoursesState();
@@ -1574,9 +1622,11 @@ function NexusAppContent() {
                 <TouchableOpacity
                   onPress={() => {
                     try {
+                      flushPendingNodeWrites();
                       const c = importBackupJson(backupJsonInput.trim());
                       setNodes(getAllNodes());
                       reloadCoursesState();
+                      setEditorRefreshKey((key) => key + 1);
                       setBackupJsonInput('');
                       setBackupModalVisible(false);
                       Alert.alert('Restaurado!', `${c} nota(s) importada(s).`);
@@ -1780,7 +1830,7 @@ function NexusAppContent() {
                 )}
               </View>
               <View style={styles.pageHeaderRight}>
-                <Text style={styles.savedBadge}>Salvo ✓ {formatTime(selectedNode.updatedAt)}</Text>
+                <Text style={styles.savedBadge}>{hasPendingNodeWrites ? 'Salvando…' : 'Salvo ✓'} {formatTime(selectedNode.updatedAt)}</Text>
                 <TouchableOpacity onPress={() => toggleFavorite(selectedNode.id)} style={[styles.favBtn, { backgroundColor: theme.surfaceAlt }]}>
                   <Text style={styles.favBtnText}>{selectedNode.isFavorite ? '★' : '☆'}</Text>
                 </TouchableOpacity>
@@ -1998,6 +2048,7 @@ function NexusAppContent() {
                 <TouchableOpacity
                   key={tab.key}
                   style={[styles.tabBtn, active && styles.tabBtnActive]}
+                      flushPendingNodeWrites();
                   onPress={() => {
                     if (tab.key === 'nexus') {
                       setPageHistory([]);
