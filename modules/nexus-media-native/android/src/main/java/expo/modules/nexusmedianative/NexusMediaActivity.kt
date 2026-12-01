@@ -263,6 +263,7 @@ private fun NexusMediaApp(
             state = state,
             onOpenVideo = viewModel::openYouTubeVideo,
             onRefresh = viewModel::refreshYouTubeFeed,
+            onLoadMore = viewModel::loadMoreYouTubeVideos,
             onConfigure = openYouTubeSettings,
             onCreateGroup = viewModel::createYouTubeGroup,
             onRenameGroup = viewModel::renameYouTubeGroup,
