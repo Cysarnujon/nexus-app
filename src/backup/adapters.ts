@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../auth/AuthProvider';
 import {
   exportDatabaseSnapshot,
   restoreDatabaseSnapshot,
@@ -86,6 +87,24 @@ registerBackupModule({
       .filter((entry) => typeof entry.key === 'string' && typeof entry.value === 'string')
       .map((entry) => [entry.key, entry.value as string] as [string, string]);
     if (values.length) await AsyncStorage.multiSet(values);
+
+    const authEntry = values.find(([key]) => key.endsWith('-auth-token'));
+    if (authEntry?.[1]) {
+      const savedSession = JSON.parse(authEntry[1]) as {
+        access_token?: string;
+        refresh_token?: string;
+      };
+      if (savedSession.access_token && savedSession.refresh_token) {
+        const { error } = await supabase.auth.setSession({
+          access_token: savedSession.access_token,
+          refresh_token: savedSession.refresh_token,
+        });
+        if (error) throw error;
+      }
+    } else {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    }
     return values.length;
   },
 });
