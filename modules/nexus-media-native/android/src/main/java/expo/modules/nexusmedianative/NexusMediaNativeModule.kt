@@ -1,12 +1,42 @@
 package expo.modules.nexusmedianative
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.nexusmedianative.data.MediaStorage
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 
-/**
- * Expo module bridging the React Native Nexus Media tab to the native Jetpack Compose Activity.
- */
+private const val BACKUP_KEY_ALIAS = "nexus_backup_device_key_v1"
+private val BACKUP_MAGIC = "NEXUSBK1".toByteArray(Charsets.US_ASCII)
+private const val BACKUP_ITERATIONS = 310_000
+private const val MAX_BACKUP_ENTRIES = 20_000
+private const val MAX_BACKUP_BYTES = 8L * 1024L * 1024L * 1024L
+
 class NexusMediaNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("NexusMediaNative")
@@ -24,5 +54,299 @@ class NexusMediaNativeModule : Module() {
       }
       true
     }
+
+    AsyncFunction("exportMediaPreferences") {
+      val context = appContext.reactContext?.applicationContext
+        ?: throw IllegalStateException("Contexto Android indisponível.")
+      MediaStorage(context).exportAllPreferences()
+    }
+
+    AsyncFunction("importMediaPreferences") { rawJson: String ->
+      val context = appContext.reactContext?.applicationContext
+        ?: throw IllegalStateException("Contexto Android indisponível.")
+      MediaStorage(context).importAllPreferences(rawJson)
+      true
+    }
+
+    AsyncFunction("createEncryptedBackup") { payloadJson: String, password: String ->
+      val context = appContext.reactContext?.applicationContext
+        ?: throw IllegalStateException("Contexto Android indisponível.")
+      createBackupArchive(context, payloadJson, password, deviceProtected = false)
+    }
+
+    AsyncFunction("createAutomaticBackup") { payloadJson: String ->
+      val context = appContext.reactContext?.applicationContext
+        ?: throw IllegalStateException("Contexto Android indisponível.")
+      createBackupArchive(context, payloadJson, password = null, deviceProtected = true)
+    }
+
+    AsyncFunction("restoreEncryptedBackup") { backupUri: String, password: String ->
+      val context = appContext.reactContext?.applicationContext
+        ?: throw IllegalStateException("Contexto Android indisponível.")
+      restoreBackupArchive(context, backupUri, password)
+    }
+
+    AsyncFunction("applyRestoredBackup") { extractedPath: String ->
+      val context = appContext.reactContext?.applicationContext
+        ?: throw IllegalStateException("Contexto Android indisponível.")
+      applyRestoredFiles(context, extractedPath)
+      true
+    }
   }
+}
+
+private fun createBackupArchive(
+  context: Context,
+  payloadJson: String,
+  password: String?,
+  deviceProtected: Boolean,
+): String {
+  if (!deviceProtected && (password == null || password.length < 8)) {
+    throw IllegalArgumentException("A senha do backup deve ter pelo menos 8 caracteres.")
+  }
+  val payload = org.json.JSONObject(payloadJson)
+  if (payload.optString("format") != "nexus-backup") {
+    throw IllegalArgumentException("Manifesto do backup inválido.")
+  }
+
+  val backupDirectory = File(context.filesDir, "NexusBackups")
+  if (!backupDirectory.exists() && !backupDirectory.mkdirs()) {
+    throw IllegalStateException("Não foi possível criar a pasta de backups.")
+  }
+  val stamp = System.currentTimeMillis()
+  val zipFile = File(context.cacheDir, "nexus-backup-" + stamp + ".zip")
+  val prefix = if (deviceProtected) "auto-" else "backup-"
+  val encryptedFile = File(backupDirectory, prefix + stamp + ".nxb")
+
+  try {
+    ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zip ->
+      zip.setLevel(Deflater.BEST_SPEED)
+      zip.putNextEntry(ZipEntry("nexus_payload.json"))
+      zip.write(payloadJson.toByteArray(Charsets.UTF_8))
+      zip.closeEntry()
+      val root = context.filesDir.canonicalFile
+      root.listFiles()?.forEach { child ->
+        if (child.name != "NexusBackups") addFileOrDirectory(zip, root, child)
+      }
+    }
+
+    val salt = ByteArray(16)
+    val random = SecureRandom()
+    if (!deviceProtected) random.nextBytes(salt)
+    val key = if (deviceProtected) getDeviceBackupKey() else derivePasswordKey(password!!, salt)
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    if (deviceProtected) {
+      cipher.init(Cipher.ENCRYPT_MODE, key)
+    } else {
+      val iv = ByteArray(12)
+      random.nextBytes(iv)
+      cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+    }
+    val iv = cipher.iv
+
+    FileOutputStream(encryptedFile).use { output ->
+      output.write(BACKUP_MAGIC)
+      output.write(if (deviceProtected) 1 else 0)
+      output.write(salt)
+      output.write(iv)
+      CipherOutputStream(BufferedOutputStream(output), cipher).use { encrypted ->
+        FileInputStream(zipFile).use { input -> input.copyTo(encrypted) }
+      }
+    }
+    trimBackupFiles(backupDirectory, prefix, keep = 5)
+    return Uri.fromFile(encryptedFile).toString()
+  } catch (error: Exception) {
+    encryptedFile.delete()
+    throw error
+  } finally {
+    zipFile.delete()
+  }
+}
+
+private fun addFileOrDirectory(zip: ZipOutputStream, root: File, file: File) {
+  val canonicalRoot = root.canonicalPath + File.separator
+  val canonicalFile = file.canonicalFile
+  if (!canonicalFile.path.startsWith(canonicalRoot)) return
+  if (canonicalFile.isDirectory) {
+    canonicalFile.listFiles()?.forEach { child ->
+      if (child.name != "NexusBackups") addFileOrDirectory(zip, root, child)
+    }
+    return
+  }
+  if (!canonicalFile.isFile) return
+  val relative = canonicalFile.relativeTo(root).invariantSeparatorsPath
+  if (relative.isBlank() || relative.split('/').any { it == ".." }) return
+  zip.putNextEntry(ZipEntry("files/" + relative))
+  FileInputStream(canonicalFile).use { input -> input.copyTo(zip) }
+  zip.closeEntry()
+}
+
+private fun trimBackupFiles(directory: File, prefix: String, keep: Int) {
+  directory.listFiles()
+    ?.filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(".nxb") }
+    ?.sortedByDescending { it.lastModified() }
+    ?.drop(keep)
+    ?.forEach { it.delete() }
+}
+
+private fun derivePasswordKey(password: String, salt: ByteArray): SecretKey {
+  val spec = PBEKeySpec(password.toCharArray(), salt, BACKUP_ITERATIONS, 256)
+  return try {
+    val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+      .generateSecret(spec).encoded
+    SecretKeySpec(bytes, "AES")
+  } finally {
+    spec.clearPassword()
+  }
+}
+
+private fun getDeviceBackupKey(): SecretKey {
+  val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+  (keyStore.getKey(BACKUP_KEY_ALIAS, null) as? SecretKey)?.let { return it }
+  val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+  val spec = KeyGenParameterSpec.Builder(
+    BACKUP_KEY_ALIAS,
+    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+  )
+    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+    .setRandomizedEncryptionRequired(true)
+    .build()
+  generator.init(spec)
+  return generator.generateKey()
+}
+
+private fun restoreBackupArchive(
+  context: Context,
+  backupUri: String,
+  password: String,
+): Map<String, String> {
+  if (password.length < 8) {
+    throw IllegalArgumentException("Informe a senha usada para criar o backup.")
+  }
+  val uri = Uri.parse(backupUri)
+  val source = if (uri.scheme == "file") File(uri.path ?: "") else File(backupUri)
+  if (!source.isFile) throw IllegalArgumentException("Arquivo de backup não encontrado.")
+
+  val extractionDirectory = File(context.cacheDir, "nexus-restore-" + System.currentTimeMillis())
+  val extractedFiles = File(extractionDirectory, "files")
+  if (!extractedFiles.mkdirs()) throw IllegalStateException("Não foi possível preparar a restauração.")
+
+  try {
+    var payloadJson: String? = null
+    var entryCount = 0
+    var totalBytes = 0L
+
+    DataInputStream(BufferedInputStream(FileInputStream(source))).use { input ->
+      val magic = ByteArray(BACKUP_MAGIC.size)
+      input.readFully(magic)
+      if (!magic.contentEquals(BACKUP_MAGIC)) {
+        throw IllegalArgumentException("Este não é um arquivo de backup Nexus válido.")
+      }
+      val mode = input.readUnsignedByte()
+      if (mode != 0) {
+        throw IllegalArgumentException("Este backup automático pertence a outro dispositivo e não pode ser importado.")
+      }
+      val salt = ByteArray(16)
+      val iv = ByteArray(12)
+      input.readFully(salt)
+      input.readFully(iv)
+      val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+      cipher.init(Cipher.DECRYPT_MODE, derivePasswordKey(password, salt), GCMParameterSpec(128, iv))
+
+      ZipInputStream(BufferedInputStream(CipherInputStream(input, cipher))).use { zip ->
+        while (true) {
+          val entry = zip.nextEntry ?: break
+          entryCount += 1
+          if (entryCount > MAX_BACKUP_ENTRIES) throw IllegalArgumentException("Backup contém arquivos demais.")
+          val normalized = entry.name.replace('\\', '/')
+          val segments = normalized.split('/')
+          if (normalized.startsWith("/") || segments.any { it == ".." || it.isBlank() }) {
+            throw IllegalArgumentException("O backup contém um caminho de arquivo inválido.")
+          }
+
+          if (entry.isDirectory) {
+            if (normalized.startsWith("files/")) {
+              val directory = File(extractedFiles, normalized.removePrefix("files/")).canonicalFile
+              if (!directory.path.startsWith(extractedFiles.canonicalPath + File.separator)) {
+                throw IllegalArgumentException("Caminho inválido no backup.")
+              }
+              directory.mkdirs()
+            }
+          } else if (normalized == "nexus_payload.json") {
+            val buffer = ByteArrayOutputStream()
+            val chunk = ByteArray(8192)
+            while (true) {
+              val read = zip.read(chunk)
+              if (read < 0) break
+              totalBytes += read
+              if (totalBytes > MAX_BACKUP_BYTES) throw IllegalArgumentException("Backup excede o limite de tamanho.")
+              buffer.write(chunk, 0, read)
+            }
+            payloadJson = buffer.toString("UTF-8")
+          } else if (normalized.startsWith("files/")) {
+            val relative = normalized.removePrefix("files/")
+            if (relative.isBlank() || relative.split('/').any { it == ".." }) {
+              throw IllegalArgumentException("Caminho de arquivo inválido no backup.")
+            }
+            val destination = File(extractedFiles, relative).canonicalFile
+            if (!destination.path.startsWith(extractedFiles.canonicalPath + File.separator)) {
+              throw IllegalArgumentException("Caminho de arquivo inválido no backup.")
+            }
+            destination.parentFile?.mkdirs()
+            FileOutputStream(destination).use { output ->
+              val chunk = ByteArray(8192)
+              while (true) {
+                val read = zip.read(chunk)
+                if (read < 0) break
+                totalBytes += read
+                if (totalBytes > MAX_BACKUP_BYTES) throw IllegalArgumentException("Backup excede o limite de tamanho.")
+                output.write(chunk, 0, read)
+              }
+            }
+          } else {
+            throw IllegalArgumentException("O backup contém um componente desconhecido.")
+          }
+          zip.closeEntry()
+        }
+      }
+    }
+
+    val manifest = payloadJson ?: throw IllegalArgumentException("Manifesto não encontrado no backup.")
+    val parsed = org.json.JSONObject(manifest)
+    if (parsed.optString("format") != "nexus-backup" || parsed.optInt("schemaVersion") != 1) {
+      throw IllegalArgumentException("Versão ou formato de backup não suportado.")
+    }
+    return mapOf("payloadJson" to manifest, "extractedPath" to extractedFiles.absolutePath)
+  } catch (error: Exception) {
+    extractionDirectory.deleteRecursively()
+    if (error is IllegalArgumentException) throw error
+    throw IllegalArgumentException("Não foi possível abrir o backup. Verifique a senha e a integridade do arquivo.", error)
+  }
+}
+
+private fun applyRestoredFiles(context: Context, extractedPath: String) {
+  val extractedRoot = File(extractedPath).canonicalFile
+  val cacheRoot = context.cacheDir.canonicalPath + File.separator
+  if (!extractedRoot.path.startsWith(cacheRoot) || !extractedRoot.isDirectory) {
+    throw IllegalArgumentException("Pasta temporária de restauração inválida.")
+  }
+
+  context.filesDir.listFiles()?.forEach { existing ->
+    if (existing.name != "NexusBackups") existing.deleteRecursively()
+  }
+
+  extractedRoot.walkTopDown().filter { it.isFile }.forEach { source ->
+    val relative = source.relativeTo(extractedRoot).invariantSeparatorsPath
+    if (relative.isBlank() || relative.split('/').any { it == ".." }) {
+      throw IllegalArgumentException("Arquivo inválido na restauração.")
+    }
+    val destination = File(context.filesDir, relative).canonicalFile
+    if (!destination.path.startsWith(context.filesDir.canonicalPath + File.separator)) {
+      throw IllegalArgumentException("Destino de restauração inválido.")
+    }
+    destination.parentFile?.mkdirs()
+    source.copyTo(destination, overwrite = true)
+  }
+  extractedRoot.parentFile?.deleteRecursively()
 }
