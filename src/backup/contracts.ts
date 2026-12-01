@@ -5,6 +5,7 @@ export interface BackupModuleAdapter {
   version: number;
   exportData(): unknown | Promise<unknown>;
   validateData(data: unknown, version: number): boolean | Promise<boolean>;
+  migrateData?(data: unknown, fromVersion: number): unknown | Promise<unknown>;
   importData(data: unknown, version: number): unknown | Promise<unknown>;
 }
 
