@@ -950,7 +950,7 @@ export function restoreDatabaseSnapshot(value: unknown): number {
       const insertSql = 'INSERT INTO "' + currentTable.name + '" (' + columnSql + ') VALUES (' + placeholders + ')';
 
       for (const row of saved.rows) {
-        db.runSync(insertSql, columns.map((column) => row[column] ?? null));
+        db.runSync(insertSql, columns.map((column) => row[column] ?? null) as (string | number | null | boolean | Uint8Array)[]);
         if (currentTable.name === 'nodes') restoredNodes += 1;
       }
     }
