@@ -27,7 +27,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     let mounted = true;
     supabase.auth.getSession().then(({ data, error }) => { if (error) console.warn('Erro ao recuperar sessão do Nexus:', error); if (mounted) { setSession(data.session); setIsLoading(false); } });
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => { setSession(nextSession); setIsLoading(false); });
-    const linkingSubscription = Linking.addEventListener('url', ({ url }) => { void handleAuthCallback(url); });
+    const linkingSubscription = Linking.addEventListener('url', ({ url }) => { WebBrowser.dismissBrowser(); void handleAuthCallback(url); });
     Linking.getInitialURL().then((url) => { if (url) void handleAuthCallback(url); });
     return () => { mounted = false; authListener.subscription.unsubscribe(); linkingSubscription.remove(); };
   }, [handleAuthCallback]);
