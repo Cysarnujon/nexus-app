@@ -166,6 +166,7 @@ export default function MindMapView({
 
   const [mapsModalVisible, setMapsModalVisible] = useState(false);
   const [layoutModalVisible, setLayoutModalVisible] = useState(false);
+  const [arrangeModalVisible, setArrangeModalVisible] = useState(false);
   const [themeModalVisible, setThemeModalVisible] = useState(false);
   const [lineModalVisible, setLineModalVisible] = useState(false);
   const [editNodeModalVisible, setEditNodeModalVisible] = useState(false);
@@ -195,6 +196,45 @@ export default function MindMapView({
     () => activeDoc.nodes.find((n) => n.id === primaryNodeId) ?? null,
     [activeDoc.nodes, primaryNodeId]
   );
+
+
+  const arrangeSelectedNodes = (mode: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY') => {
+    const chosen = activeDoc.nodes.filter((node) => selectedIds.includes(node.id));
+    if (chosen.length < 2) {
+      Alert.alert('Selecione tópicos', 'Ative a seleção múltipla e escolha pelo menos dois tópicos.');
+      return;
+    }
+    const xs = chosen.map((node) => node.x), ys = chosen.map((node) => node.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const centerX = (minX + maxX) / 2, centerY = (minY + maxY) / 2;
+    let ordered = [...chosen];
+    if (mode === 'distributeX') ordered.sort((a, b) => a.x - b.x);
+    if (mode === 'distributeY') ordered.sort((a, b) => a.y - b.y);
+    const first = ordered[0], last = ordered[ordered.length - 1];
+    const nextNodes = activeDoc.nodes.map((node) => {
+      if (!selectedIds.includes(node.id)) return node;
+      if (mode === 'left') return { ...node, x: minX };
+      if (mode === 'centerX') return { ...node, x: centerX };
+      if (mode === 'right') return { ...node, x: maxX };
+      if (mode === 'top') return { ...node, y: minY };
+      if (mode === 'centerY') return { ...node, y: centerY };
+      if (mode === 'bottom') return { ...node, y: maxY };
+      const index = ordered.findIndex((item) => item.id === node.id);
+      if (mode === 'distributeX') return { ...node, x: first.x + (last.x - first.x) * index / (ordered.length - 1) };
+      return { ...node, y: first.y + (last.y - first.y) * index / (ordered.length - 1) };
+    });
+    commitActiveDoc({ ...activeDoc, nodes: nextNodes }, true);
+  };
+
+  const applyStyleToSelection = () => {
+    const source = activeDoc.nodes.find((node) => node.id === primaryNodeId);
+    if (!source || selectedIds.length < 2) return;
+    const nextNodes = activeDoc.nodes.map((node) => selectedIds.includes(node.id)
+      ? { ...node, shape: source.shape, fillColor: source.fillColor, textColor: source.textColor, fontSize: source.fontSize, bold: source.bold, italic: source.italic }
+      : node);
+    commitActiveDoc({ ...activeDoc, nodes: nextNodes }, true);
+  };
 
   const persistCustomTemplates = (nextTemplates: SavedMindMapTemplate[]) => {
     setCustomTemplates(nextTemplates);
@@ -921,7 +961,13 @@ export default function MindMapView({
             contentContainerStyle={{ gap: 6, alignItems: 'center' }}
           >
             <TouchableOpacity
-              onPress={() => setLayoutModalVisible(true)}
+              onPress={() => setArrangeModalVisible(true)}
+              style={[styles.subChip, { backgroundColor: selectedIds.length > 1 ? theme.accent : theme.surfaceAlt }]}
+            >
+              <Text style={{ color: selectedIds.length > 1 ? '#FFF' : theme.text, fontSize: 11, fontWeight: '700' }}>▦ Organizar ({selectedIds.length})</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setLayoutModalVisible(true)
               style={[styles.subChip, { backgroundColor: theme.surfaceAlt }]}
             >
               <Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>
@@ -1972,6 +2018,33 @@ export default function MindMapView({
             >
               <Text style={{ color: theme.textDim, fontWeight: '600' }}>Fechar</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={arrangeModalVisible} transparent animationType="fade" onRequestClose={() => setArrangeModalVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: '82%' }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>▦ Edição avançada em lote</Text>
+            <Text style={{ color: theme.textDim, fontSize: 12, marginBottom: 12 }}>Selecione dois ou mais tópicos usando o botão Multi. Alinhamento e distribuição alteram apenas as posições.</Text>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>ALINHAR HORIZONTALMENTE</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
+              {([{k:'left',t:'Esquerda'},{k:'centerX',t:'Centro'},{k:'right',t:'Direita'}] as const).map((item) => <TouchableOpacity key={item.k} onPress={() => arrangeSelectedNodes(item.k)} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>{item.t}</Text></TouchableOpacity>)}
+            </View>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>ALINHAR VERTICALMENTE</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
+              {([{k:'top',t:'Topo'},{k:'centerY',t:'Meio'},{k:'bottom',t:'Base'}] as const).map((item) => <TouchableOpacity key={item.k} onPress={() => arrangeSelectedNodes(item.k)} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>{item.t}</Text></TouchableOpacity>)}
+            </View>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>DISTRIBUIR ESPAÇAMENTO</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
+              <TouchableOpacity onPress={() => arrangeSelectedNodes('distributeX')} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>↔ Horizontal</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => arrangeSelectedNodes('distributeY')} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>↕ Vertical</Text></TouchableOpacity>
+            </View>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>FORMATAÇÃO</Text>
+            <TouchableOpacity disabled={selectedIds.length < 2} onPress={applyStyleToSelection} style={[styles.menuBtn,{backgroundColor:selectedIds.length > 1 ? theme.accent : theme.surfaceAlt,opacity:selectedIds.length > 1 ? 1 : 0.5}]}>
+              <Text style={{color:selectedIds.length > 1 ? '#FFF' : theme.text,fontWeight:'700'}}>Aplicar estilo do tópico principal aos selecionados</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setArrangeModalVisible(false)} style={{ alignItems: 'center', paddingTop: 12 }}><Text style={{ color: theme.textDim, fontWeight: '700' }}>Fechar</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
