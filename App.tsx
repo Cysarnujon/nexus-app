@@ -630,6 +630,7 @@ function NexusAppContent() {
     mode: 'new_page' | 'append_block';
     tagsText: string;
   }) => {
+    flushPendingNodeWrites();
     const cleanTags = normalizeTagsString(params.tagsText);
     const linkBlock = createBlock('bookmark', params.title, { url: params.url });
     const blocksToAdd = cleanTags
