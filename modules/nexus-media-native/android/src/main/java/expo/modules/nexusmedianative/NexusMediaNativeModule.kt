@@ -171,6 +171,9 @@ private fun createBackupArchive(
 }
 
 private fun addFileOrDirectory(zip: ZipOutputStream, root: File, file: File) {
+  // Ignore abandoned transaction folders from an interrupted restore.
+  if (file.name.startsWith(".nexus-restore-stage-") ||
+    file.name.startsWith(".nexus-restore-rollback-")) return
   val canonicalRoot = root.canonicalPath + File.separator
   val canonicalFile = file.canonicalFile
   if (!canonicalFile.path.startsWith(canonicalRoot)) return
