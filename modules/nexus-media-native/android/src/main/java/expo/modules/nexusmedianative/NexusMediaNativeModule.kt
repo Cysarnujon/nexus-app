@@ -21,6 +21,7 @@ import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.CipherInputStream
 import javax.crypto.CipherOutputStream
@@ -333,26 +334,100 @@ private fun applyRestoredFiles(context: Context, extractedPath: String) {
     throw IllegalArgumentException("Pasta temporária de restauração inválida.")
   }
 
-  val requiredBytes = extractedRoot.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-  if (context.filesDir.usableSpace < requiredBytes + 16L * 1024L * 1024L) {
-    throw IllegalStateException("Espaço insuficiente para restaurar os arquivos do backup.")
-  }
-
-  context.filesDir.listFiles()?.forEach { existing ->
-    if (existing.name != "NexusBackups") existing.deleteRecursively()
-  }
-
-  extractedRoot.walkTopDown().filter { it.isFile }.forEach { source ->
+  val filesRoot = context.filesDir.canonicalFile
+  val incomingFiles = extractedRoot.walkTopDown().filter { it.isFile }.toList()
+  var requiredBytes = 0L
+  incomingFiles.forEach { source ->
+    val canonical = source.canonicalFile
+    if (!canonical.path.startsWith(extractedRoot.path + File.separator)) {
+      throw IllegalArgumentException("Arquivo fora da pasta de restauração.")
+    }
     val relative = source.relativeTo(extractedRoot).invariantSeparatorsPath
-    if (relative.isBlank() || relative.split('/').any { it == ".." }) {
-      throw IllegalArgumentException("Arquivo inválido na restauração.")
+    if (relative.isBlank() || relative.split('/').any { it.isBlank() || it == "." || it == ".." }) {
+      throw IllegalArgumentException("Caminho de arquivo inválido na restauração.")
     }
-    val destination = File(context.filesDir, relative).canonicalFile
-    if (!destination.path.startsWith(context.filesDir.canonicalPath + File.separator)) {
-      throw IllegalArgumentException("Destino de restauração inválido.")
-    }
-    destination.parentFile?.mkdirs()
-    source.copyTo(destination, overwrite = true)
+    requiredBytes = Math.addExact(requiredBytes, source.length())
   }
-  extractedRoot.parentFile?.deleteRecursively()
+  if (context.filesDir.usableSpace < requiredBytes + 16L * 1024L * 1024L) {
+    throw IllegalStateException("Espaço insuficiente para preparar a restauração dos arquivos.")
+  }
+
+  val transactionId = UUID.randomUUID().toString()
+  val stagingDir = File(filesRoot, ".nexus-restore-stage-$transactionId")
+  val rollbackDir = File(filesRoot, ".nexus-restore-rollback-$transactionId")
+  if (!stagingDir.mkdirs() || !rollbackDir.mkdirs()) {
+    stagingDir.deleteRecursively()
+    rollbackDir.deleteRecursively()
+    throw IllegalStateException("Não foi possível preparar a restauração segura.")
+  }
+
+  var committed = false
+  var rollbackComplete = false
+  val movedOld = mutableListOf<File>()
+  val installedNew = mutableListOf<File>()
+
+  try {
+    // Prepare every incoming file before touching the current application files.
+    incomingFiles.forEach { source ->
+      val relative = source.relativeTo(extractedRoot)
+      val destination = File(stagingDir, relative.path).canonicalFile
+      if (!destination.path.startsWith(stagingDir.canonicalPath + File.separator)) {
+        throw IllegalArgumentException("Destino temporário de restauração inválido.")
+      }
+      destination.parentFile?.mkdirs()
+      source.copyTo(destination, overwrite = false)
+      FileOutputStream(destination, true).use { it.fd.sync() }
+    }
+
+    // Move the current files aside. NexusBackups and the transaction folders are preserved.
+    filesRoot.listFiles()?.forEach { existing ->
+      if (existing.name == "NexusBackups" || existing == stagingDir || existing == rollbackDir) return@forEach
+      val destination = File(rollbackDir, existing.name)
+      if (!existing.renameTo(destination)) {
+        throw IllegalStateException("Não foi possível preservar o arquivo atual: " + existing.name)
+      }
+      movedOld.add(destination)
+    }
+
+    // Install the prepared tree. Renames stay within filesDir, avoiding partial file copies.
+    stagingDir.listFiles()?.forEach { staged ->
+      val destination = File(filesRoot, staged.name)
+      if (!staged.renameTo(destination)) {
+        throw IllegalStateException("Não foi possível instalar o arquivo restaurado: " + staged.name)
+      }
+      installedNew.add(destination)
+    }
+
+    committed = true
+  } catch (restoreError: Exception) {
+    // Remove only newly installed entries, then put the previous tree back.
+    installedNew.asReversed().forEach { it.deleteRecursively() }
+    var rollbackError: Exception? = null
+    movedOld.asReversed().forEach { saved ->
+      val destination = File(filesRoot, saved.name)
+      if (!saved.renameTo(destination)) {
+        rollbackError = rollbackError ?: IllegalStateException(
+          "Não foi possível recuperar o arquivo anterior: " + saved.name
+        )
+      }
+    }
+    rollbackComplete = rollbackError == null
+    if (!rollbackComplete) {
+      throw IllegalStateException(
+        "A restauração falhou e a recuperação dos arquivos anteriores ficou incompleta. Preserve a pasta " +
+          rollbackDir.absolutePath + ". Erro original: " + restoreError.message +
+          " | Erro na recuperação: " + rollbackError?.message,
+        restoreError
+      )
+    }
+    throw IllegalStateException(
+      "A restauração foi cancelada. Os arquivos anteriores foram recuperados: " + restoreError.message,
+      restoreError
+    )
+  } finally {
+    stagingDir.deleteRecursively()
+    if (committed || rollbackComplete) rollbackDir.deleteRecursively()
+  }
+
+  if (committed) extractedRoot.parentFile?.deleteRecursively()
 }
