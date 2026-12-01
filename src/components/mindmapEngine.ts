@@ -87,6 +87,7 @@ export interface MindMapNodeGroup {
   id: string;
   name: string;
   color: string;
+  collapsed?: boolean;
 }
 
 export interface MindMapDoc {

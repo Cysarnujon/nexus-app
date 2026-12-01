@@ -293,6 +293,10 @@ export default function MindMapView({
     const nodes = activeDoc.nodes.map((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId ? { ...node, fillColor: color } : node);
     commitActiveDoc({ ...activeDoc, nodes, nodeGroups }, true);
   };
+  const toggleNodeGroupCollapsed = (groupId: string) => {
+    const nodeGroups = (activeDoc.nodeGroups ?? []).map((group) => group.id === groupId ? { ...group, collapsed: !group.collapsed } : group);
+    commitActiveDoc({ ...activeDoc, nodeGroups }, true);
+  };
   const moveNodeGroup = (groupId: string, dx: number, dy: number) => {
     const nodes = activeDoc.nodes.map((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId ? { ...node, x: node.x + dx, y: node.y + dy } : node);
     commitActiveDoc({ ...activeDoc, nodes }, true);
@@ -364,6 +368,16 @@ export default function MindMapView({
   const pushToWebView = () => {
     if (viewMode !== 'map') return;
     const visibleSet = getVisibleNodeIds(activeDoc.nodes);
+    const groupHidden = new Set<string>();
+    for (const group of activeDoc.nodeGroups ?? []) {
+      if (!group.collapsed) continue;
+      const members = activeDoc.nodes.filter((node) => (node as MindMapNode & { groupId?: string }).groupId === group.id);
+      const representative = members[0];
+      for (const member of members.slice(1)) {
+        groupHidden.add(member.id);
+        for (const descendantId of getDescendantNodeIds(activeDoc.nodes, member.id)) groupHidden.add(descendantId);
+      }
+    }
     const hiddenCounts: Record<string, number> = {};
     for (const n of activeDoc.nodes) {
       if (n.collapsed) hiddenCounts[n.id] = getDescendantNodeIds(activeDoc.nodes, n.id).size;
@@ -381,7 +395,7 @@ export default function MindMapView({
       }
     }
     const visibleNodes = activeDoc.nodes
-      .filter((n) => visibleSet.has(n.id) && (!focusAllowed || focusAllowed.has(n.id)))
+      .filter((n) => visibleSet.has(n.id) && !groupHidden.has(n.id) && (!focusAllowed || focusAllowed.has(n.id)))
       .map((n) => ({ ...n, hiddenCount: hiddenCounts[n.id] ?? 0 }));
 
     const payload = {
@@ -2206,8 +2220,9 @@ export default function MindMapView({
             </TouchableOpacity>
             {(activeDoc.nodeGroups ?? []).map((group) => (
               <View key={group.id} style={{ backgroundColor: theme.surfaceAlt, borderRadius: 10, padding: 9, marginTop: 8, borderLeftWidth: 4, borderLeftColor: group.color }}>
-                <TouchableOpacity onPress={() => selectNodeGroup(group.id)}><Text style={{ color: theme.text, fontWeight: '800' }}>{group.name} · {(activeDoc.nodes as (MindMapNode & { groupId?: string })[]).filter((node) => node.groupId === group.id).length} tópicos</Text><Text style={{ color: theme.textDim, fontSize: 11 }}>Toque para selecionar e mover o grupo</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => selectNodeGroup(group.id)}><Text style={{ color: theme.text, fontWeight: '800' }}>{group.name} · {(activeDoc.nodes as (MindMapNode & { groupId?: string })[]).filter((node) => node.groupId === group.id).length} tópicos</Text><Text style={{ color: theme.textDim, fontSize: 11 }}>Toque para selecionar e mover o grupo · {group.collapsed ? 'Recolhido' : 'Expandido'}</Text></TouchableOpacity>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => toggleNodeGroupCollapsed(group.id)} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text,fontSize:11}}>{group.collapsed ? '▾ Expandir' : '▸ Recolher'}</Text></TouchableOpacity>
                   <TouchableOpacity onPress={() => { setGroupNameDraft(group.name); setRenameGroupId(group.id); }} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text,fontSize:11}}>Renomear</Text></TouchableOpacity>
                   <TouchableOpacity onPress={() => moveNodeGroup(group.id,-20,0)} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text}}>←</Text></TouchableOpacity>
                   <TouchableOpacity onPress={() => moveNodeGroup(group.id,20,0)} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text}}>→</Text></TouchableOpacity>
