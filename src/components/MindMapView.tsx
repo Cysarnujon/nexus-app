@@ -157,9 +157,8 @@ export default function MindMapView({
   ]);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [viewMode, setViewMode] = useState<'map' | 'outline'>('map');
-  const [presentationIndex, setPresentationIndex] = useState<number | null>(
-    null
-  );
+  const [presentationIndex, setPresentationIndex] = useState<number | null>(null);
+  const [presentationRootId, setPresentationRootId] = useState<string | null>(null);
 
   const [searchVisible, setSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -625,8 +624,20 @@ export default function MindMapView({
         });
     };
     visit(null);
-    return list;
-  }, [activeDoc.nodes]);
+    if (!presentationRootId) return list;
+    const allowed = new Set([presentationRootId, ...getDescendantNodeIds(activeDoc.nodes, presentationRootId)]);
+    return list.filter((node) => allowed.has(node.id));
+  }, [activeDoc.nodes, presentationRootId]);
+
+  const startPresentation = (rootId: string | null) => {
+    setViewMode('map');
+    setPresentationRootId(rootId);
+    setPresentationIndex(0);
+    if (rootId) {
+      setSelectedIds([rootId]);
+      webViewRef.current?.injectJavaScript(`if (window.focusNode) { window.focusNode(${JSON.stringify(rootId)}); } true;`);
+    }
+  };
 
   const jumpPresentation = (nextIdx: number) => {
     if (orderedPresentationNodes.length === 0) return;
@@ -961,13 +972,16 @@ export default function MindMapView({
               {viewMode === 'map' ? '☰ Outline' : '🕸 Mapa'}
             </Text>
           </TouchableOpacity>
+          <TouchableOpacity onPress={() => startPresentation(selectedNode?.id ?? null)} style={[styles.pillTag, { backgroundColor: theme.surfaceAlt }]}>
+            <Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>▶ Ramo</Text>
+          </TouchableOpacity>
           <TouchableOpacity
             onPress={() => {
               if (presentationIndex !== null) {
                 setPresentationIndex(null);
+                setPresentationRootId(null);
               } else {
-                setViewMode('map');
-                jumpPresentation(0);
+                startPresentation(null);
               }
             }}
             style={[
@@ -1218,9 +1232,11 @@ export default function MindMapView({
         >
           <View style={{ flex: 1 }}>
             <Text style={{ color: theme.accent, fontSize: 11, fontWeight: '800' }}>
-              APRESENTAÇÃO • {presentationIndex + 1} /{' '}
-              {orderedPresentationNodes.length}
+              {presentationRootId ? 'APRESENTAÇÃO DO RAMO' : 'APRESENTAÇÃO COMPLETA'} • {presentationIndex + 1} / {orderedPresentationNodes.length}
             </Text>
+            <View style={{ height: 4, backgroundColor: theme.surfaceAlt, borderRadius: 4, overflow: 'hidden', marginTop: 5, marginBottom: 5 }}>
+              <View style={{ height: 4, width: `${orderedPresentationNodes.length ? ((presentationIndex + 1) / orderedPresentationNodes.length) * 100 : 0}%`, backgroundColor: theme.accent, borderRadius: 4 }} />
+            </View>
             <Text style={{ color: theme.text, fontSize: 16, fontWeight: '800' }}>
               {selectedNode?.emoji ? `${selectedNode.emoji} ` : ''}
               {selectedNode?.title}
@@ -1243,6 +1259,9 @@ export default function MindMapView({
               style={[styles.presentBtn, { backgroundColor: theme.accent }]}
             >
               <Text style={{ color: '#FFF', fontWeight: '800' }}>▶</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => { setPresentationIndex(null); setPresentationRootId(null); }} style={[styles.presentBtn, { backgroundColor: theme.surfaceAlt }]}>
+              <Text style={{ color: theme.text, fontWeight: '800' }}>✕</Text>
             </TouchableOpacity>
           </View>
         </View>
