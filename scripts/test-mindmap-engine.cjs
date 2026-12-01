@@ -1,3 +1,4 @@
+// Focused regression coverage for the pure Mind Map engine helpers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -58,7 +59,7 @@ test('descendant traversal is complete and cycle-safe', () => {
     ['a-child', 'a-grandchild'].sort()
   );
   nodes[2].parentId = 'a-grandchild';
-  assert.equal(getDescendantNodeIds(nodes, 'branch-a').size, 2);
+  assert.equal(getDescendantNodeIds(nodes, 'a-child').size, 1);
 });
 
 test('reparent validation prevents roots, self-parenting and cycles', () => {
