@@ -2075,7 +2075,7 @@ return <View key={item.id} style={{marginBottom:8,borderRadius:13,borderWidth:1,
 {item.id==='account'&&<>
 <Text style={{color:theme.text,fontSize:12,fontWeight:'700'}}>Conta conectada</Text>
 <Text style={{color:theme.textDim,fontSize:11,marginTop:5,marginBottom:12}}>{user?.email || 'Conta Google autenticada'}</Text>
-<TouchableOpacity onPress={()=>signOut()} style={{padding:12,borderRadius:10,backgroundColor:theme.surfaceAlt,borderWidth:1,borderColor:theme.border}}><Text style={{color:'#DC2626',fontSize:12,fontWeight:'800'}}>Sair da conta</Text></TouchableOpacity>
+<TouchableOpacity onPress={async()=>{try{await signOut();}catch(error){Alert.alert('Erro ao sair da conta',String(error));}}} style={{padding:12,borderRadius:10,backgroundColor:theme.surfaceAlt,borderWidth:1,borderColor:theme.border}}><Text style={{color:'#DC2626',fontSize:12,fontWeight:'800'}}>Sair da conta</Text></TouchableOpacity>
 </>}
 {item.id==='appearance'&&<>
 
