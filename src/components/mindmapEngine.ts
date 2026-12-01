@@ -884,7 +884,7 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       });
       applyCam();
     };
-    var mode = 'none', activeNodeId = null, startTouch = { x: 0, y: 0 }, startCam = { x: 0, y: 0, scale: 1 }, startNodePos = { x: 0, y: 0 }, movedDist = 0, pinchStartDist = 0;
+    var mode = 'none', activeNodeId = null, activeGroupIds = [], startGroupPositions = [], startTouch = { x: 0, y: 0 }, startCam = { x: 0, y: 0, scale: 1 }, startNodePos = { x: 0, y: 0 }, movedDist = 0, pinchStartDist = 0;
     var longPressTimer = null, longPressTriggered = false, lastTapAt = 0;
     function clearLongPress() { if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; } }
     svg.addEventListener('touchstart', function(e) {
@@ -906,7 +906,14 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       if (activeNodeId && curData) {
         var found = curData.nodes.find(function(n) { return n.id === activeNodeId; });
         if (found) {
-          mode = 'dragNode'; startNodePos = { x: found.x, y: found.y };
+          activeGroupIds = found.groupId
+            ? curData.nodes.filter(function(item) { return item.groupId === found.groupId; }).map(function(item) { return item.id; })
+            : [];
+          startGroupPositions = activeGroupIds.length > 1
+            ? curData.nodes.filter(function(item) { return activeGroupIds.indexOf(item.id) !== -1; }).map(function(item) { return { id: item.id, x: item.x, y: item.y }; })
+            : [];
+          mode = startGroupPositions.length > 1 ? 'dragGroup' : 'dragNode';
+          startNodePos = { x: found.x, y: found.y };
           longPressTriggered = false;
           var previewId = activeNodeId;
           longPressTimer = setTimeout(function() {
@@ -942,21 +949,34 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       else if (mode === 'dragNode' && activeNodeId && movedDist > 5) {
         var nd = curData.nodes.find(function(n) { return n.id === activeNodeId; });
         if (nd) { nd.x = Math.round(startNodePos.x + dx / cam.scale); nd.y = Math.round(startNodePos.y + dy / cam.scale); window.renderMap(curData); }
+      } else if (mode === 'dragGroup' && startGroupPositions.length > 1 && movedDist > 5) {
+        var offsetX = dx / cam.scale, offsetY = dy / cam.scale;
+        startGroupPositions.forEach(function(position) {
+          var member = curData.nodes.find(function(item) { return item.id === position.id; });
+          if (member) { member.x = Math.round(position.x + offsetX); member.y = Math.round(position.y + offsetY); }
+        });
+        window.renderMap(curData);
       }
     }, { passive: false });
     svg.addEventListener('touchend', function() {
       clearLongPress();
-      if (mode === 'dragNode' && activeNodeId && !longPressTriggered) {
+      if ((mode === 'dragNode' || mode === 'dragGroup') && activeNodeId && !longPressTriggered) {
         if (movedDist <= 7) {
           var now = Date.now();
           if (now - lastTapAt < 320) { window.focusNode(activeNodeId); lastTapAt = 0; }
           else { send({ type: 'SELECT_NODE', id: activeNodeId }); lastTapAt = now; }
+        } else if (mode === 'dragGroup' && startGroupPositions.length > 1) {
+          var movedPositions = startGroupPositions.map(function(position) {
+            var member = curData.nodes.find(function(item) { return item.id === position.id; });
+            return member ? { id: member.id, x: member.x, y: member.y } : null;
+          }).filter(Boolean);
+          send({ type: 'MOVE_GROUP', positions: movedPositions });
         } else {
           var nd = curData.nodes.find(function(n) { return n.id === activeNodeId; });
           if (nd) send({ type: 'MOVE_NODE', id: activeNodeId, x: nd.x, y: nd.y });
         }
       }
-      mode = 'none'; activeNodeId = null; longPressTriggered = false;
+      mode = 'none'; activeNodeId = null; activeGroupIds = []; startGroupPositions = []; longPressTriggered = false;
     });
   </script>
 </body>

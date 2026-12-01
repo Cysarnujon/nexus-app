@@ -417,7 +417,7 @@ export default function MindMapView({
       lineStyle: activeDoc.lineStyle,
       selectedIds,
       highlightId,
-      nodes: visibleNodes,
+      nodes: visibleNodes.map((node) => ({ ...node, groupId: (node as MindMapNode & { groupId?: string }).groupId ?? null })),
       connections: (activeDoc.connections ?? []).filter((connection) => visibleSet.has(connection.sourceNodeId) && visibleSet.has(connection.targetNodeId)),
     };
 
@@ -437,6 +437,7 @@ export default function MindMapView({
         id?: string;
         x?: number;
         y?: number;
+        positions?: { id: string; x: number; y: number }[];
       };
       if (msg.type === 'PREVIEW_NODE' && msg.id) {
         setPreviewNodeId(msg.id);
@@ -451,6 +452,19 @@ export default function MindMapView({
           );
         } else {
           setSelectedIds([msg.id]);
+        }
+      } else if (msg.type === 'MOVE_GROUP' && Array.isArray(msg.positions)) {
+        const positionMap = new Map(
+          msg.positions
+            .filter((item) => item && typeof item.id === 'string' && Number.isFinite(item.x) && Number.isFinite(item.y))
+            .map((item) => [item.id, { x: item.x, y: item.y }])
+        );
+        if (positionMap.size > 1) {
+          const nextNodes = activeDoc.nodes.map((node) => {
+            const position = positionMap.get(node.id);
+            return position ? { ...node, x: position.x, y: position.y } : node;
+          });
+          commitActiveDoc({ ...activeDoc, layout: 'manual', nodes: nextNodes }, true);
         }
       } else if (
         msg.type === 'MOVE_NODE' &&
