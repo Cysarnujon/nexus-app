@@ -159,6 +159,7 @@ export default function MindMapView({
   const [viewMode, setViewMode] = useState<'map' | 'outline'>('map');
   const [presentationIndex, setPresentationIndex] = useState<number | null>(null);
   const [presentationRootId, setPresentationRootId] = useState<string | null>(null);
+  const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
 
   const [searchVisible, setSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -341,8 +342,19 @@ export default function MindMapView({
       if (n.collapsed) hiddenCounts[n.id] = getDescendantNodeIds(activeDoc.nodes, n.id).size;
     }
 
+    let focusAllowed: Set<string> | null = null;
+    if (focusNodeId) {
+      focusAllowed = new Set([focusNodeId, ...getDescendantNodeIds(activeDoc.nodes, focusNodeId)]);
+      let cursor = activeDoc.nodes.find((node) => node.id === focusNodeId);
+      const visitedParents = new Set<string>();
+      while (cursor?.parentId && !visitedParents.has(cursor.parentId)) {
+        visitedParents.add(cursor.parentId);
+        focusAllowed.add(cursor.parentId);
+        cursor = activeDoc.nodes.find((node) => node.id === cursor?.parentId);
+      }
+    }
     const visibleNodes = activeDoc.nodes
-      .filter((n) => visibleSet.has(n.id))
+      .filter((n) => visibleSet.has(n.id) && (!focusAllowed || focusAllowed.has(n.id)))
       .map((n) => ({ ...n, hiddenCount: hiddenCounts[n.id] ?? 0 }));
 
     const payload = {
@@ -361,7 +373,7 @@ export default function MindMapView({
 
   useEffect(() => {
     pushToWebView();
-  }, [activeDoc, selectedIds, highlightId, viewMode]);
+  }, [activeDoc, selectedIds, highlightId, viewMode, focusNodeId]);
 
   const handleWebMessage = (e: WebViewMessageEvent) => {
     try {
@@ -972,6 +984,9 @@ export default function MindMapView({
               {viewMode === 'map' ? '☰ Outline' : '🕸 Mapa'}
             </Text>
           </TouchableOpacity>
+          <TouchableOpacity onPress={() => { if (focusNodeId) { setFocusNodeId(null); } else if (selectedNode) { setFocusNodeId(selectedNode.id); setViewMode('map'); } }} style={[styles.pillTag, { backgroundColor: focusNodeId ? '#0D9488' : theme.surfaceAlt }] }>
+            <Text style={{ color: focusNodeId ? '#FFF' : theme.text, fontSize: 11, fontWeight: '700' }}>{focusNodeId ? '✕ Foco' : '◎ Foco'}</Text>
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => startPresentation(selectedNode?.id ?? null)} style={[styles.pillTag, { backgroundColor: theme.surfaceAlt }]}>
             <Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>▶ Ramo</Text>
           </TouchableOpacity>
@@ -1005,7 +1020,7 @@ export default function MindMapView({
         </View>
       </View>
 
-      {presentationIndex === null && (
+      {presentationIndex === null && !focusNodeId && (
         <View
           style={[
             styles.subBar,
@@ -1223,7 +1238,13 @@ export default function MindMapView({
         </ScrollView>
       )}
 
-      {presentationIndex !== null ? (
+      {focusNodeId ? (
+        <View style={{ paddingHorizontal: 14, paddingVertical: 9, backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border }}>
+          <Text style={{ color: theme.accent, fontWeight: '800', fontSize: 11 }}>MODO FOCO</Text>
+          <Text style={{ color: theme.text, fontWeight: '700' }}>{activeDoc.nodes.find((node) => node.id === focusNodeId)?.title ?? 'Tópico'}</Text>
+          <Text style={{ color: theme.textDim, fontSize: 11 }}>Exibindo este tópico, seus descendentes e o caminho até a raiz. O conteúdo original permanece salvo.</Text>
+        </View>
+      ) : presentationIndex !== null ? (
         <View
           style={[
             styles.presentBar,
@@ -1266,7 +1287,7 @@ export default function MindMapView({
           </View>
         </View>
       ) : (
-        selectedNode && (
+        !focusNodeId && selectedNode && (
           <View
             style={[
               styles.bottomActionBar,
