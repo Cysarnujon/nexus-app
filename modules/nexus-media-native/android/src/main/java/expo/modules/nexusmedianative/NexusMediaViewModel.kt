@@ -82,6 +82,8 @@ data class NexusMediaUiState(
   val youtubeSelectedChannelId: String? = null,
   val youtubeChannelLoadingId: String? = null,
   val youtubeChannelsRefreshing: Boolean = false,
+  val youtubeGroupRefreshingIds: Set<String> = emptySet(),
+  val youtubeGroupErrors: Map<String, String> = emptyMap(),
   val youtubeLoading: Boolean = false,
   val youtubeLoadingMore: Boolean = false,
   val youtubeHasMore: Boolean = false,
@@ -1062,6 +1064,62 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
         }
       }
       _uiState.update { it.copy(youtubeChannelsRefreshing = false) }
+    }
+  }
+
+  fun refreshYouTubeGroup(groupId: String) {
+    val state = _uiState.value
+    val group = state.youtubeGroups.firstOrNull { it.id == groupId } ?: return
+    val channels = state.youtubeChannels.filter { it.channelId in group.channelIds }
+    if (channels.isEmpty()) {
+      _uiState.update { it.copy(statusBanner = "Adicione canais a este grupo antes de atualizar.") }
+      return
+    }
+    if (state.youtubeChannelsRefreshing || state.youtubeChannelLoadingId != null || groupId in state.youtubeGroupRefreshingIds) return
+
+    youtubeChannelJob?.cancel()
+    youtubeChannelJob = viewModelScope.launch {
+      _uiState.update {
+        it.copy(
+          youtubeGroupRefreshingIds = it.youtubeGroupRefreshingIds + groupId,
+          youtubeGroupErrors = it.youtubeGroupErrors - groupId,
+        )
+      }
+      val errors = mutableListOf<String>()
+      channels.forEachIndexed { index, channel ->
+        val result = runCatching { youtubeRepo.fetchChannelVideos(channel) }
+        val now = System.currentTimeMillis()
+        _uiState.update { current ->
+          result.fold(
+            onSuccess = { videos ->
+              current.copy(
+                youtubeChannelVideos = current.youtubeChannelVideos + (
+                  channel.channelId to videos.distinctBy { it.videoId }.sortedByDescending { it.publishedAt }
+                ),
+                youtubeChannelUpdatedAt = current.youtubeChannelUpdatedAt + (channel.channelId to now),
+                youtubeChannelErrors = current.youtubeChannelErrors - channel.channelId,
+              )
+            },
+            onFailure = { error ->
+              val message = error.message ?: "Falha ao atualizar canal."
+              errors.add(channel.name + ": " + message)
+              current.copy(
+                youtubeChannelErrors = current.youtubeChannelErrors + (channel.channelId to message),
+              )
+            },
+          )
+        }
+        if (index < channels.lastIndex) delay(300)
+      }
+      _uiState.update { current ->
+        current.copy(
+          youtubeGroupRefreshingIds = current.youtubeGroupRefreshingIds - groupId,
+          youtubeGroupErrors = if (errors.isEmpty()) current.youtubeGroupErrors - groupId
+            else current.youtubeGroupErrors + (groupId to errors.joinToString("\n")),
+          statusBanner = if (errors.isEmpty()) "Grupo atualizado."
+            else "Grupo atualizado com ${errors.size} falha(s).",
+        )
+      }
     }
   }
 
