@@ -41,6 +41,9 @@ jobs:
       - name: Validate TypeScript
         run: npx tsc --noEmit
 
+      - name: Run Mind Map engine tests
+        run: npm run test:mindmap
+
       - name: Generate Android project (Expo Prebuild)
         run: npx expo prebuild --platform android --no-install
 
