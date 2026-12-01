@@ -110,10 +110,17 @@ export async function restoreNexusBackup(uri: string, password: string): Promise
     if (!Number.isInteger(saved.version) || saved.version < 1 || saved.version > adapter.version) {
       throw new Error('Versão incompatível do módulo ' + adapter.id + '.');
     }
-    if (!(await adapter.validateData(saved.data, saved.version))) {
+    let moduleData = saved.data;
+    if (saved.version < adapter.version) {
+      if (!adapter.migrateData) {
+        throw new Error('O módulo ' + adapter.id + ' ainda não possui migração para esta versão de backup.');
+      }
+      moduleData = await adapter.migrateData(saved.data, saved.version);
+    }
+    if (!(await adapter.validateData(moduleData, adapter.version))) {
       throw new Error('Os dados do módulo ' + adapter.id + ' não passaram na validação.');
     }
-    restorePlan.push({ adapter, saved });
+    restorePlan.push({ adapter, saved: { version: adapter.version, data: moduleData } });
   }
 
   if (!restorePlan.some((item) => item.adapter.id === 'nexus.sqlite')) {
