@@ -49,6 +49,7 @@ import {
   NODE_SHAPES,
   canReparentMindMapNode,
   computeAutoLayout,
+  optimizeMindMapLayout,
   createTemplateDoc,
   getDescendantNodeIds,
   getVisibleNodeIds,
@@ -1992,6 +1993,17 @@ export default function MindMapView({
             <Text style={[styles.modalTitle, { color: theme.text }]}>
               📐 Esquema de Layout
             </Text>
+            <TouchableOpacity
+              style={[styles.menuBtn, { backgroundColor: theme.accent, marginTop: 8 }]}
+              onPress={() => {
+                const laidOut = optimizeMindMapLayout(activeDoc.nodes, activeDoc.layout);
+                commitActiveDoc({ ...activeDoc, nodes: laidOut }, true);
+                setLayoutModalVisible(false);
+                setTimeout(() => webViewRef.current?.injectJavaScript('window.resetView && window.resetView(); true;'), 100);
+              }}
+            >
+              <Text style={{ color: '#FFF', fontWeight: '800' }}>✨ Organizar automaticamente e evitar sobreposições</Text>
+            </TouchableOpacity>
             {LAYOUT_MODES.map((m) => (
               <TouchableOpacity
                 key={m.key}
@@ -2005,7 +2017,7 @@ export default function MindMapView({
                   },
                 ]}
                 onPress={() => {
-                  const laidOut = computeAutoLayout(activeDoc.nodes, m.key);
+                  const laidOut = optimizeMindMapLayout(activeDoc.nodes, m.key);
                   commitActiveDoc(
                     { ...activeDoc, layout: m.key, nodes: laidOut },
                     true

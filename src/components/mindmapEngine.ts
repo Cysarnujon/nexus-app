@@ -427,6 +427,56 @@ export function computeAutoLayout(
   return nodes;
 }
 
+
+/**
+ * Applies a deterministic spacing pass after the selected layout.
+ * Keeps the root anchored and ignores descendants hidden by collapsed nodes.
+ */
+export function optimizeMindMapLayout(
+  rawNodes: MindMapNode[],
+  layout: MapLayoutMode,
+  gap = 34
+): MindMapNode[] {
+  const nodes = computeAutoLayout(rawNodes, layout);
+  if (layout === 'manual' || nodes.length < 2) return nodes;
+  const visible = getVisibleNodeIds(nodes);
+  const root = nodes.find((node) => node.parentId === null) ?? nodes[0];
+  const bounds = (node: MindMapNode) => {
+    const fontSize = node.fontSize || 13;
+    const label = (node.emoji ? node.emoji + ' ' : '') + (node.title || 'Nó');
+    const width = Math.max(96, Math.min(220, label.length * (fontSize * 0.58) + 34));
+    const height = node.shape === 'diamond' ? 68 : node.shape === 'star' ? 76 : node.shape === 'heart' ? 74 : node.shape === 'cloud' ? 64 : 46;
+    return { halfW: width / 2, halfH: height / 2 };
+  };
+  const movable = nodes.filter((node) => visible.has(node.id) && node.id !== root.id);
+  const sizes = new Map(nodes.map((node) => [node.id, bounds(node)]));
+  for (let pass = 0; pass < 48; pass += 1) {
+    let collisions = 0;
+    for (let i = 0; i < movable.length; i += 1) {
+      for (let j = i + 1; j < movable.length; j += 1) {
+        const a = movable[i], b = movable[j];
+        const sa = sizes.get(a.id)!, sb = sizes.get(b.id)!;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const overlapX = sa.halfW + sb.halfW + gap - Math.abs(dx);
+        const overlapY = sa.halfH + sb.halfH + gap - Math.abs(dy);
+        if (overlapX <= 0 || overlapY <= 0) continue;
+        collisions += 1;
+        const dirX = dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx);
+        const dirY = dy === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dy);
+        if (overlapX < overlapY) {
+          const shift = overlapX / 2 + 1;
+          a.x -= dirX * shift; b.x += dirX * shift;
+        } else {
+          const shift = overlapY / 2 + 1;
+          a.y -= dirY * shift; b.y += dirY * shift;
+        }
+      }
+    }
+    if (collisions === 0) break;
+  }
+  return nodes;
+}
+
 export function createTemplateDoc(
   templateId: 'blank' | 'study' | 'project' | 'brainstorm' | 'org' | 'business' | 'personal' | 'course' | 'decision',
   themeKey: MapThemeKey = 'obsidian'
