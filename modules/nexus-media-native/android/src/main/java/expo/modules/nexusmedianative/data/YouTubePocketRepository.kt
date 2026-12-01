@@ -60,23 +60,27 @@ class YouTubePocketRepository {
     return result
   }
 
-  suspend fun fetchLatestVideos(
+  /**
+   * Fetches one bounded batch of subscribed channels. The caller advances the channel
+   * cursor as the user scrolls, so large subscription lists are processed progressively.
+   */
+  suspend fun fetchVideoBatch(
     channels: List<YouTubeChannel>,
-    maxChannels: Int = 18,
+    startIndex: Int,
+    batchSize: Int = 8,
   ): List<YouTubeVideo> = withContext(Dispatchers.IO) {
-    if (channels.isEmpty()) return@withContext emptyList()
+    if (channels.isEmpty() || startIndex >= channels.size) return@withContext emptyList()
+    val batch = channels.drop(startIndex.coerceAtLeast(0)).take(batchSize.coerceAtLeast(1))
     coroutineScope {
-      channels.take(maxChannels)
-        .map { channel ->
-          async {
-            runCatching { fetchChannelRss(channel) }.getOrDefault(emptyList())
-          }
+      batch.map { channel ->
+        async {
+          runCatching { fetchChannelRss(channel) }.getOrDefault(emptyList())
         }
+      }
         .awaitAll()
         .flatten()
         .distinctBy { it.videoId }
         .sortedByDescending { it.publishedAt }
-        .take(40)
     }
   }
 
@@ -169,7 +173,6 @@ class YouTubePocketRepository {
                 )
               )
             }
-            if (videos.size >= 3) return videos
           }
           currentTag = ""
         }
