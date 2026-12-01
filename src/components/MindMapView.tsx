@@ -164,6 +164,7 @@ export default function MindMapView({
 
   const [searchVisible, setSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFilter, setSearchFilter] = useState<'all' | 'favorites' | 'notes' | 'tasks' | 'attachments' | 'links' | 'media' | 'groups'>('all');
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const [mapsModalVisible, setMapsModalVisible] = useState(false);
@@ -865,14 +866,29 @@ export default function MindMapView({
   };
 
   const searchMatches = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return activeDoc.nodes.filter(
-      (n) =>
-        n.title.toLowerCase().includes(q) ||
-        (n.notes ?? '').toLowerCase().includes(q)
-    );
-  }, [activeDoc.nodes, searchQuery]);
+    const q = searchQuery.trim().toLocaleLowerCase();
+    const favorites = new Set(activeDoc.nodeFavorites ?? []);
+    return activeDoc.nodes.filter((node) => {
+      const groupId = (node as MindMapNode & { groupId?: string }).groupId;
+      const groupName = activeDoc.nodeGroups?.find((group) => group.id === groupId)?.name ?? '';
+      const taskText = (node.todos ?? []).map((todo) => todo.text).join(' ');
+      const tableText = (node.tableData ?? []).flat().join(' ');
+      const chartText = (node.chartData ?? []).map((item) => item.label).join(' ');
+      const searchable = [
+        node.title, node.notes, node.url, node.attachmentName,
+        taskText, tableText, chartText, groupName,
+      ].filter(Boolean).join(' ').toLocaleLowerCase();
+      if (q && !searchable.includes(q)) return false;
+      if (searchFilter === 'favorites') return favorites.has(node.id);
+      if (searchFilter === 'notes') return !!node.notes?.trim();
+      if (searchFilter === 'tasks') return !!node.todos?.length;
+      if (searchFilter === 'attachments') return !!node.attachmentUri;
+      if (searchFilter === 'links') return !!node.url;
+      if (searchFilter === 'media') return !!(node.imageUri || node.audioUri);
+      if (searchFilter === 'groups') return !!groupId;
+      return true;
+    });
+  }, [activeDoc, searchQuery, searchFilter]);
 
   const renderOutline = (pid: string | null = null, depth = 0): React.ReactNode => {
     const list = activeDoc.nodes.filter((n) => n.parentId === pid);
@@ -1195,34 +1211,46 @@ export default function MindMapView({
           <TextInput
             style={[
               styles.searchInput,
-              {
-                backgroundColor: theme.bg,                borderColor: theme.border,
-                color: theme.text,
-              },
+              { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text },
             ]}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Encontrar nó no mapa..."
+            placeholder="Buscar em títulos, notas, tarefas, anexos..."
             placeholderTextColor={theme.textDim}
-            autoFocus          />
+            autoFocus
+          />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 7 }}>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {([
+                ['all', 'Tudo'], ['favorites', '★ Favoritos'], ['notes', '📝 Notas'],
+                ['tasks', '☑ Tarefas'], ['attachments', '📎 Arquivos'], ['links', '🔗 Links'],
+                ['media', '🖼 Mídia'], ['groups', '▦ Grupos'],
+              ] as const).map(([key, label]) => (
+                <TouchableOpacity key={key} onPress={() => setSearchFilter(key)}
+                  style={[styles.subChip, { backgroundColor: searchFilter === key ? theme.accent : theme.surfaceAlt }]}>
+                  <Text style={{ color: searchFilter === key ? '#FFF' : theme.text, fontSize: 10, fontWeight: '700' }}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
+          <Text style={{ color: theme.textDim, fontSize: 10, marginTop: 6 }}>
+            {searchMatches.length} tópico(s) encontrado(s)
+          </Text>
           {searchMatches.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
                 {searchMatches.map((m) => (
-                  <TouchableOpacity
-                    key={m.id}
+                  <TouchableOpacity key={m.id}
                     onPress={() => {
+                      setFocusNodeId(null);
+                      setPresentationIndex(null);
+                      setPresentationRootId(null);
                       setHighlightId(m.id);
                       setSelectedIds([m.id]);
-                      webViewRef.current?.injectJavaScript(
-                        `if (window.focusNode) { window.focusNode(${JSON.stringify(m.id)}); } true;`
-                      );
+                      webViewRef.current?.injectJavaScript('if (window.focusNode) { window.focusNode(' + JSON.stringify(m.id) + '); } true;');
                     }}
-                    style={[styles.subChip, { backgroundColor: theme.accent }]}
-                  >
-                    <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>
-                      {m.title}
-                    </Text>
+                    style={[styles.subChip, { backgroundColor: theme.accent }]}>
+                    <Text numberOfLines={1} style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>{m.title}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
