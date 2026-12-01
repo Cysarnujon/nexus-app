@@ -138,6 +138,33 @@ function NodeVideoPlayer({ uri }: { uri: string }) {
   );
 }
 
+function renderMindMapNote(text: string, theme: EditorTheme) {
+  const inline = (value: string, keyPrefix: string) => {
+    const parts = value.split(/(\*\*[^*]+\*\*|\*[^*]+\*|__[^_]+__|`[^`]+`|~~[^~]+~~)/g).filter(Boolean);
+    return parts.map((part, index) => {
+      let style: any = {};
+      let content = part;
+      if (part.startsWith('**') && part.endsWith('**')) { style.fontWeight = '800'; content = part.slice(2, -2); }
+      else if (part.startsWith('*') && part.endsWith('*')) { style.fontStyle = 'italic'; content = part.slice(1, -1); }
+      else if (part.startsWith('__') && part.endsWith('__')) { style.textDecorationLine = 'underline'; content = part.slice(2, -2); }
+      else if (part.startsWith('`') && part.endsWith('`')) { style.fontFamily = 'monospace'; style.backgroundColor = theme.surfaceAlt; content = part.slice(1, -1); }
+      else if (part.startsWith('~~') && part.endsWith('~~')) { style.textDecorationLine = 'line-through'; content = part.slice(2, -2); }
+      return <Text key={keyPrefix + '-' + index} style={style}>{content}</Text>;
+    });
+  };
+  return text.split(/\r?\n/).map((line, index) => {
+    const trimmed = line.trim();
+    if (!trimmed) return <Text key={'blank-' + index}>{' '}</Text>;
+    const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (heading) return <Text key={'heading-' + index} style={{ color: theme.text, fontWeight: '900', fontSize: heading[1].length === 1 ? 18 : heading[1].length === 2 ? 16 : 14, marginBottom: 4 }}>{inline(heading[2], 'h' + index)}</Text>;
+    const bullet = /^[-*]\s+(.+)$/.exec(trimmed);
+    if (bullet) return <Text key={'bullet-' + index} style={{ color: theme.text, fontSize: 14, lineHeight: 21, marginLeft: 6 }}>• {inline(bullet[1], 'b' + index)}</Text>;
+    const numbered = /^(\d+)[.)]\s+(.+)$/.exec(trimmed);
+    if (numbered) return <Text key={'number-' + index} style={{ color: theme.text, fontSize: 14, lineHeight: 21, marginLeft: 6 }}>{numbered[1]}. {inline(numbered[2], 'n' + index)}</Text>;
+    return <Text key={'line-' + index} style={{ color: theme.text, fontSize: 14, lineHeight: 21 }}>{inline(line, 'l' + index)}</Text>;
+  });
+}
+
 export default function MindMapView({
   theme,
   geminiApiKey,
@@ -2238,7 +2265,12 @@ export default function MindMapView({
                 </TouchableOpacity>
               </View>
 
-              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>TABELA DO TÓPICO</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <Text style={[styles.fieldLbl, { color: theme.textDim, marginBottom: 0 }]}>TABELA / MATRIZ COMPARATIVA</Text>
+                <TouchableOpacity onPress={() => Alert.alert('Criar matriz', 'A matriz comparativa terá uma coluna de critérios e duas opções para comparar.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Criar matriz', onPress: () => setDraftNode((d) => d ? { ...d, tableData: [['Critério', 'Opção A', 'Opção B'], ['Custo', '', ''], ['Benefícios', '', ''], ['Limitações', '', ''], ['Resultado', '', '']] } : null) }])} style={{ paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8, backgroundColor: theme.accent }}>
+                  <Text style={{ color: '#FFF', fontSize: 10, fontWeight: '800' }}>＋ Matriz</Text>
+                </TouchableOpacity>
+              </View>
               {(draftNode?.tableData ?? []).map((row, rowIndex) => (
                 <View key={`table-row-${rowIndex}`} style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}>
                   {row.map((cell, colIndex) => (
@@ -2282,8 +2314,29 @@ export default function MindMapView({
               </View>
 
               <Text style={[styles.fieldLbl, { color: theme.textDim }]}>
-                ANOTAÇÕES DETALHADAS
+                ANOTAÇÕES COM FORMATAÇÃO
               </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {[
+                  { label: 'B', token: '**texto**' },
+                  { label: 'I', token: '*texto*' },
+                  { label: 'U', token: '__texto__' },
+                  { label: 'H1', token: '# Título' },
+                  { label: 'Lista', token: '- Item' },
+                  { label: '1.', token: '1. Item' },
+                  { label: 'Código', token: '`código`' },
+                ].map((item) => (
+                  <TouchableOpacity key={item.label} onPress={() => setDraftNode((d) => {
+                    if (!d) return null;
+                    const current = d.notes ?? '';
+                    const next = current ? current + (current.endsWith('\n') ? '' : '\n') + item.token : item.token;
+                    return { ...d, notes: next };
+                  })} style={{ minWidth: 38, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 7, backgroundColor: theme.surfaceAlt, alignItems: 'center' }}>
+                    <Text style={{ color: theme.text, fontWeight: '800', fontSize: 11 }}>{item.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={{ color: theme.textDim, fontSize: 10, marginBottom: 6 }}>Insira títulos, listas, negrito, itálico, sublinhado e código. A prévia interpreta a formatação.</Text>
               <TextInput
                 style={[
                   styles.input,
@@ -2964,7 +3017,7 @@ export default function MindMapView({
                   </View>;
                 })}
               </View>}
-              {!!previewNode?.notes && <Text style={{ color: theme.text, fontSize: 14, lineHeight: 21, marginBottom: 12 }}>{previewNode.notes}</Text>}
+              {!!previewNode?.notes && <View style={{ marginBottom: 12, gap: 3 }}>{renderMindMapNote(previewNode.notes, theme)}</View>}
               {!!previewNode?.imageUri && <Image source={{ uri: previewNode.imageUri }} style={{ width: '100%', height: 180, borderRadius: 10, marginBottom: 12 }} resizeMode="contain" />}
               {!!previewNode?.videoUri && <NodeVideoPlayer uri={previewNode.videoUri} />}
               {!!previewNode?.audioUri && <NodeAudioPlayer uri={previewNode.audioUri} theme={theme} />}
