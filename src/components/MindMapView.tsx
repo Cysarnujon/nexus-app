@@ -322,10 +322,10 @@ export default function MindMapView({
     const zone: MindMapZone = {
       id: makeId('zone'),
       title: 'Área ' + (zones.length + 1),
-      x: minX - 115,
-      y: minY - 78,
-      width: Math.max(230, maxX - minX + 230),
-      height: Math.max(156, maxY - minY + 156),
+      x: minX - 170,
+      y: minY - 100,
+      width: Math.max(340, maxX - minX + 340),
+      height: Math.max(200, maxY - minY + 200),
       color: COLOR_SWATCHES[zones.length % COLOR_SWATCHES.length],
     };
     commitActiveDoc({ ...activeDoc, zones: [...zones, zone] }, true);
