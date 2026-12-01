@@ -92,7 +92,7 @@ import {
   serializeBlocks,
 } from './src/editor/blocks';
 import { exportNoteToPdf, printNote } from './src/utils/media';
-import { createAutomaticNexusBackup, createNexusBackup, shareNexusBackup } from './src/utils/backup';
+import { createAutomaticNexusBackup, createNexusBackup, restoreNexusBackup, shareNexusBackup } from './src/utils/backup';
 
 type MainTab = 'home' | 'spaces' | 'graph' | 'tags' | 'tasks';
 
@@ -229,6 +229,7 @@ function NexusAppContent() {
   const [editorRefreshKey, setEditorRefreshKey] = useState(0);
   const [backupModalVisible, setBackupModalVisible] = useState(false);
   const [backupJsonInput, setBackupJsonInput] = useState('');
+  const [backupPassword, setBackupPassword] = useState('');
 
   const theme = LIGHT_THEME;
   const isDarkMode = theme.isDark;
@@ -1477,13 +1478,23 @@ function NexusAppContent() {
             <View style={[styles.modalBox, { maxHeight: '82%', backgroundColor: theme.surface, borderColor: theme.border }]}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>💾 Backup Completo</Text>
               <Text style={{ color: theme.textDim, fontSize: 12, marginBottom: 10 }}>
-                Backup com notas, cursos, inscrições do YouTube, conexão Jellyfin e arquivos anexados. O arquivo contém o token de acesso do Jellyfin: mantenha-o privado.
+                Backup completo criptografado com senha: inclui dados SQLite, configurações, credenciais da mídia e arquivos persistentes do aplicativo. A senha não é armazenada pelo Nexus.
               </Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]}
+                value={backupPassword}
+                onChangeText={setBackupPassword}
+                placeholder="Senha do backup (mínimo 8 caracteres)"
+                placeholderTextColor={theme.textDim}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
               <TouchableOpacity
                 style={styles.backupExportBtn}
                 onPress={async () => {
                   try {
-                    const uri = await createNexusBackup(false);
+                    const uri = await createNexusBackup(backupPassword);
                     await shareNexusBackup(uri);
                   } catch (error) {
                     Alert.alert('Erro no backup', String(error));
@@ -1500,36 +1511,33 @@ function NexusAppContent() {
                 onPress={async () => {
                   try {
                     const result = await DocumentPicker.getDocumentAsync({
-                      type: ['application/json', 'text/json', 'application/octet-stream'],
+                      type: ['application/octet-stream', '*/*'],
                       copyToCacheDirectory: true,
                       multiple: false,
                     });
                     if (result.canceled || !result.assets?.length) return;
                     const selected = result.assets[0];
-                    const raw = await FileSystem.readAsStringAsync(selected.uri);
-                    let parsed: unknown;
-                    try {
-                      parsed = JSON.parse(raw);
-                    } catch {
-                      throw new Error('O arquivo selecionado não é um JSON válido.');
+                    if (!selected.name.toLowerCase().endsWith('.nxb')) {
+                      throw new Error('Selecione um arquivo de backup criptografado do Nexus (.nxb). Para backups JSON antigos, use a opção de compatibilidade abaixo.');
                     }
-                    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { nodes?: unknown }).nodes)) {
-                      throw new Error('Este arquivo não parece ser um backup válido do Nexus.');
+                    if (backupPassword.trim().length < 8) {
+                      throw new Error('Informe a senha usada para criar este backup.');
                     }
                     Alert.alert(
-                      'Restaurar backup?',
-                      'Os dados do backup serão adicionados ou atualizados no Nexus. Recomendamos criar um backup atual antes de continuar.',
+                      'Restaurar backup completo?',
+                      'A restauração substituirá os dados atuais do Nexus pelos dados do arquivo. Recomendamos manter uma cópia atual antes de continuar.',
                       [
                         { text: 'Cancelar', style: 'cancel' },
                         {
                           text: 'Restaurar',
-                          onPress: () => {
+                          onPress: async () => {
                             try {
-                              const count = importBackupJson(raw);
+                              const count = await restoreNexusBackup(selected.uri, backupPassword);
                               setNodes(getAllNodes());
                               reloadCoursesState();
                               setBackupModalVisible(false);
-                              Alert.alert('Backup restaurado', `${count} nota(s) recuperada(s).`);
+                              setBackupPassword('');
+                              Alert.alert('Backup restaurado', count + ' nota(s) recuperada(s).');
                             } catch (error) {
                               Alert.alert('Erro ao restaurar', String(error));
                             }
@@ -1545,10 +1553,10 @@ function NexusAppContent() {
                 <Text style={styles.backupExportText}>📂 Selecionar backup no gerenciador de arquivos</Text>
               </TouchableOpacity>
               <Text style={{ color: theme.textDim, fontSize: 11, marginTop: 8, marginBottom: 8 }}>
-                Selecione o arquivo .json que você exportou anteriormente.
+                Selecione o arquivo .nxb criado pelo Nexus e informe a mesma senha usada na exportação.
               </Text>
               <Text style={[styles.templateHeading, { color: theme.textDim }]}>
-                OU COLE O JSON MANUALMENTE:
+                COMPATIBILIDADE COM BACKUPS ANTIGOS (JSON, SOMENTE NOTAS E CURSOS):
               </Text>
               <TextInput
                 style={[styles.backupInput, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]}
