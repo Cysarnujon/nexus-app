@@ -804,7 +804,7 @@ export default function BlockEditor({
                   theme={theme}
                   onFocus={() => setActiveBlockId(block.id)}
                   onFocusTargetBlock={(id) => setActiveBlockId(id)}
-                  onUpdateBlock={updateBlockPatch}
+                  onUpdateBlock={stableUpdateBlockPatch}
                   onRunButtonAction={stableRunButtonAction}
                 />
               </View>
