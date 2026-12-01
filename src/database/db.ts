@@ -851,3 +851,110 @@ export function importBackupJson(rawJson: string): number {
 
   return count;
 }
+
+
+export interface NexusDatabaseBackupTable {
+  name: string;
+  columns: string[];
+  rows: Array<Record<string, unknown>>;
+}
+
+export interface NexusDatabaseBackupSnapshot {
+  format: 'nexus-sqlite';
+  schemaVersion: 1;
+  exportedAt: number;
+  tables: NexusDatabaseBackupTable[];
+}
+
+function isSafeSqliteIdentifier(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(value);
+}
+
+/** Exports every application-owned SQLite table, including app_meta. */
+export function exportDatabaseSnapshot(): NexusDatabaseBackupSnapshot {
+  const tableRows = db.getAllSync<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+  );
+  const tables: NexusDatabaseBackupTable[] = tableRows
+    .filter((table) => isSafeSqliteIdentifier(table.name))
+    .map((table) => {
+      const columns = db
+        .getAllSync<{ name: string }>('PRAGMA table_info("' + table.name + '")')
+        .map((column) => column.name)
+        .filter(isSafeSqliteIdentifier);
+      const rows = db.getAllSync<Record<string, unknown>>(
+        'SELECT * FROM "' + table.name + '"'
+      );
+      return { name: table.name, columns, rows };
+    });
+
+  return {
+    format: 'nexus-sqlite',
+    schemaVersion: 1,
+    exportedAt: Date.now(),
+    tables,
+  };
+}
+
+export function validateDatabaseSnapshot(value: unknown): value is NexusDatabaseBackupSnapshot {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<NexusDatabaseBackupSnapshot>;
+  if (
+    candidate.format !== 'nexus-sqlite' ||
+    candidate.schemaVersion !== 1 ||
+    !Array.isArray(candidate.tables)
+  ) return false;
+
+  return candidate.tables.every((table) =>
+    !!table &&
+    isSafeSqliteIdentifier(table.name) &&
+    Array.isArray(table.columns) &&
+    table.columns.every(isSafeSqliteIdentifier) &&
+    Array.isArray(table.rows) &&
+    table.rows.every((row) => !!row && typeof row === 'object' && !Array.isArray(row))
+  );
+}
+
+/** Restores table contents transactionally while preserving the installed schema. */
+export function restoreDatabaseSnapshot(value: unknown): number {
+  if (!validateDatabaseSnapshot(value)) {
+    throw new Error('Estrutura do banco de dados inválida ou incompatível.');
+  }
+
+  const currentTables = db.getAllSync<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+  ).filter((table) => isSafeSqliteIdentifier(table.name));
+  const savedByName = new Map(value.tables.map((table) => [table.name, table]));
+  let restoredNodes = 0;
+
+  db.withTransactionSync(() => {
+    for (const table of currentTables) {
+      db.runSync('DELETE FROM "' + table.name + '"');
+    }
+
+    for (const currentTable of currentTables) {
+      const saved = savedByName.get(currentTable.name);
+      if (!saved || saved.rows.length === 0) continue;
+
+      const currentColumns = new Set(
+        db.getAllSync<{ name: string }>('PRAGMA table_info("' + currentTable.name + '")')
+          .map((column) => column.name)
+      );
+      const columns = saved.columns.filter(
+        (column) => currentColumns.has(column) && isSafeSqliteIdentifier(column)
+      );
+      if (columns.length === 0) continue;
+
+      const columnSql = columns.map((column) => '"' + column + '"').join(', ');
+      const placeholders = columns.map(() => '?').join(', ');
+      const insertSql = 'INSERT INTO "' + currentTable.name + '" (' + columnSql + ') VALUES (' + placeholders + ')';
+
+      for (const row of saved.rows) {
+        db.runSync(insertSql, columns.map((column) => row[column] ?? null));
+        if (currentTable.name === 'nodes') restoredNodes += 1;
+      }
+    }
+  });
+
+  return restoredNodes;
+}
