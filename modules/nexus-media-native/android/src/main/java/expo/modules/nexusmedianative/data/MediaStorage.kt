@@ -236,7 +236,7 @@ class MediaStorage(context: Context) {
         else -> editor.putString(key, value.toString())
       }
     }
-    editor.apply()
+    if (!editor.commit()) throw IllegalStateException("Não foi possível gravar as preferências restauradas.")
   }
 
   private companion object {
