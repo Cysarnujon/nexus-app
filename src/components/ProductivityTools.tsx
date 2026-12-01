@@ -34,6 +34,7 @@ interface ToolRunnerProps {
   courses: CourseItem[];
   lessons: CourseLessonItem[];
   theme: EditorTheme;
+  geminiApiKey: string;
   onOpenInBrowser?: (url: string, title: string) => void;
   onExportToSpaces: (title: string, serializedContent: string) => void;
 }
@@ -1155,6 +1156,7 @@ export default function ProductivityToolRunner({
   courses,
   lessons,
   theme,
+  geminiApiKey,
   onOpenInBrowser,
   onExportToSpaces,
 }: ToolRunnerProps) {
@@ -1176,6 +1178,7 @@ export default function ProductivityToolRunner({
     return (
       <MindMapView
         theme={theme}
+        geminiApiKey={geminiApiKey}
         onOpenInBrowser={onOpenInBrowser}
         onExportToSpaces={onExportToSpaces}
       />
