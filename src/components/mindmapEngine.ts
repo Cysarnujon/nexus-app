@@ -456,8 +456,6 @@ export function computeAutoLayout(
     const leftWeight = leftList.reduce((a, c) => a + getWeight(c.id), 0);
     placeSide(rightList, 1, 1, -((rightWeight * stepY) / 2));
     placeSide(leftList, -1, 1, -((leftWeight * stepY) / 2));
-  }
-
   } else if (layout === 'timeline' || layout === 'fishbone') {
     const topChildren = childrenMap.get(root.id) ?? [];
     const visited = new Set<string>([root.id]);
