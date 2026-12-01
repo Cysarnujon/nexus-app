@@ -46,6 +46,7 @@ import {
   MindMapConnection,
   MindMapDoc,
   MindMapNode,
+  MindMapNodeGroup,
   NODE_SHAPES,
   canReparentMindMapNode,
   computeAutoLayout,
@@ -167,6 +168,8 @@ export default function MindMapView({
   const [mapsModalVisible, setMapsModalVisible] = useState(false);
   const [layoutModalVisible, setLayoutModalVisible] = useState(false);
   const [arrangeModalVisible, setArrangeModalVisible] = useState(false);
+  const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [renameGroupId, setRenameGroupId] = useState<string | null>(null);
   const [themeModalVisible, setThemeModalVisible] = useState(false);
   const [lineModalVisible, setLineModalVisible] = useState(false);
   const [editNodeModalVisible, setEditNodeModalVisible] = useState(false);
@@ -234,6 +237,46 @@ export default function MindMapView({
       ? { ...node, shape: source.shape, fillColor: source.fillColor, textColor: source.textColor, fontSize: source.fontSize, bold: source.bold, italic: source.italic }
       : node);
     commitActiveDoc({ ...activeDoc, nodes: nextNodes }, true);
+  };
+
+
+  const createNodeGroup = () => {
+    if (selectedIds.length < 2) { Alert.alert('Selecione tópicos', 'Ative Multi e selecione pelo menos dois tópicos para criar um grupo.'); return; }
+    const name = groupNameDraft.trim() || `Grupo ${(activeDoc.nodeGroups ?? []).length + 1}`;
+    const group: MindMapNodeGroup = { id: makeId('grp'), name, color: COLOR_SWATCHES[(activeDoc.nodeGroups ?? []).length % COLOR_SWATCHES.length] };
+    const selected = new Set(selectedIds);
+    const nodes = activeDoc.nodes.map((node) => selected.has(node.id) ? { ...node, groupId: group.id } as MindMapNode & { groupId: string } : node);
+    commitActiveDoc({ ...activeDoc, nodes, nodeGroups: [...(activeDoc.nodeGroups ?? []), group] }, true);
+    setGroupNameDraft('');
+  };
+  const selectNodeGroup = (groupId: string) => {
+    const ids = activeDoc.nodes.filter((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId).map((node) => node.id);
+    if (!ids.length) return;
+    setSelectedIds(ids); setMultiSelectMode(true); setArrangeModalVisible(false);
+  };
+  const renameNodeGroup = (groupId: string) => {
+    const name = groupNameDraft.trim();
+    if (!name) { Alert.alert('Nome necessário', 'Digite um nome para o grupo.'); return; }
+    const nodeGroups = (activeDoc.nodeGroups ?? []).map((group) => group.id === groupId ? { ...group, name } : group);
+    commitActiveDoc({ ...activeDoc, nodeGroups }, true);
+    setRenameGroupId(null); setGroupNameDraft('');
+  };
+  const recolorNodeGroup = (groupId: string, color: string) => {
+    const nodeGroups = (activeDoc.nodeGroups ?? []).map((group) => group.id === groupId ? { ...group, color } : group);
+    const nodes = activeDoc.nodes.map((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId ? { ...node, fillColor: color } : node);
+    commitActiveDoc({ ...activeDoc, nodes, nodeGroups }, true);
+  };
+  const moveNodeGroup = (groupId: string, dx: number, dy: number) => {
+    const nodes = activeDoc.nodes.map((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId ? { ...node, x: node.x + dx, y: node.y + dy } : node);
+    commitActiveDoc({ ...activeDoc, nodes }, true);
+  };
+  const dissolveNodeGroup = (groupId: string) => {
+    const nodes = activeDoc.nodes.map((node) => {
+      if ((node as MindMapNode & { groupId?: string }).groupId !== groupId) return node;
+      const { groupId: _groupId, ...rest } = node as MindMapNode & { groupId?: string };
+      return rest as MindMapNode;
+    });
+    commitActiveDoc({ ...activeDoc, nodes, nodeGroups: (activeDoc.nodeGroups ?? []).filter((group) => group.id !== groupId) }, true);
   };
 
   const persistCustomTemplates = (nextTemplates: SavedMindMapTemplate[]) => {
@@ -2040,11 +2083,47 @@ export default function MindMapView({
               <TouchableOpacity onPress={() => arrangeSelectedNodes('distributeX')} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>↔ Horizontal</Text></TouchableOpacity>
               <TouchableOpacity onPress={() => arrangeSelectedNodes('distributeY')} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>↕ Vertical</Text></TouchableOpacity>
             </View>
+
+            <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 14 }]}>GRUPOS DE TÓPICOS</Text>
+            <TextInput value={groupNameDraft} onChangeText={setGroupNameDraft} placeholder="Nome do novo grupo (opcional)" placeholderTextColor={theme.textDim} style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text, marginBottom: 8 }]} />
+            <TouchableOpacity disabled={selectedIds.length < 2} onPress={createNodeGroup} style={[styles.menuBtn, { backgroundColor: selectedIds.length > 1 ? theme.accent : theme.surfaceAlt, opacity: selectedIds.length > 1 ? 1 : 0.5 }]}>
+              <Text style={{ color: selectedIds.length > 1 ? '#FFF' : theme.text, fontWeight: '700' }}>＋ Criar grupo com tópicos selecionados ({selectedIds.length})</Text>
+            </TouchableOpacity>
+            {(activeDoc.nodeGroups ?? []).map((group) => (
+              <View key={group.id} style={{ backgroundColor: theme.surfaceAlt, borderRadius: 10, padding: 9, marginTop: 8, borderLeftWidth: 4, borderLeftColor: group.color }}>
+                <TouchableOpacity onPress={() => selectNodeGroup(group.id)}><Text style={{ color: theme.text, fontWeight: '800' }}>{group.name} · {(activeDoc.nodes as (MindMapNode & { groupId?: string })[]).filter((node) => node.groupId === group.id).length} tópicos</Text><Text style={{ color: theme.textDim, fontSize: 11 }}>Toque para selecionar e mover o grupo</Text></TouchableOpacity>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => { setGroupNameDraft(group.name); setRenameGroupId(group.id); }} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text,fontSize:11}}>Renomear</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => moveNodeGroup(group.id,-20,0)} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text}}>←</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => moveNodeGroup(group.id,20,0)} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text}}>→</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => moveNodeGroup(group.id,0,-20)} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text}}>↑</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => moveNodeGroup(group.id,0,20)} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:theme.text}}>↓</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => Alert.alert('Desfazer agrupamento?', 'Os tópicos permanecerão no mapa, mas deixarão de pertencer a este grupo.', [{text:'Cancelar',style:'cancel'},{text:'Desfazer',style:'destructive',onPress:()=>dissolveNodeGroup(group.id)}])} style={[styles.actBtn,{backgroundColor:theme.bg}]}><Text style={{color:'#FCA5A5',fontSize:11}}>Desagrupar</Text></TouchableOpacity>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 7, marginTop: 9 }}>
+                  {COLOR_SWATCHES.map((color) => <TouchableOpacity key={color} onPress={() => recolorNodeGroup(group.id,color)} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: color, borderWidth: group.color === color ? 3 : 1, borderColor: theme.text }} />)}
+                </View>
+              </View>
+            ))}
             <Text style={[styles.fieldLbl, { color: theme.textDim }]}>FORMATAÇÃO</Text>
             <TouchableOpacity disabled={selectedIds.length < 2} onPress={applyStyleToSelection} style={[styles.menuBtn,{backgroundColor:selectedIds.length > 1 ? theme.accent : theme.surfaceAlt,opacity:selectedIds.length > 1 ? 1 : 0.5}]}>
               <Text style={{color:selectedIds.length > 1 ? '#FFF' : theme.text,fontWeight:'700'}}>Aplicar estilo do tópico principal aos selecionados</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={() => setArrangeModalVisible(false)} style={{ alignItems: 'center', paddingTop: 12 }}><Text style={{ color: theme.textDim, fontWeight: '700' }}>Fechar</Text></TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+
+      <Modal visible={!!renameGroupId} transparent animationType="fade" onRequestClose={() => { setRenameGroupId(null); setGroupNameDraft(''); }}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Renomear grupo</Text>
+            <TextInput value={groupNameDraft} onChangeText={setGroupNameDraft} placeholder="Nome do grupo" placeholderTextColor={theme.textDim} style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity onPress={() => { setRenameGroupId(null); setGroupNameDraft(''); }} style={[styles.actBtn, { flex: 1, alignItems: 'center', backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontWeight: '700' }}>Cancelar</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => renameGroupId && renameNodeGroup(renameGroupId)} style={[styles.saveBtn, { flex: 1, backgroundColor: theme.accent }]}><Text style={{ color: '#FFF', fontWeight: '700' }}>Salvar</Text></TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>

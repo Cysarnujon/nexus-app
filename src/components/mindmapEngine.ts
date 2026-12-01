@@ -83,6 +83,12 @@ export interface MindMapConnection {
   arrow?: boolean;
 }
 
+export interface MindMapNodeGroup {
+  id: string;
+  name: string;
+  color: string;
+}
+
 export interface MindMapDoc {
   id: string;
   title: string;
@@ -91,6 +97,7 @@ export interface MindMapDoc {
   lineStyle: LineStyle;
   nodes: MindMapNode[];
   connections?: MindMapConnection[];
+  nodeGroups?: MindMapNodeGroup[];
   updatedAt: number;
 }
 
