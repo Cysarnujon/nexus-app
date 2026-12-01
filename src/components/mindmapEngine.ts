@@ -944,6 +944,15 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
     var mode = 'none', activeNodeId = null, activeGroupIds = [], startGroupPositions = [], startTouch = { x: 0, y: 0 }, startCam = { x: 0, y: 0, scale: 1 }, startNodePos = { x: 0, y: 0 }, movedDist = 0, pinchStartDist = 0;
     var longPressTimer = null, longPressTriggered = false, lastTapAt = 0;
     function clearLongPress() { if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; } }
+    var renderFramePending = false;
+    function scheduleMapRender() {
+      if (renderFramePending) return;
+      renderFramePending = true;
+      requestAnimationFrame(function() {
+        renderFramePending = false;
+        if (curData && window.renderMap) window.renderMap(curData);
+      });
+    }
     svg.addEventListener('touchstart', function(e) {
       if (e.touches.length === 2) {
         mode = 'pinch';
@@ -1005,14 +1014,14 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       if (mode === 'pan') { cam.x = startCam.x + dx; cam.y = startCam.y + dy; applyCam(); }
       else if (mode === 'dragNode' && activeNodeId && movedDist > 5) {
         var nd = curData.nodes.find(function(n) { return n.id === activeNodeId; });
-        if (nd) { nd.x = Math.round(startNodePos.x + dx / cam.scale); nd.y = Math.round(startNodePos.y + dy / cam.scale); window.renderMap(curData); }
+        if (nd) { nd.x = Math.round(startNodePos.x + dx / cam.scale); nd.y = Math.round(startNodePos.y + dy / cam.scale); scheduleMapRender(); }
       } else if (mode === 'dragGroup' && startGroupPositions.length > 1 && movedDist > 5) {
         var offsetX = dx / cam.scale, offsetY = dy / cam.scale;
         startGroupPositions.forEach(function(position) {
           var member = curData.nodes.find(function(item) { return item.id === position.id; });
           if (member) { member.x = Math.round(position.x + offsetX); member.y = Math.round(position.y + offsetY); }
         });
-        window.renderMap(curData);
+        scheduleMapRender();
       }
     }, { passive: false });
     svg.addEventListener('touchend', function() {
@@ -1034,6 +1043,15 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
         }
       }
       mode = 'none'; activeNodeId = null; activeGroupIds = []; startGroupPositions = []; longPressTriggered = false;
+    });
+    svg.addEventListener('touchcancel', function() {
+      clearLongPress();
+      mode = 'none';
+      activeNodeId = null;
+      activeGroupIds = [];
+      startGroupPositions = [];
+      longPressTriggered = false;
+      movedDist = 0;
     });
   </script>
 </body>
