@@ -298,6 +298,7 @@ export function initDatabase(): void {
       ON course_lessons (sort_order ASC, created_at ASC);
     CREATE INDEX IF NOT EXISTS idx_course_lessons_module_sort
       ON course_lessons (module_id, sort_order);
+  `);
 
   const seededRow = db.getFirstSync<MetaRow>(
     'SELECT value FROM app_meta WHERE key = ?',
