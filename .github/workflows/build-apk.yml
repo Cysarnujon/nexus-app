@@ -39,13 +39,13 @@ jobs:
           const fs = require('node:fs');
           const path = 'android/app/build.gradle';
           const source = fs.readFileSync(path, 'utf8');
-          if (!/react\\s*\\{/.test(source)) {
+          if (!/react\s*\{/.test(source)) {
             throw new Error(`React Native Gradle configuration not found in ${path}`);
           }
-          const hasExplicitSetting = /^\\s*debuggableVariants\\s*=/m.test(source);
+          const hasExplicitSetting = /^\s*debuggableVariants\s*=/m.test(source);
           const updated = hasExplicitSetting
-            ? source.replace(/^\\s*debuggableVariants\\s*=\\s*\\[[^\\]]*\\]/m, '  debuggableVariants = []')
-            : source.replace(/react\\s*\\{/, match => `${match}\\n  debuggableVariants = []`);
+            ? source.replace(/^\s*debuggableVariants\s*=\s*\[[^\]]*\]/m, '  debuggableVariants = []')
+            : source.replace(/react\s*\{/, match => `${match}\n  debuggableVariants = []`);
           fs.writeFileSync(path, updated);
           NODE
 
