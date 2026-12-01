@@ -204,6 +204,7 @@ export default function MindMapView({
   const [newTodoText, setNewTodoText] = useState('');
   const [aiTopicInput, setAiTopicInput] = useState('');
   const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiProgressText, setAiProgressText] = useState('');
   const [importMarkdownText, setImportMarkdownText] = useState('');
 
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -766,79 +767,124 @@ export default function MindMapView({
       Alert.alert('Selecione um tópico', 'Escolha primeiro o tópico que deseja expandir.');
       return;
     }
-    const targetTopic = mode === 'expand' ? selectedNode!.title : topic;
+
+    const targetNode = mode === 'expand' ? selectedNode! : null;
+    const targetTopic = targetNode ? targetNode.title : topic;
+    const th = MAP_THEMES[activeDoc.theme];
+    const generatedNodes: MindMapNode[] = [];
+    const idsByKey = new Map<string, string>();
+    const seenKeys = new Set<string>();
+    let mapTitle = targetTopic;
+    let continuation = 'INÍCIO';
+    let completed = false;
+    let batchNumber = 0;
+    let totalAdded = 0;
+
+    if (targetNode) idsByKey.set('root', targetNode.id);
     setAiGenerating(true);
+    setAiProgressText('Preparando o conteúdo...');
     try {
-      const taskPrompt = mode === 'new'
-        ? `Crie um mapa mental didático e bem organizado sobre: ${targetTopic}. Inclua fundamentos, conceitos, etapas, exemplos, ferramentas, aplicações, riscos e próximos passos quando forem pertinentes. Gere entre 12 e 28 tópicos, com 2 a 4 níveis de profundidade, sem repetir ideias.`
-        : `Expanda o tópico '${targetTopic}' em um mapa de conhecimento útil. Contexto atual do mapa: ${buildOutlineMarkdown().slice(0, 9000)}. Gere entre 8 e 18 novos subtópicos, com hierarquia de até 3 níveis, exemplos práticos e conceitos importantes. Não repita os tópicos filhos que já existem.`;
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey.trim())}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `Você é especialista em mapas mentais. Responda exclusivamente com JSON válido, sem markdown, no formato {"title":"Título do mapa","nodes":[{"key":"root","parentKey":null,"title":"Tópico principal","emoji":"🧠","notes":"Descrição curta opcional"},{"key":"a","parentKey":"root","title":"Subtópico","emoji":"📚","notes":""}]}. Use chaves únicas e parentKey referenciando uma chave anterior. ${taskPrompt}` }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.35 },
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result?.error?.message || `Falha na API Gemini (HTTP ${response.status}).`);
-      const rawText = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('').trim() ?? '';
-      if (!rawText) throw new Error('O Gemini não retornou conteúdo. Tente novamente.');
-      const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-      const parsed = JSON.parse(cleaned) as { title?: unknown; nodes?: unknown };
-      if (!Array.isArray(parsed.nodes)) throw new Error('A resposta da IA não contém uma lista de tópicos válida.');
-      const rawNodes = parsed.nodes.slice(0, 60) as { key?: unknown; parentKey?: unknown; title?: unknown; emoji?: unknown; notes?: unknown }[];
-      const validItems = rawNodes.filter((item): item is { key?: unknown; parentKey?: unknown; title: string; emoji?: unknown; notes?: unknown } => !!item && typeof item.title === 'string' && !!item.title.trim());
-      if (validItems.length < 2) throw new Error('A IA retornou poucos tópicos. Tente reformular o tema.');
-      const th = MAP_THEMES[activeDoc.theme];
-      if (mode === 'new') {
-        const rootId = makeId('mm');
-        const idsByKey = new Map<string, string>();
-        const generated: MindMapNode[] = [];
-        const first = validItems[0];
-        const rootTitle = (typeof parsed.title === 'string' && parsed.title.trim()) ? parsed.title.trim() : first.title!.trim();
-        const rootKey = typeof first.key === 'string' ? first.key : 'root';
-        idsByKey.set(rootKey, rootId);
-        generated.push({ id: rootId, parentId: null, title: rootTitle.slice(0, 120), emoji: typeof first.emoji === 'string' ? first.emoji.slice(0, 8) : '🧠', shape: 'ellipse', fillColor: th.rootFill, textColor: '#FFF', bold: true, fontSize: 15, x: 0, y: 0, notes: typeof first.notes === 'string' ? first.notes.slice(0, 1500) : undefined });
-        validItems.slice(1).forEach((item, index) => {
-          const key = typeof item.key === 'string' && !idsByKey.has(item.key) ? item.key : `generated-${index}`;
-          const parentKey = typeof item.parentKey === 'string' ? item.parentKey : rootKey;
-          const parentId = idsByKey.get(parentKey) ?? rootId;
-          const depth = parentId === rootId ? 1 : 2;
+      while (!completed) {
+        batchNumber += 1;
+        setAiProgressText(`Desenvolvendo conteúdo • etapa ${batchNumber} • ${totalAdded} tópicos`);
+        const knownKeys = Array.from(seenKeys).join(', ');
+        const taskPrompt = mode === 'new'
+          ? `Desenvolva um mapa mental realmente completo sobre: "${targetTopic}". Não faça um resumo superficial. Cubra os fundamentos, definições, contexto, história quando relevante, conceitos, componentes, métodos, processos, etapas, técnicas, ferramentas, exemplos práticos, aplicações, vantagens, limitações, riscos, erros comuns, boas práticas, comparações, tendências, perguntas frequentes e caminhos de aprofundamento, selecionando o que fizer sentido para o assunto. Explore os subtemas até que não haja mais conteúdo relevante a acrescentar. Esta é a etapa ${batchNumber}. Continuação: ${continuation}. Chaves já utilizadas (não repetir): ${knownKeys || 'nenhuma'}.`
+          : `Aprofunde completamente o tópico "${targetTopic}" dentro do mapa "${activeDoc.title}". Contexto atual: ${buildOutlineMarkdown()}. Não repita os filhos existentes. Desenvolva conceitos, explicações, exemplos, aplicações, técnicas, ferramentas, riscos, erros comuns e subníveis pertinentes. Esta é a etapa ${batchNumber}. Continuação: ${continuation}. Chaves já utilizadas (não repetir): ${knownKeys || 'nenhuma'}.`;
+        const instruction = `Você é um pesquisador, professor e arquiteto de conhecimento. Entregue conteúdo substancial, correto, didático e organizado. Não resuma só para caber em uma resposta: divida o trabalho em etapas e continue nas próximas chamadas até concluir todo o assunto. Cada nó deve ter um título claro e, sempre que útil, uma explicação completa em notes, com definição, contexto, como funciona, exemplo e aplicação. Crie quantos níveis hierárquicos forem necessários; não imponha quantidade máxima de tópicos nem profundidade máxima. Responda exclusivamente em JSON válido no formato {"title":"Título geral","complete":false,"continuation":"instrução objetiva para a próxima etapa","nodes":[{"key":"chave-unica","parentKey":"root","title":"Tópico","emoji":"📚","notes":"Explicação desenvolvida"}]}. Use chaves únicas. parentKey deve apontar para "root" ou para uma chave existente ou criada nesta etapa. Não repita chaves já utilizadas. Na criação de mapa, a primeira etapa deve começar com um nó raiz usando parentKey null; nas etapas seguintes, envie apenas nós novos. Na expansão, não crie novamente o tópico selecionado: use parentKey "root" para seus novos filhos. Marque complete true somente quando todo o conteúdo relevante tiver sido desenvolvido; caso contrário, complete false e informe precisamente onde continuar em continuation. ${taskPrompt}`;
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey.trim())}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: instruction }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.35, maxOutputTokens: 8192 },
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result?.error?.message || `Falha na API Gemini (HTTP ${response.status}).`);
+        const rawText = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('').trim() ?? '';
+        if (!rawText) throw new Error('O Gemini não retornou conteúdo. Tente novamente.');
+        const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+        const parsed = JSON.parse(cleaned) as { title?: unknown; complete?: unknown; continuation?: unknown; nodes?: unknown };
+        if (!Array.isArray(parsed.nodes)) throw new Error('A resposta da IA não contém uma lista de tópicos válida.');
+        const batchItems = parsed.nodes as { key?: unknown; parentKey?: unknown; title?: unknown; emoji?: unknown; notes?: unknown }[];
+        if (mode === 'new' && batchNumber === 1 && typeof parsed.title === 'string' && parsed.title.trim()) mapTitle = parsed.title.trim();
+        let addedThisBatch = 0;
+        batchItems.forEach((item, index) => {
+          if (!item || typeof item.title !== 'string' || !item.title.trim()) return;
+          const key = typeof item.key === 'string' && item.key.trim() ? item.key.trim() : `stage-${batchNumber}-node-${index}`;
+          if (seenKeys.has(key)) return;
+          const parentKey = item.parentKey === null && mode === 'new' && batchNumber === 1
+            ? null
+            : typeof item.parentKey === 'string' ? item.parentKey : 'root';
+          let parentId: string | null = null;
+          if (parentKey === null) {
+            if (mode !== 'new' || batchNumber !== 1 || generatedNodes.length > 0) return;
+          } else {
+            parentId = idsByKey.get(parentKey) ?? null;
+            if (!parentId) return;
+          }
           const id = makeId('mm');
           idsByKey.set(key, id);
-          generated.push({ id, parentId, title: item.title!.trim().slice(0, 120), emoji: typeof item.emoji === 'string' ? item.emoji.slice(0, 8) : undefined, shape: depth === 1 ? 'rounded' : 'underline', fillColor: th.branchColors[Math.max(0, Math.min(4, depth - 1 + (index % 2)))], textColor: '#FFF', x: 0, y: 0, notes: typeof item.notes === 'string' ? item.notes.slice(0, 1500) : undefined });
+          seenKeys.add(key);
+          const parentNode = parentId ? generatedNodes.find((node) => node.id === parentId) ?? targetNode : null;
+          const isRoot = parentId === null;
+          const node: MindMapNode = {
+            id,
+            parentId,
+            title: item.title.trim(),
+            emoji: typeof item.emoji === 'string' ? item.emoji : (isRoot ? '🧠' : undefined),
+            shape: isRoot ? 'ellipse' : parentId === (targetNode?.id ?? generatedNodes[0]?.id) ? 'rounded' : 'underline',
+            fillColor: isRoot ? th.rootFill : parentNode?.fillColor || th.branchColors[addedThisBatch % th.branchColors.length],
+            textColor: isRoot ? '#FFF' : parentNode?.textColor || '#FFF',
+            bold: isRoot ? true : undefined,
+            fontSize: isRoot ? 15 : undefined,
+            x: isRoot ? 0 : (parentNode?.x ?? 0) + 180,
+            y: isRoot ? 0 : (parentNode?.y ?? 0) + ((addedThisBatch % 5) - 2) * 90,
+            notes: typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined,
+          };
+          generatedNodes.push(node);
+          addedThisBatch += 1;
         });
-        const newDoc: MindMapDoc = { id: makeId('doc'), title: rootTitle.slice(0, 80), theme: activeDoc.theme, layout: 'radial', lineStyle: 'curved', nodes: optimizeMindMapLayout(generated, 'radial'), updatedAt: Date.now() };
+        if (addedThisBatch === 0 && parsed.complete !== true) {
+          throw new Error('A IA não trouxe novos tópicos nesta etapa. A geração foi interrompida para evitar repetição infinita; tente continuar a partir do último tópico criado.');
+        }
+        totalAdded += addedThisBatch;
+        continuation = typeof parsed.continuation === 'string' ? parsed.continuation : '';
+        completed = parsed.complete === true;
+        if (!completed && !continuation.trim()) {
+          throw new Error('A IA não informou como continuar o desenvolvimento do conteúdo.');
+        }
+      }
+
+      if (generatedNodes.length === 0) throw new Error('Nenhum tópico válido foi gerado.');
+      if (mode === 'new') {
+        const newDoc: MindMapDoc = {
+          id: makeId('doc'),
+          title: mapTitle,
+          theme: activeDoc.theme,
+          layout: 'radial',
+          lineStyle: 'curved',
+          nodes: optimizeMindMapLayout(generatedNodes, 'radial'),
+          updatedAt: Date.now(),
+        };
         persistDocs([newDoc, ...docs]);
         setActiveDocId(newDoc.id);
-        setSelectedIds([rootId]);
+        setSelectedIds([generatedNodes[0].id]);
         setTimeout(() => webViewRef.current?.injectJavaScript('window.resetView && window.resetView(); true;'), 120);
       } else {
-        const parent = selectedNode!;
-        const idsByKey = new Map<string, string>();
-        const additions: MindMapNode[] = [];
-        const generatedRoot = validItems[0];
-        const generatedRootKey = typeof generatedRoot.key === 'string' ? generatedRoot.key : 'root';
-        idsByKey.set(generatedRootKey, parent.id);
-        validItems.slice(1).forEach((item, index) => {
-          const key = typeof item.key === 'string' && !idsByKey.has(item.key) ? item.key : `expanded-${index}`;
-          const parentId = typeof item.parentKey === 'string' ? (idsByKey.get(item.parentKey) ?? parent.id) : parent.id;
-          const id = makeId('mm');
-          idsByKey.set(key, id);
-          const parentNode = additions.find((node) => node.id === parentId) ?? parent;
-          additions.push({ id, parentId, title: item.title.trim().slice(0, 120), emoji: typeof item.emoji === 'string' ? item.emoji.slice(0, 8) : undefined, shape: parentId === parent.id ? 'rounded' : 'underline', fillColor: parent.fillColor || th.branchColors[index % th.branchColors.length], textColor: parent.textColor || '#FFF', x: parentNode.x + 180, y: parentNode.y + ((index % 5) - 2) * 90, notes: typeof item.notes === 'string' ? item.notes.slice(0, 1500) : undefined });
-        });
-        const updatedDoc = { ...activeDoc, nodes: [...activeDoc.nodes, ...additions], updatedAt: Date.now() };
+        const updatedDoc = { ...activeDoc, nodes: [...activeDoc.nodes, ...generatedNodes], updatedAt: Date.now() };
         commitActiveDoc(updatedDoc, true);
-        setSelectedIds([parent.id]);
+        setSelectedIds([targetNode!.id]);
       }
       setAiTopicInput('');
       setAiImportModalVisible(false);
+      Alert.alert('Conteúdo concluído', `A IA desenvolveu ${totalAdded} tópicos em ${batchNumber} etapas.`);
     } catch (error) {
-      Alert.alert('Não foi possível gerar o mapa', error instanceof Error ? error.message : String(error));
+      Alert.alert('Não foi possível concluir a geração', error instanceof Error ? error.message : String(error));
     } finally {
       setAiGenerating(false);
+      setAiProgressText('');
     }
   };
   const importFromIndentedMarkdown = () => {
@@ -2684,7 +2730,7 @@ export default function MindMapView({
                 placeholderTextColor={theme.textDim}
               />
               <Text style={{ color: theme.textDim, fontSize: 11, marginBottom: 8 }}>
-                {geminiApiKey.trim() ? 'Gemini conectado: a IA vai criar uma estrutura personalizada.' : 'Configure sua chave Gemini em Configurações > IA para ativar a geração real.'}
+                {aiGenerating ? aiProgressText : geminiApiKey.trim() ? 'Gemini conectado: a IA desenvolve o assunto em etapas, sem limite artificial de tópicos.' : 'Configure sua chave Gemini em Configurações > IA para ativar a geração real.'}
               </Text>
               <View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>
                 <TouchableOpacity
