@@ -332,6 +332,11 @@ private fun applyRestoredFiles(context: Context, extractedPath: String) {
     throw IllegalArgumentException("Pasta temporária de restauração inválida.")
   }
 
+  val requiredBytes = extractedRoot.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+  if (context.filesDir.usableSpace < requiredBytes + 16L * 1024L * 1024L) {
+    throw IllegalStateException("Espaço insuficiente para restaurar os arquivos do backup.")
+  }
+
   context.filesDir.listFiles()?.forEach { existing ->
     if (existing.name != "NexusBackups") existing.deleteRecursively()
   }
