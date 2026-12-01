@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AuthProvider, useAuth } from './src/auth/AuthProvider';
+import GoogleLoginScreen from './src/components/GoogleLoginScreen';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
@@ -166,7 +168,8 @@ function getDescendantIds(allNodes: NexusNode[], rootId: string): string[] {
   return result;
 }
 
-export default function App() {
+function NexusAppContent() {
+  const { user, signOut } = useAuth();
   const [nodes, setNodes] = useState<NexusNode[]>([]);
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [courseModules, setCourseModules] = useState<CourseModuleItem[]>([]);
@@ -2047,6 +2050,7 @@ export default function App() {
 </View>
 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:30}}>
 {[
+{id:'account',title:'Conta',icon:'👤',desc:'Login Google e sessão do Nexus'},
 {id:'appearance',title:'Aparência',icon:'🎨',desc:'Tema global, cores e editor'},
 {id:'home',title:'Tela inicial',icon:'🏠',desc:'Pesquisa, cartões e atalhos'},
 {id:'navigation',title:'Navegação',icon:'🧭',desc:'Menus, categorias e abas'},
@@ -2068,6 +2072,11 @@ return <View key={item.id} style={{marginBottom:8,borderRadius:13,borderWidth:1,
 <Text style={{fontSize:20,marginRight:11}}>{item.icon}</Text><View style={{flex:1}}><Text style={{color:theme.text,fontSize:13,fontWeight:'800'}}>{item.title}</Text><Text style={{color:theme.textDim,fontSize:10,marginTop:3}}>{item.desc}</Text></View><Text style={{color:theme.textDim,fontSize:17}}>{open?'⌄':'›'}</Text>
 </TouchableOpacity>
 {open&&<View style={{padding:12,backgroundColor:theme.surface}}>
+{item.id==='account'&&<>
+<Text style={{color:theme.text,fontSize:12,fontWeight:'700'}}>Conta conectada</Text>
+<Text style={{color:theme.textDim,fontSize:11,marginTop:5,marginBottom:12}}>{user?.email || 'Conta Google autenticada'}</Text>
+<TouchableOpacity onPress={()=>signOut()} style={{padding:12,borderRadius:10,backgroundColor:theme.surfaceAlt,borderWidth:1,borderColor:theme.border}}><Text style={{color:'#DC2626',fontSize:12,fontWeight:'800'}}>Sair da conta</Text></TouchableOpacity>
+</>}
 {item.id==='appearance'&&<>
 
 <Text style={{color:theme.text,fontSize:12,fontWeight:'700',marginBottom:8}}>Tamanho do texto do editor</Text><View style={{flexDirection:'row',gap:6}}>{(['small','normal','large'] as const).map(size=><TouchableOpacity key={size} onPress={()=>handlePrefsChange({...editorPrefs,fontSize:size})} style={{flex:1,padding:9,borderRadius:9,alignItems:'center',backgroundColor:editorPrefs.fontSize===size?theme.accent:theme.surfaceAlt}}><Text style={{color:editorPrefs.fontSize===size?'#FFFFFF':theme.text,fontSize:11,fontWeight:'700'}}>{size==='small'?'Pequeno':size==='normal'?'Normal':'Grande'}</Text></TouchableOpacity>)}</View>
@@ -2189,3 +2198,14 @@ const styles = StyleSheet.create({
   backupExportText: { color: '#7DD3FC', fontSize: 14, fontWeight: '700' },
   backupInput: { borderWidth: 1, borderRadius: 10, padding: 10, fontSize: 12, height: 110, textAlignVertical: 'top', marginBottom: 14 },
 });
+
+
+function NexusAuthGate() {
+  const { session, isLoading } = useAuth();
+  if (isLoading) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' }}><Text style={{ color: '#334155', fontSize: 14 }}>Carregando sua sessão...</Text></View>;
+  return session ? <NexusAppContent /> : <GoogleLoginScreen />;
+}
+
+export default function App() {
+  return <AuthProvider><NexusAuthGate /></AuthProvider>;
+}
