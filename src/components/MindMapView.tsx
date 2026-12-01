@@ -2583,6 +2583,7 @@ export default function MindMapView({
           <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: '82%' }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>▦ Edição avançada em lote</Text>
             <Text style={{ color: theme.textDim, fontSize: 12, marginBottom: 12 }}>Selecione dois ou mais tópicos usando o botão Multi. Alinhamento e distribuição alteram apenas as posições.</Text>
+            <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
             <Text style={[styles.fieldLbl, { color: theme.textDim }]}>ALINHAR HORIZONTALMENTE</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
               {([{k:'left',t:'Esquerda'},{k:'centerX',t:'Centro'},{k:'right',t:'Direita'}] as const).map((item) => <TouchableOpacity key={item.k} onPress={() => arrangeSelectedNodes(item.k)} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>{item.t}</Text></TouchableOpacity>)}
@@ -2636,6 +2637,7 @@ export default function MindMapView({
             <TouchableOpacity disabled={selectedIds.length < 2} onPress={applyStyleToSelection} style={[styles.menuBtn,{backgroundColor:selectedIds.length > 1 ? theme.accent : theme.surfaceAlt,opacity:selectedIds.length > 1 ? 1 : 0.5}]}>
               <Text style={{color:selectedIds.length > 1 ? '#FFF' : theme.text,fontWeight:'700'}}>Aplicar estilo do tópico principal aos selecionados</Text>
             </TouchableOpacity>
+            </ScrollView>
             <TouchableOpacity onPress={() => setArrangeModalVisible(false)} style={{ alignItems: 'center', paddingTop: 12 }}><Text style={{ color: theme.textDim, fontWeight: '700' }}>Fechar</Text></TouchableOpacity>
           </View>
         </View>
