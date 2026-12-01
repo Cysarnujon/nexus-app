@@ -2,14 +2,15 @@
   "expo": {
     "name": "Nexus",
     "slug": "nexus",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FFFFFF",
     "android": {
       "package": "com.nexus.secondbrain",
       "backgroundColor": "#FFFFFF",
-      "usesCleartextTraffic": true
+      "usesCleartextTraffic": true,
+      "versionCode": 2
     },
     "plugins": [
       [
