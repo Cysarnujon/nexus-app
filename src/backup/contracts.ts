@@ -1,0 +1,17 @@
+export interface BackupModuleAdapter {
+  /** Stable identifier. Never change it after release. */
+  id: string;
+  /** Increment when the module's exported data contract changes. */
+  version: number;
+  exportData(): unknown | Promise<unknown>;
+  validateData(data: unknown, version: number): boolean | Promise<boolean>;
+  importData(data: unknown, version: number): unknown | Promise<unknown>;
+}
+
+export interface NexusBackupPayload {
+  format: 'nexus-backup';
+  schemaVersion: 1;
+  app: 'Nexus';
+  exportedAt: number;
+  modules: Record<string, { version: number; data: unknown }>;
+}
