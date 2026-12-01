@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val CATALOG_PAGE_SIZE = 40
+private const val YOUTUBE_CHANNEL_BATCH_SIZE = 8
 
 data class NexusMediaUiState(
   val destination: MainDestination = MainDestination.HOME,
@@ -76,6 +77,9 @@ data class NexusMediaUiState(
   val youtubeVideos: List<YouTubeVideo> = emptyList(),
   val youtubeGroups: List<YouTubePocketGroup> = emptyList(),
   val youtubeLoading: Boolean = false,
+  val youtubeLoadingMore: Boolean = false,
+  val youtubeHasMore: Boolean = false,
+  val youtubeNextChannelIndex: Int = 0,
   val youtubeError: String? = null,
   val activePlayback: PlaybackTarget? = null,
   val activeYouTubeVideo: YouTubeVideo? = null,
@@ -101,6 +105,7 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
   private var jellyfinCatalogJob: Job? = null
   private var m3uJob: Job? = null
   private var youtubeJob: Job? = null
+  private var youtubeFeedJob: Job? = null
   private var jellyfinCatalogRequestId = 0L
   private var catalogSearchJob: Job? = null
   private var playbackProgressJob: Job? = null
@@ -921,15 +926,73 @@ class NexusMediaViewModel(application: Application) : AndroidViewModel(applicati
 
   fun refreshYouTubeFeed() {
     val channels = _uiState.value.youtubeChannels
-    if (channels.isEmpty()) return
-    viewModelScope.launch {
-      _uiState.update { it.copy(youtubeLoading = true, youtubeError = null) }
-      val videos = youtubeRepo.fetchLatestVideos(channels)
+    if (channels.isEmpty()) {
+      youtubeFeedJob?.cancel()
+      _uiState.update {
+        it.copy(
+          youtubeVideos = emptyList(),
+          youtubeLoading = false,
+          youtubeLoadingMore = false,
+          youtubeHasMore = false,
+          youtubeNextChannelIndex = 0,
+        )
+      }
+      return
+    }
+    youtubeFeedJob?.cancel()
+    youtubeFeedJob = viewModelScope.launch {
+      _uiState.update {
+        it.copy(
+          youtubeLoading = true,
+          youtubeLoadingMore = false,
+          youtubeHasMore = false,
+          youtubeNextChannelIndex = 0,
+          youtubeError = null,
+        )
+      }
+      val batchEnd = minOf(YOUTUBE_CHANNEL_BATCH_SIZE, channels.size)
+      val videos = youtubeRepo.fetchVideoBatch(channels, 0, YOUTUBE_CHANNEL_BATCH_SIZE)
       _uiState.update {
         it.copy(
           youtubeLoading = false,
           youtubeVideos = videos,
-          youtubeError = if (videos.isEmpty()) "Não foi possível carregar vídeos via RSS." else null,
+          youtubeNextChannelIndex = batchEnd,
+          youtubeHasMore = batchEnd < channels.size,
+          youtubeError = if (videos.isEmpty() && batchEnd >= channels.size) {
+            "Não foi possível carregar vídeos via RSS."
+          } else null,
+        )
+      }
+    }
+  }
+
+  fun loadMoreYouTubeVideos() {
+    val state = _uiState.value
+    if (state.youtubeLoading || state.youtubeLoadingMore || !state.youtubeHasMore) return
+    val channels = state.youtubeChannels
+    val startIndex = state.youtubeNextChannelIndex
+    if (startIndex >= channels.size) {
+      _uiState.update { it.copy(youtubeHasMore = false) }
+      return
+    }
+
+    youtubeFeedJob?.cancel()
+    youtubeFeedJob = viewModelScope.launch {
+      _uiState.update { it.copy(youtubeLoadingMore = true, youtubeError = null) }
+      val batchEnd = minOf(startIndex + YOUTUBE_CHANNEL_BATCH_SIZE, channels.size)
+      val videos = youtubeRepo.fetchVideoBatch(channels, startIndex, YOUTUBE_CHANNEL_BATCH_SIZE)
+      _uiState.update { current ->
+        val mergedVideos = (current.youtubeVideos + videos)
+          .distinctBy { it.videoId }
+          .sortedByDescending { it.publishedAt }
+        current.copy(
+          youtubeLoadingMore = false,
+          youtubeVideos = mergedVideos,
+          youtubeNextChannelIndex = batchEnd,
+          youtubeHasMore = batchEnd < channels.size,
+          youtubeError = if (mergedVideos.isEmpty() && batchEnd >= channels.size) {
+            "Não foi possível carregar vídeos via RSS."
+          } else null,
         )
       }
     }
