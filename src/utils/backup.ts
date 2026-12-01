@@ -127,6 +127,10 @@ export async function restoreNexusBackup(uri: string, password: string): Promise
     throw new Error('O backup não contém o banco de dados principal do Nexus.');
   }
 
+  // Keep an encrypted, device-protected safety copy before replacing current data.
+  const safetyPayload = await collectBackupPayload();
+  await nexusBackupNative.createAutomaticBackup(JSON.stringify(safetyPayload));
+
   // The archive has already been authenticated and all module payloads validated.
   // Files are restored first; SQLite changes remain transactional per database adapter.
   await nexusBackupNative.applyRestoredBackup(prepared.extractedPath);
