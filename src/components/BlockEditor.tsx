@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -293,6 +293,13 @@ export default function BlockEditor({
     commitBlocks(updated, pushHistory);
   };
 
+  const updateBlockPatchRef = useRef(updateBlockPatch);
+  updateBlockPatchRef.current = updateBlockPatch;
+  const stableUpdateBlockPatch = useCallback(
+    (...args: Parameters<typeof updateBlockPatch>) => updateBlockPatchRef.current(...args),
+    []
+  );
+
   const handleTextChange = (blockId: string, newText: string) => {
     const shortcut = detectMarkdownShortcut(newText);
 
@@ -487,6 +494,13 @@ export default function BlockEditor({
       Alert.alert('Erro', 'Link inválido.');
     }
   };
+
+  const runButtonActionRef = useRef(handleRunButtonAction);
+  runButtonActionRef.current = handleRunButtonAction;
+  const stableRunButtonAction = useCallback(
+    (block: EditorBlock) => runButtonActionRef.current(block),
+    []
+  );
 
   const handleReplaceAll = () => {
     const q = findQuery;
@@ -773,7 +787,7 @@ export default function BlockEditor({
                   isFocused={isFocused}
                   theme={theme}
                   onFocus={() => setActiveBlockId(block.id)}
-                  onUpdateBlock={updateBlockPatch}
+                  onUpdateBlock={stableUpdateBlockPatch}
                 />
               </View>
             );
@@ -791,7 +805,7 @@ export default function BlockEditor({
                   onFocus={() => setActiveBlockId(block.id)}
                   onFocusTargetBlock={(id) => setActiveBlockId(id)}
                   onUpdateBlock={updateBlockPatch}
-                  onRunButtonAction={handleRunButtonAction}
+                  onRunButtonAction={stableRunButtonAction}
                 />
               </View>
             );
