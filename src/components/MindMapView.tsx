@@ -16,6 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as FileSystem from 'expo-file-system/legacy';
 import {
   AudioModule,
   RecordingPresets,
@@ -871,6 +872,39 @@ export default function MindMapView({
     };
     walk(null, 0);
     return lines.join('\n');
+  };
+
+  const handleExportJsonFile = async () => {
+    try {
+      const baseDir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
+      if (!baseDir) throw new Error('Armazenamento de arquivos indisponível.');
+      const safeName = activeDoc.title.replace(/[^a-z0-9-_]/gi, '_').slice(0, 48) || 'mapa';
+      const uri = baseDir + safeName + '-' + Date.now() + '.json';
+      await FileSystem.writeAsStringAsync(uri, JSON.stringify(activeDoc, null, 2), { encoding: FileSystem.EncodingType.UTF8 });
+      if (!(await Sharing.isAvailableAsync())) throw new Error('Compartilhamento indisponível neste dispositivo.');
+      await Sharing.shareAsync(uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Exportar ' + activeDoc.title });
+    } catch (err) { Alert.alert('Erro ao exportar JSON', String(err)); }
+  };
+
+  const importMindMapJson = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/json', 'public.json'], copyToCacheDirectory: true, multiple: false });
+      if (result.canceled || !result.assets?.length) return;
+      const raw = await FileSystem.readAsStringAsync(result.assets[0].uri, { encoding: FileSystem.EncodingType.UTF8 });
+      const parsed = JSON.parse(raw) as Partial<MindMapDoc>;
+      if (!parsed || typeof parsed.title !== 'string' || !Array.isArray(parsed.nodes) || parsed.nodes.length === 0) throw new Error('O arquivo não contém um mapa mental válido.');
+      const sourceNodes = parsed.nodes.filter((node): node is MindMapNode => !!node && typeof node.id === 'string' && typeof node.title === 'string');
+      if (sourceNodes.length !== parsed.nodes.length) throw new Error('O arquivo contém tópicos inválidos.');
+      const idMap = new Map(sourceNodes.map((node) => [node.id, makeId('mm')]));
+      const importedNodes = sourceNodes.map((node) => ({ ...node, id: idMap.get(node.id)!, parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null, todos: node.todos?.map((todo) => ({ ...todo, id: makeId('todo') })) }));
+      const importedConnections = (Array.isArray(parsed.connections) ? parsed.connections : []).filter((connection) => connection && idMap.has(connection.sourceNodeId) && idMap.has(connection.targetNodeId)).map((connection) => ({ ...connection, id: makeId('conn'), sourceNodeId: idMap.get(connection.sourceNodeId)!, targetNodeId: idMap.get(connection.targetNodeId)! }));
+      const importedDoc: MindMapDoc = { ...(parsed as MindMapDoc), id: makeId('doc'), title: parsed.title.trim() || 'Mapa importado', nodes: importedNodes, connections: importedConnections, nodeFavorites: (parsed.nodeFavorites ?? []).map((id) => idMap.get(id)).filter((id): id is string => !!id), updatedAt: Date.now() };
+      persistDocs([importedDoc, ...docs]);
+      setActiveDocId(importedDoc.id);
+      setSelectedIds([importedDoc.nodes.find((node) => !node.parentId)?.id ?? importedDoc.nodes[0].id]);
+      setExportModalVisible(false);
+      Alert.alert('Mapa importado', importedDoc.title + ' foi adicionado aos seus mapas.');
+    } catch (err) { Alert.alert('Não foi possível importar', String(err)); }
   };
 
   const handleExportPdf = async () => {
@@ -2721,6 +2755,9 @@ export default function MindMapView({
             <Text style={[styles.modalTitle, { color: theme.text }]}>
               📤 Exportar Mapa Mental
             </Text>
+            <TouchableOpacity style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt }]} onPress={importMindMapJson}>
+              <Text style={{ color: theme.text, fontWeight: '700' }}>📥 Importar mapa JSON</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt }]}
               onPress={handleExportSpaces}
@@ -2755,12 +2792,7 @@ export default function MindMapView({
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt }]}
-              onPress={() => {
-                Share.share({
-                  title: `${activeDoc.title}.json`,
-                  message: JSON.stringify(activeDoc, null, 2),
-                });
-              }}
+              onPress={handleExportJsonFile}
             >
               <Text style={{ color: theme.text, fontWeight: '700' }}>
                 💾 Exportar JSON
