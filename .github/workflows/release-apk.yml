@@ -62,10 +62,6 @@ jobs:
           chmod 600 android/app/nexus-release.keystore
 
       - name: Configure release signing
-        env:
-          STORE_PASSWORD: ${{ secrets.NEXUS_RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.NEXUS_RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.NEXUS_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           node <<'NODE'
@@ -73,48 +69,48 @@ jobs:
           const path = 'android/app/build.gradle';
           let source = fs.readFileSync(path, 'utf8');
 
-          if (!/signingConfigs\\s*\\{/.test(source)) {
-            throw new Error('Expo Android Gradle template has no signingConfigs block; refusing an unsafe patch.');
-          }
-          if (!/buildTypes\\s*\\{/.test(source)) {
-            throw new Error('Expo Android Gradle template has no buildTypes block; refusing an unsafe patch.');
-          }
-          if (!/release\\s*\\{/.test(source)) {
-            throw new Error('Expo Android Gradle template has no release build type.');
+          function locateBlock(text, expression, label) {
+            const match = expression.exec(text);
+            if (!match) throw new Error(`Could not locate ${label} in generated Gradle file.`);
+            const open = text.indexOf('{', match.index);
+            let depth = 0;
+            for (let i = open; i < text.length; i++) {
+              if (text[i] === '{') depth++;
+              else if (text[i] === '}' && --depth === 0) {
+                return { start: match.index, open, close: i, body: text.slice(open + 1, i) };
+              }
+            }
+            throw new Error(`Unbalanced Gradle block: ${label}`);
           }
 
-          const signingBlock = [
+          const signing = locateBlock(source, /signingConfigs\s*\{/, 'signingConfigs');
+          if (/\brelease\s*\{/.test(signing.body)) {
+            throw new Error('A release signing config already exists; refusing to overwrite it.');
+          }
+
+          const releaseSigning = [
+            '',
             '    release {',
             "      storeFile file('nexus-release.keystore')",
             "      storePassword System.getenv('STORE_PASSWORD')",
             "      keyAlias System.getenv('KEY_ALIAS')",
             "      keyPassword System.getenv('KEY_PASSWORD')",
-            '    }'
-          ].join('\\n');
+            '    }',
+            ''
+          ].join('\n');
+          source = source.slice(0, signing.close) + releaseSigning + source.slice(signing.close);
 
-          if (/signingConfigs\\s*\\{[\\s\\S]*?release\\s*\\{/.test(source)) {
-            throw new Error('A release signing config already exists; refusing to overwrite it.');
-          }
-
-          source = source.replace(/(signingConfigs\\s*\\{)/, '$1\\n' + signingBlock);
-          const buildTypesStart = source.indexOf('buildTypes');
-          const releaseMatch = /release\\s*\\{/.exec(source.slice(buildTypesStart));
-          if (!releaseMatch) throw new Error('Could not locate release build type safely.');
-          const releaseStart = buildTypesStart + releaseMatch.index;
-          const openingBrace = source.indexOf('{', releaseStart);
-          let depth = 0, closingBrace = -1;
-          for (let i = openingBrace; i < source.length; i++) {
-            if (source[i] === '{') depth++;
-            if (source[i] === '}' && --depth === 0) { closingBrace = i; break; }
-          }
-          if (closingBrace < 0) throw new Error('Could not find end of release build type.');
-          const releaseBody = source.slice(openingBrace + 1, closingBrace);
-          if (/signingConfig\\s+signingConfigs\\./.test(releaseBody)) {
+          const buildTypes = locateBlock(source, /buildTypes\s*\{/, 'buildTypes');
+          const releaseType = locateBlock(source.slice(buildTypes.open + 1, buildTypes.close), /release\s*\{/, 'release build type');
+          const releaseOpen = buildTypes.open + 1 + releaseType.open;
+          const releaseClose = buildTypes.open + 1 + releaseType.close;
+          const releaseBody = source.slice(releaseOpen + 1, releaseClose);
+          if (/signingConfig\s+signingConfigs\./.test(releaseBody)) {
             throw new Error('Release build type already declares signingConfig; refusing to replace it.');
           }
-          source = source.slice(0, openingBrace + 1) +
-            "\\n      signingConfig signingConfigs.release" +
-            source.slice(openingBrace + 1);
+          source = source.slice(0, releaseOpen + 1) +
+            '\n      signingConfig signingConfigs.release' +
+            source.slice(releaseOpen + 1);
           fs.writeFileSync(path, source);
           NODE
 
