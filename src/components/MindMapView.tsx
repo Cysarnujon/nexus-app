@@ -205,6 +205,7 @@ export default function MindMapView({
   const [aiTopicInput, setAiTopicInput] = useState('');
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiProgressText, setAiProgressText] = useState('');
+  const aiAbortControllerRef = useRef<AbortController | null>(null);
   const [importMarkdownText, setImportMarkdownText] = useState('');
 
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -781,6 +782,8 @@ export default function MindMapView({
     let totalAdded = 0;
 
     if (targetNode) idsByKey.set('root', targetNode.id);
+    const abortController = new AbortController();
+    aiAbortControllerRef.current = abortController;
     setAiGenerating(true);
     setAiProgressText('Preparando o conteúdo...');
     try {
@@ -795,6 +798,7 @@ export default function MindMapView({
         const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey.trim())}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: abortController.signal,
           body: JSON.stringify({
             contents: [{ parts: [{ text: instruction }] }],
             generationConfig: { responseMimeType: 'application/json', temperature: 0.35, maxOutputTokens: 8192 },
@@ -810,42 +814,57 @@ export default function MindMapView({
         const batchItems = parsed.nodes as { key?: unknown; parentKey?: unknown; title?: unknown; emoji?: unknown; notes?: unknown }[];
         if (mode === 'new' && batchNumber === 1 && typeof parsed.title === 'string' && parsed.title.trim()) mapTitle = parsed.title.trim();
         let addedThisBatch = 0;
-        batchItems.forEach((item, index) => {
-          if (!item || typeof item.title !== 'string' || !item.title.trim()) return;
-          const key = typeof item.key === 'string' && item.key.trim() ? item.key.trim() : `stage-${batchNumber}-node-${index}`;
-          if (seenKeys.has(key)) return;
-          const parentKey = item.parentKey === null && mode === 'new' && batchNumber === 1
-            ? null
-            : typeof item.parentKey === 'string' ? item.parentKey : 'root';
-          let parentId: string | null = null;
-          if (parentKey === null) {
-            if (mode !== 'new' || batchNumber !== 1 || generatedNodes.length > 0) return;
-          } else {
-            parentId = idsByKey.get(parentKey) ?? null;
-            if (!parentId) return;
+        const pendingItems = batchItems.filter((item) => item && typeof item.title === 'string' && item.title.trim());
+        while (pendingItems.length > 0) {
+          let madeProgress = false;
+          for (let index = pendingItems.length - 1; index >= 0; index -= 1) {
+            const item = pendingItems[index];
+            const key = typeof item.key === 'string' && item.key.trim() ? item.key.trim() : `stage-${batchNumber}-node-${index}`;
+            if (seenKeys.has(key)) {
+              pendingItems.splice(index, 1);
+              continue;
+            }
+            const parentKey = item.parentKey === null && mode === 'new' && batchNumber === 1
+              ? null
+              : typeof item.parentKey === 'string' ? item.parentKey : 'root';
+            let parentId: string | null = null;
+            if (parentKey === null) {
+              if (mode !== 'new' || batchNumber !== 1 || generatedNodes.length > 0) {
+                throw new Error('A IA tentou criar uma segunda raiz no mesmo mapa.');
+              }
+            } else {
+              parentId = idsByKey.get(parentKey) ?? null;
+              if (!parentId) continue;
+            }
+            const id = makeId('mm');
+            idsByKey.set(key, id);
+            seenKeys.add(key);
+            const parentNode = parentId ? generatedNodes.find((node) => node.id === parentId) ?? targetNode : null;
+            const isRoot = parentId === null;
+            const node: MindMapNode = {
+              id,
+              parentId,
+              title: item.title.trim(),
+              emoji: typeof item.emoji === 'string' ? item.emoji : (isRoot ? '🧠' : undefined),
+              shape: isRoot ? 'ellipse' : parentId === (targetNode?.id ?? generatedNodes[0]?.id) ? 'rounded' : 'underline',
+              fillColor: isRoot ? th.rootFill : parentNode?.fillColor || th.branchColors[addedThisBatch % th.branchColors.length],
+              textColor: isRoot ? '#FFF' : parentNode?.textColor || '#FFF',
+              bold: isRoot ? true : undefined,
+              fontSize: isRoot ? 15 : undefined,
+              x: isRoot ? 0 : (parentNode?.x ?? 0) + 180,
+              y: isRoot ? 0 : (parentNode?.y ?? 0) + ((addedThisBatch % 5) - 2) * 90,
+              notes: typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined,
+            };
+            generatedNodes.push(node);
+            addedThisBatch += 1;
+            pendingItems.splice(index, 1);
+            madeProgress = true;
           }
-          const id = makeId('mm');
-          idsByKey.set(key, id);
-          seenKeys.add(key);
-          const parentNode = parentId ? generatedNodes.find((node) => node.id === parentId) ?? targetNode : null;
-          const isRoot = parentId === null;
-          const node: MindMapNode = {
-            id,
-            parentId,
-            title: item.title.trim(),
-            emoji: typeof item.emoji === 'string' ? item.emoji : (isRoot ? '🧠' : undefined),
-            shape: isRoot ? 'ellipse' : parentId === (targetNode?.id ?? generatedNodes[0]?.id) ? 'rounded' : 'underline',
-            fillColor: isRoot ? th.rootFill : parentNode?.fillColor || th.branchColors[addedThisBatch % th.branchColors.length],
-            textColor: isRoot ? '#FFF' : parentNode?.textColor || '#FFF',
-            bold: isRoot ? true : undefined,
-            fontSize: isRoot ? 15 : undefined,
-            x: isRoot ? 0 : (parentNode?.x ?? 0) + 180,
-            y: isRoot ? 0 : (parentNode?.y ?? 0) + ((addedThisBatch % 5) - 2) * 90,
-            notes: typeof item.notes === 'string' && item.notes.trim() ? item.notes.trim() : undefined,
-          };
-          generatedNodes.push(node);
-          addedThisBatch += 1;
-        });
+          if (!madeProgress) {
+            const unresolved = pendingItems.map((item) => String(item.key ?? item.title)).join(', ');
+            throw new Error(`A IA retornou tópicos sem uma ligação válida com o tópico pai: ${unresolved}`);
+          }
+        }
         if (addedThisBatch === 0 && parsed.complete !== true) {
           throw new Error('A IA não trouxe novos tópicos nesta etapa. A geração foi interrompida para evitar repetição infinita; tente continuar a partir do último tópico criado.');
         }
@@ -881,10 +900,26 @@ export default function MindMapView({
       setAiImportModalVisible(false);
       Alert.alert('Conteúdo concluído', `A IA desenvolveu ${totalAdded} tópicos em ${batchNumber} etapas.`);
     } catch (error) {
-      Alert.alert('Não foi possível concluir a geração', error instanceof Error ? error.message : String(error));
+      if (generatedNodes.length > 0) {
+        if (mode === 'new' && generatedNodes.some((node) => node.parentId === null)) {
+          const partialDoc: MindMapDoc = { id: makeId('doc'), title: mapTitle, theme: activeDoc.theme, layout: 'radial', lineStyle: 'curved', nodes: optimizeMindMapLayout(generatedNodes, 'radial'), updatedAt: Date.now() };
+          persistDocs([partialDoc, ...docs]);
+          setActiveDocId(partialDoc.id);
+          setSelectedIds([generatedNodes[0].id]);
+        } else if (mode === 'expand' && targetNode) {
+          commitActiveDoc({ ...activeDoc, nodes: [...activeDoc.nodes, ...generatedNodes], updatedAt: Date.now() }, true);
+          setSelectedIds([targetNode.id]);
+        }
+        setAiImportModalVisible(false);
+        const reason = error instanceof Error && error.name === 'AbortError' ? 'A geração foi pausada.' : 'A geração foi interrompida antes de concluir.';
+        Alert.alert(reason, `Salvei o progresso parcial: ${totalAdded} tópicos em ${batchNumber} etapas. Você pode continuar expandindo os tópicos restantes.`);
+      } else {
+        Alert.alert('Não foi possível concluir a geração', error instanceof Error ? error.message : String(error));
+      }
     } finally {
       setAiGenerating(false);
       setAiProgressText('');
+      aiAbortControllerRef.current = null;
     }
   };
   const importFromIndentedMarkdown = () => {
@@ -2732,6 +2767,11 @@ export default function MindMapView({
               <Text style={{ color: theme.textDim, fontSize: 11, marginBottom: 8 }}>
                 {aiGenerating ? aiProgressText : geminiApiKey.trim() ? 'Gemini conectado: a IA desenvolve o assunto em etapas, sem limite artificial de tópicos.' : 'Configure sua chave Gemini em Configurações > IA para ativar a geração real.'}
               </Text>
+              {aiGenerating && (
+                <TouchableOpacity onPress={() => aiAbortControllerRef.current?.abort()} style={{ alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 10, borderRadius: 8, backgroundColor: theme.surfaceAlt, marginBottom: 8 }}>
+                  <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>■ Parar geração e salvar progresso</Text>
+                </TouchableOpacity>
+              )}
               <View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }}>
                 <TouchableOpacity
                   disabled={aiGenerating}
