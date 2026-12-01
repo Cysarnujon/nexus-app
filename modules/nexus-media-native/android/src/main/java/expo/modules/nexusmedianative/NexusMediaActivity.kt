@@ -276,6 +276,7 @@ private fun NexusMediaApp(
             onAddChannelToGroup = viewModel::addYouTubeChannelToGroup,
             onRemoveVideoFromGroup = viewModel::removeYouTubeVideoFromGroup,
             onRemoveChannelFromGroup = viewModel::removeYouTubeChannelFromGroup,
+            onRefreshGroup = viewModel::refreshYouTubeGroup,
           )
 
           MainDestination.JELLYFIN -> JellyfinCatalogScreen(
