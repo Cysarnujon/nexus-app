@@ -829,7 +829,7 @@ export default function MindMapView({
           const parentNode = additions.find((node) => node.id === parentId) ?? parent;
           additions.push({ id, parentId, title: item.title.trim().slice(0, 120), emoji: typeof item.emoji === 'string' ? item.emoji.slice(0, 8) : undefined, shape: parentId === parent.id ? 'rounded' : 'underline', fillColor: parent.fillColor || th.branchColors[index % th.branchColors.length], textColor: parent.textColor || '#FFF', x: parentNode.x + 180, y: parentNode.y + ((index % 5) - 2) * 90, notes: typeof item.notes === 'string' ? item.notes.slice(0, 1500) : undefined });
         });
-        const updatedDoc = { ...activeDoc, nodes: optimizeMindMapLayout([...activeDoc.nodes, ...additions], activeDoc.layout), updatedAt: Date.now() };
+        const updatedDoc = { ...activeDoc, nodes: [...activeDoc.nodes, ...additions], updatedAt: Date.now() };
         commitActiveDoc(updatedDoc, true);
         setSelectedIds([parent.id]);
       }
