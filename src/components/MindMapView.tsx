@@ -895,10 +895,12 @@ export default function MindMapView({
       if (!parsed || typeof parsed.title !== 'string' || !Array.isArray(parsed.nodes) || parsed.nodes.length === 0) throw new Error('O arquivo não contém um mapa mental válido.');
       const sourceNodes = parsed.nodes.filter((node): node is MindMapNode => !!node && typeof node.id === 'string' && typeof node.title === 'string');
       if (sourceNodes.length !== parsed.nodes.length) throw new Error('O arquivo contém tópicos inválidos.');
+      if (new Set(sourceNodes.map((node) => node.id)).size !== sourceNodes.length) throw new Error('O arquivo contém IDs de tópicos duplicados.');
       const idMap = new Map(sourceNodes.map((node) => [node.id, makeId('mm')]));
       const importedNodes = sourceNodes.map((node) => ({ ...node, id: idMap.get(node.id)!, parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null, todos: node.todos?.map((todo) => ({ ...todo, id: makeId('todo') })) }));
       const importedConnections = (Array.isArray(parsed.connections) ? parsed.connections : []).filter((connection) => connection && idMap.has(connection.sourceNodeId) && idMap.has(connection.targetNodeId)).map((connection) => ({ ...connection, id: makeId('conn'), sourceNodeId: idMap.get(connection.sourceNodeId)!, targetNodeId: idMap.get(connection.targetNodeId)! }));
-      const importedDoc: MindMapDoc = { ...(parsed as MindMapDoc), id: makeId('doc'), title: parsed.title.trim() || 'Mapa importado', nodes: importedNodes, connections: importedConnections, nodeFavorites: (parsed.nodeFavorites ?? []).map((id) => idMap.get(id)).filter((id): id is string => !!id), updatedAt: Date.now() };
+      const importedTheme = parsed.theme && Object.prototype.hasOwnProperty.call(MAP_THEMES, parsed.theme) ? parsed.theme : activeDoc.theme;
+      const importedDoc: MindMapDoc = { ...(parsed as MindMapDoc), id: makeId('doc'), title: parsed.title.trim() || 'Mapa importado', theme: importedTheme, nodes: importedNodes, connections: importedConnections, nodeFavorites: (Array.isArray(parsed.nodeFavorites) ? parsed.nodeFavorites : []).map((id) => idMap.get(id)).filter((id): id is string => !!id), nodeGroups: Array.isArray(parsed.nodeGroups) ? parsed.nodeGroups : [], updatedAt: Date.now() };
       persistDocs([importedDoc, ...docs]);
       setActiveDocId(importedDoc.id);
       setSelectedIds([importedDoc.nodes.find((node) => !node.parentId)?.id ?? importedDoc.nodes[0].id]);
