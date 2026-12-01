@@ -186,6 +186,59 @@ class MediaStorage(context: Context) {
     prefs.edit().putString(KEY_YT_GROUPS, array.toString()).apply()
   }
 
+  /**
+   * Exports every SharedPreferences key, including future keys added by this module.
+   * String sets are tagged so their type survives JSON serialization.
+   */
+  fun exportAllPreferences(): String {
+    val root = JSONObject()
+    prefs.all.forEach { (key, value) ->
+      when (value) {
+        is Set<*> -> {
+          val values = JSONArray()
+          value.filterIsInstance<String>().forEach { values.put(it) }
+          root.put(key, JSONObject().put("__nexusType", "stringSet").put("values", values))
+        }
+        null -> root.put(key, JSONObject.NULL)
+        else -> root.put(key, value)
+      }
+    }
+    return root.toString()
+  }
+
+  /** Replaces the module's preference store with a previously validated backup. */
+  fun importAllPreferences(rawJson: String) {
+    val root = JSONObject(rawJson)
+    val editor = prefs.edit().clear()
+    val keys = root.keys()
+    while (keys.hasNext()) {
+      val key = keys.next()
+      val value = root.opt(key)
+      when {
+        value == null || value == JSONObject.NULL -> Unit
+        value is JSONObject && value.optString("__nexusType") == "stringSet" -> {
+          val values = value.optJSONArray("values") ?: JSONArray()
+          val set = buildSet {
+            for (index in 0 until values.length()) {
+              val item = values.optString(index)
+              if (item.isNotBlank()) add(item)
+            }
+          }
+          editor.putStringSet(key, set)
+        }
+        value is String -> editor.putString(key, value)
+        value is Boolean -> editor.putBoolean(key, value)
+        value is Number -> {
+          val number = value.toDouble()
+          if (number == number.toLong().toDouble()) editor.putLong(key, number.toLong())
+          else editor.putFloat(key, number.toFloat())
+        }
+        else -> editor.putString(key, value.toString())
+      }
+    }
+    editor.apply()
+  }
+
   private companion object {
     const val PREFS_NAME = "nexus_media_native_prefs"
     const val KEY_JF_URL = "jellyfin_url"
