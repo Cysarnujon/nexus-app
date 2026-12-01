@@ -198,6 +198,7 @@ export default function MindMapView({
   const [exportModalVisible, setExportModalVisible] = useState(false);
 
   const [draftNode, setDraftNode] = useState<MindMapNode | null>(null);
+  const [nodeClipboard, setNodeClipboard] = useState<{ nodes: MindMapNode[]; connections: MindMapConnection[] } | null>(null);
   const [draftConnection, setDraftConnection] = useState<MindMapConnection | null>(null);
   const [connectionModalVisible, setConnectionModalVisible] = useState(false);
   const [previewNodeId, setPreviewNodeId] = useState<string | null>(null);
@@ -571,6 +572,57 @@ export default function MindMapView({
     const next = computeAutoLayout([...activeDoc.nodes, clone], activeDoc.layout);
     commitActiveDoc({ ...activeDoc, nodes: next }, true);
     setSelectedIds([clone.id]);
+  };
+
+  const copySelectedBranch = () => {
+    if (!selectedNode) return;
+    const ids = new Set([selectedNode.id, ...getDescendantNodeIds(activeDoc.nodes, selectedNode.id)]);
+    const copiedNodes = activeDoc.nodes.filter((node) => ids.has(node.id)).map((node) => ({ ...node, todos: node.todos?.map((todo) => ({ ...todo })) }));
+    const copiedConnections = (activeDoc.connections ?? []).filter((connection) => ids.has(connection.sourceNodeId) && ids.has(connection.targetNodeId)).map((connection) => ({ ...connection }));
+    setNodeClipboard({ nodes: copiedNodes, connections: copiedConnections });
+    Alert.alert('Ramo copiado', `${copiedNodes.length} tópicos copiados. Selecione o destino e use “Colar ramo”.`);
+  };
+  const pasteCopiedBranch = () => {
+    if (!nodeClipboard || !selectedNode) return;
+    const idMap = new Map(nodeClipboard.nodes.map((node) => [node.id, makeId('mm')]));
+    const sourceRoot = nodeClipboard.nodes.find((node) => node.parentId === null || !idMap.has(node.parentId)) ?? nodeClipboard.nodes[0];
+    const pastedNodes = nodeClipboard.nodes.map((node) => {
+      const cloned = { ...node } as MindMapNode & { groupId?: string };
+      delete cloned.groupId;
+      return {
+        ...cloned,
+        id: idMap.get(node.id)!,
+        parentId: node.id === sourceRoot.id ? selectedNode.id : (node.parentId ? (idMap.get(node.parentId) ?? selectedNode.id) : selectedNode.id),
+        x: node.x + 42,
+        y: node.y + 48,
+        todos: node.todos?.map((todo) => ({ ...todo, id: makeId('td') })),
+      };
+    });
+    const pastedConnections = nodeClipboard.connections.map((connection) => ({
+      ...connection, id: makeId('conn'),
+      sourceNodeId: idMap.get(connection.sourceNodeId) ?? '',
+      targetNodeId: idMap.get(connection.targetNodeId) ?? '',
+    })).filter((connection) => connection.sourceNodeId && connection.targetNodeId);
+    const nextNodes = computeAutoLayout([...activeDoc.nodes, ...pastedNodes], activeDoc.layout);
+    commitActiveDoc({ ...activeDoc, nodes: nextNodes, connections: [...(activeDoc.connections ?? []), ...pastedConnections] }, true);
+    setSelectedIds([idMap.get(sourceRoot.id)!]);
+    Alert.alert('Ramo colado', `${pastedNodes.length} tópicos adicionados ao mapa.`);
+  };
+  const createBranchSummary = () => {
+    if (!selectedNode) return;
+    const descendants = getDescendantNodeIds(activeDoc.nodes, selectedNode.id);
+    const childTitles = activeDoc.nodes.filter((node) => descendants.has(node.id)).map((node) => node.title);
+    const summary = childTitles.length ? `Este ramo contém ${childTitles.length} tópicos descendentes: ${childTitles.join('; ')}.` : 'Este tópico ainda não possui subtópicos.';
+    const nextNodes = activeDoc.nodes.map((node) => node.id === selectedNode.id ? { ...node, summary } : node);
+    commitActiveDoc({ ...activeDoc, nodes: nextNodes }, true);
+    Alert.alert('Síntese estrutural criada', summary);
+  };
+  const openLinkedMap = (mapId?: string) => {
+    if (!mapId || mapId === activeDoc.id) return;
+    const target = docs.find((doc) => doc.id === mapId);
+    if (!target) { Alert.alert('Mapa não encontrado', 'O mapa vinculado pode ter sido excluído.'); return; }
+    setPreviewNodeId(null); setFocusNodeId(null); setPresentationIndex(null);
+    setActiveDocId(target.id); setSelectedIds([target.nodes[0]?.id ?? '']);
   };
 
   const createFreeConnection = () => {
@@ -1103,7 +1155,7 @@ export default function MindMapView({
       const tableText = (node.tableData ?? []).flat().join(' ');
       const chartText = (node.chartData ?? []).map((item) => item.label).join(' ');
       const searchable = [
-        node.title, node.notes, node.url, node.attachmentName,
+        node.title, node.notes, node.summary, (node.tags ?? []).join(' '), node.url, node.attachmentName,
         taskText, tableText, chartText, groupName,
       ].filter(Boolean).join(' ').toLocaleLowerCase();
       if (q && !searchable.includes(q)) return false;
@@ -1610,6 +1662,9 @@ export default function MindMapView({
                   + Irmão
                 </Text>
               </TouchableOpacity>
+              <TouchableOpacity onPress={copySelectedBranch} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>⎘ Copiar ramo</Text></TouchableOpacity>
+              <TouchableOpacity onPress={pasteCopiedBranch} disabled={!nodeClipboard} style={[styles.actBtn, { backgroundColor: nodeClipboard ? theme.accent : theme.surfaceAlt, opacity: nodeClipboard ? 1 : 0.45 }]}><Text style={{ color: nodeClipboard ? '#FFF' : theme.text, fontSize: 12, fontWeight: '700' }}>＋ Colar ramo</Text></TouchableOpacity>
+              <TouchableOpacity onPress={createBranchSummary} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>☷ Síntese do ramo</Text></TouchableOpacity>
               <TouchableOpacity
                 onPress={() => toggleNodeFavorite(selectedNode.id)}
                 style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
@@ -1764,6 +1819,20 @@ export default function MindMapView({
                 placeholder="Texto do nó..."
                 placeholderTextColor={theme.textDim}
               />
+
+              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>ETIQUETAS (SEPARADAS POR VÍRGULA)</Text>
+              <TextInput value={(draftNode?.tags ?? []).join(', ')} onChangeText={(raw) => setDraftNode((node) => node ? { ...node, tags: raw.split(',').map((tag) => tag.trim()).filter(Boolean) } : null)} placeholder="Ex.: estudo, urgente, ideia" placeholderTextColor={theme.textDim} style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]} />
+              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>MARCADOR</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                {([{ key: undefined, label: 'Nenhum' }, { key: 'star', label: '★ Destaque' }, { key: 'important', label: '⚑ Importante' }, { key: 'warning', label: '⚠ Atenção' }, { key: 'done', label: '✓ Concluído' }] as const).map((option) => <TouchableOpacity key={option.key ?? 'none'} onPress={() => setDraftNode((node) => node ? { ...node, marker: option.key } : null)} style={[styles.emojiChip, { backgroundColor: draftNode?.marker === option.key ? theme.accent : theme.surfaceAlt }]}><Text style={{ color: draftNode?.marker === option.key ? '#FFF' : theme.text, fontSize: 11, fontWeight: '700' }}>{option.label}</Text></TouchableOpacity>)}
+              </View>
+              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>SÍNTESE DO TÓPICO</Text>
+              <TextInput value={draftNode?.summary ?? ''} onChangeText={(summary) => setDraftNode((node) => node ? { ...node, summary } : null)} placeholder="Resumo curto do conteúdo deste tópico..." placeholderTextColor={theme.textDim} multiline style={[styles.input, { minHeight: 62, textAlignVertical: 'top', backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]} />
+              <Text style={[styles.fieldLbl, { color: theme.textDim }]}>VINCULAR A OUTRO MAPA</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                <TouchableOpacity onPress={() => setDraftNode((node) => node ? { ...node, linkedMapId: undefined } : null)} style={[styles.emojiChip, { backgroundColor: !draftNode?.linkedMapId ? theme.accent : theme.surfaceAlt }]}><Text style={{ color: !draftNode?.linkedMapId ? '#FFF' : theme.text, fontSize: 11 }}>Sem vínculo</Text></TouchableOpacity>
+                {docs.filter((doc) => doc.id !== activeDoc.id).map((doc) => <TouchableOpacity key={doc.id} onPress={() => setDraftNode((node) => node ? { ...node, linkedMapId: doc.id } : null)} style={[styles.emojiChip, { backgroundColor: draftNode?.linkedMapId === doc.id ? theme.accent : theme.surfaceAlt }]}><Text numberOfLines={1} style={{ color: draftNode?.linkedMapId === doc.id ? '#FFF' : theme.text, fontSize: 11 }}>{doc.title}</Text></TouchableOpacity>)}
+              </View>
 
               <ScrollView
                 horizontal
@@ -2871,6 +2940,10 @@ export default function MindMapView({
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: '78%' }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>{previewNode?.emoji ? `${previewNode.emoji} ` : ''}{previewNode?.title ?? 'Tópico'}</Text>
+            {!!previewNode?.marker && <Text style={{ color: theme.accent, fontWeight: '800', marginBottom: 6 }}>{({ star: '★ Destaque', important: '⚑ Importante', warning: '⚠ Atenção', done: '✓ Concluído' } as Record<string, string>)[previewNode.marker]}</Text>}
+            {!!previewNode?.tags?.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>{previewNode.tags.map((tag) => <View key={tag} style={{ backgroundColor: theme.surfaceAlt, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ color: theme.text, fontSize: 11 }}>#{tag}</Text></View>)}</View>}
+            {!!previewNode?.summary && <View style={{ backgroundColor: theme.surfaceAlt, borderRadius: 8, padding: 10, marginBottom: 10 }}><Text style={{ color: theme.text, fontWeight: '800', fontSize: 11, marginBottom: 4 }}>SÍNTESE</Text><Text style={{ color: theme.text, fontSize: 13, lineHeight: 19 }}>{previewNode.summary}</Text></View>}
+            {!!previewNode?.linkedMapId && <TouchableOpacity onPress={() => openLinkedMap(previewNode.linkedMapId)} style={[styles.actBtn, { backgroundColor: theme.accent, marginBottom: 10, alignItems: 'center' }]}><Text style={{ color: '#FFF', fontWeight: '800' }}>↗ Abrir mapa vinculado: {docs.find((doc) => doc.id === previewNode.linkedMapId)?.title ?? 'Mapa'}</Text></TouchableOpacity>}
             <ScrollView>
               {!!previewNode?.tableData?.length && <View style={{ marginBottom: 12, borderWidth: 1, borderColor: theme.border, borderRadius: 8, overflow: 'hidden' }}>{previewNode.tableData.map((row, rowIndex) => <View key={`preview-table-${rowIndex}`} style={{ flexDirection: 'row', borderBottomWidth: rowIndex === previewNode.tableData!.length - 1 ? 0 : 1, borderColor: theme.border }}>{row.map((cell, colIndex) => <Text key={`preview-cell-${rowIndex}-${colIndex}`} style={{ flex: 1, padding: 8, color: theme.text, fontWeight: rowIndex === 0 ? '800' : '400', backgroundColor: rowIndex === 0 ? theme.surfaceAlt : theme.surface }}>{cell || '—'}</Text>)}</View>)}</View>}
               {!!previewNode?.chartData?.length && <View style={{ marginBottom: 12, padding: 10, backgroundColor: theme.surfaceAlt, borderRadius: 8 }}>

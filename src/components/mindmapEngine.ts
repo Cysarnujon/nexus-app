@@ -77,6 +77,10 @@ export interface MindMapNode {
   chartType?: 'bar' | 'progress' | 'list';
   url?: string;
   connLabel?: string;
+  summary?: string;
+  tags?: string[];
+  marker?: 'star' | 'important' | 'warning' | 'done';
+  linkedMapId?: string;
 }
 
 export interface MindMapConnection {
@@ -530,8 +534,11 @@ export function optimizeMindMapLayout(
   const bounds = (node: MindMapNode) => {
     const fontSize = node.fontSize || 13;
     const label = (node.emoji ? node.emoji + ' ' : '') + (node.title || 'Nó');
-    const width = Math.max(96, Math.min(220, label.length * (fontSize * 0.58) + 34));
-    const height = node.shape === 'diamond' ? 68 : node.shape === 'star' ? 76 : node.shape === 'heart' ? 74 : node.shape === 'cloud' ? 64 : 46;
+    const maxChars = Math.max(8, Math.min(28, Math.floor(260 / (fontSize * 0.58))));
+    const lines = Math.max(1, Math.ceil(label.length / Math.max(1, maxChars - 3)));
+    const width = Math.max(112, Math.min(300, Math.min(label.length, maxChars) * (fontSize * 0.58) + 38));
+    const baseHeight = node.shape === 'diamond' ? 68 : node.shape === 'star' ? 76 : node.shape === 'heart' ? 74 : node.shape === 'cloud' ? 64 : 46;
+    const height = baseHeight + Math.max(0, lines - 1) * Math.ceil(fontSize * 1.25) + ((node.tags?.length ?? 0) ? 12 : 0);
     return { halfW: width / 2, halfH: height / 2 };
   };
   const movable = nodes.filter((node) => visible.has(node.id) && node.id !== root.id);
@@ -757,13 +764,33 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
       for (var k in attrs) el.setAttribute(k, attrs[k]);
       return el;
     }
+    function wrapNodeText(text, maxChars) {
+      var words = String(text || 'Nó').split(/\s+/), lines = [], line = '';
+      words.forEach(function(word) {
+        if (word.length > maxChars) {
+          if (line) { lines.push(line); line = ''; }
+          for (var i = 0; i < word.length; i += maxChars) lines.push(word.slice(i, i + maxChars));
+          return;
+        }
+        var next = line ? line + ' ' + word : word;
+        if (next.length > maxChars && line) { lines.push(line); line = word; }
+        else line = next;
+      });
+      if (line) lines.push(line);
+      return lines.length ? lines : ['Nó'];
+    }
     function nodeDim(n) {
       var fs = n.fontSize || 13;
       var label = (n.emoji ? n.emoji + ' ' : '') + (n.title || 'Nó');
-      var w = Math.max(96, Math.min(220, label.length * (fs * 0.58) + 34));
-      var h = n.shape === 'diamond' ? 68 : n.shape === 'star' ? 76 : n.shape === 'heart' ? 74 : n.shape === 'cloud' ? 64 : 46;
+      var maxChars = Math.max(8, Math.min(28, Math.floor(260 / (fs * 0.58))));
+      var lines = wrapNodeText(label, maxChars);
+      var longest = lines.reduce(function(max, line) { return Math.max(max, line.length); }, 0);
+      var tagText = (n.tags || []).slice(0, 2).join('  ');
+      var w = Math.max(112, Math.min(300, Math.max(longest * (fs * 0.58) + 38, tagText.length * 6 + 34)));
+      var h = (n.shape === 'diamond' ? 68 : n.shape === 'star' ? 76 : n.shape === 'heart' ? 74 : n.shape === 'cloud' ? 64 : 46) + Math.max(0, lines.length - 1) * Math.ceil(fs * 1.25);
       if (n.todos && n.todos.length) h += 10;
-      return { w: w, h: h };
+      if (n.tags && n.tags.length) h += 12;
+      return { w: w, h: h, lines: lines };
     }
     function buildShapeEl(n, w, h) {
       var s = n.shape || 'rounded', hw = w / 2, hh = h / 2;
@@ -863,12 +890,23 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
           shapeEl.setAttribute('filter', 'url(#shadow)');
         }
         g.appendChild(shapeEl);
+        var fs = n.fontSize || 13;
         var titleText = (n.emoji ? n.emoji + ' ' : '') + (n.title || 'Nó');
-        if (titleText.length > 26) titleText = titleText.slice(0, 25) + '…';
-        var txt = createSvgEl('text', { x: 0, y: n.todos && n.todos.length ? -2 : 4, 'text-anchor': 'middle', fill: n.shape === 'underline' ? (data.theme.canvasBg === '#F8FAFC' ? '#0f172a' : '#f8fafc') : (n.textColor || '#FFFFFF'), 'font-size': String(n.fontSize || 13), 'font-weight': n.bold ? '800' : '600', 'font-style': n.italic ? 'italic' : 'normal' });
-        txt.textContent = titleText;
+        var textLines = dim.lines || wrapNodeText(titleText, 20);
+        var lineHeight = Math.ceil(fs * 1.25);
+        var firstY = -((textLines.length - 1) * lineHeight) / 2 + (n.todos && n.todos.length ? -5 : 1);
+        var txt = createSvgEl('text', { x: 0, y: firstY, 'text-anchor': 'middle', fill: n.shape === 'underline' ? (data.theme.canvasBg === '#F8FAFC' ? '#0f172a' : '#f8fafc') : (n.textColor || '#FFFFFF'), 'font-size': String(fs), 'font-weight': n.bold ? '800' : '600', 'font-style': n.italic ? 'italic' : 'normal' });
+        textLines.forEach(function(line, index) {
+          var span = createSvgEl('tspan', { x: 0, dy: index === 0 ? 0 : lineHeight });
+          span.textContent = line;
+          txt.appendChild(span);
+        });
         g.appendChild(txt);
         var badges = [];
+        if (n.marker === 'star') badges.push('★');
+        else if (n.marker === 'important') badges.push('⚑');
+        else if (n.marker === 'warning') badges.push('⚠');
+        else if (n.marker === 'done') badges.push('✓');
         if (n.imageUri) badges.push('🖼️');
         if (n.audioUri) badges.push('🎙');
         if (n.videoUri) badges.push('🎬');
