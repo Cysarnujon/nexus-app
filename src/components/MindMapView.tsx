@@ -372,7 +372,6 @@ export default function MindMapView({
     for (const group of activeDoc.nodeGroups ?? []) {
       if (!group.collapsed) continue;
       const members = activeDoc.nodes.filter((node) => (node as MindMapNode & { groupId?: string }).groupId === group.id);
-      const representative = members[0];
       for (const member of members.slice(1)) {
         groupHidden.add(member.id);
         for (const descendantId of getDescendantNodeIds(activeDoc.nodes, member.id)) groupHidden.add(descendantId);
