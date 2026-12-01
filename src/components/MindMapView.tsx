@@ -788,7 +788,7 @@ export default function MindMapView({
       const parsed = JSON.parse(cleaned) as { title?: unknown; nodes?: unknown };
       if (!Array.isArray(parsed.nodes)) throw new Error('A resposta da IA não contém uma lista de tópicos válida.');
       const rawNodes = parsed.nodes.slice(0, 60) as { key?: unknown; parentKey?: unknown; title?: unknown; emoji?: unknown; notes?: unknown }[];
-      const validItems = rawNodes.filter((item) => item && typeof item.title === 'string' && item.title.trim());
+      const validItems = rawNodes.filter((item): item is { key?: unknown; parentKey?: unknown; title: string; emoji?: unknown; notes?: unknown } => !!item && typeof item.title === 'string' && !!item.title.trim());
       if (validItems.length < 2) throw new Error('A IA retornou poucos tópicos. Tente reformular o tema.');
       const th = MAP_THEMES[activeDoc.theme];
       if (mode === 'new') {
@@ -818,7 +818,10 @@ export default function MindMapView({
         const parent = selectedNode!;
         const idsByKey = new Map<string, string>();
         const additions: MindMapNode[] = [];
-        validItems.forEach((item, index) => {
+        const generatedRoot = validItems[0];
+        const generatedRootKey = typeof generatedRoot.key === 'string' ? generatedRoot.key : 'root';
+        idsByKey.set(generatedRootKey, parent.id);
+        validItems.slice(1).forEach((item, index) => {
           const key = typeof item.key === 'string' && !idsByKey.has(item.key) ? item.key : `expanded-${index}`;
           const parentId = typeof item.parentKey === 'string' ? (idsByKey.get(item.parentKey) ?? parent.id) : parent.id;
           const id = makeId('mm');
