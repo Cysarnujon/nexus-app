@@ -18,6 +18,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -62,6 +64,10 @@ fun YouTubePocketScreen(
   onOpenVideo: (YouTubeVideo) -> Unit,
   onRefresh: () -> Unit,
   onLoadMore: () -> Unit,
+  onOpenChannel: (YouTubeChannel) -> Unit,
+  onRefreshChannel: (YouTubeChannel) -> Unit,
+  onRefreshAllChannels: () -> Unit,
+  onCloseChannel: () -> Unit,
   onConfigure: () -> Unit,
   onCreateGroup: (String) -> Unit,
   onRenameGroup: (String, String) -> Unit,
@@ -77,7 +83,10 @@ fun YouTubePocketScreen(
   var editingGroup by remember { mutableStateOf<YouTubePocketGroup?>(null) }
   var creatingGroup by remember { mutableStateOf(false) }
   var selectedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+  var channelSearch by rememberSaveable { mutableStateOf("") }
+  var sortChannelsByName by rememberSaveable { mutableStateOf(true) }
   val selectedGroup = state.youtubeGroups.firstOrNull { it.id == selectedGroupId }
+  val selectedChannel = state.youtubeChannels.firstOrNull { it.channelId == state.youtubeSelectedChannelId }
   val feedListState = rememberLazyListState()
   val shouldLoadMore by remember {
     derivedStateOf {
@@ -228,24 +237,71 @@ fun YouTubePocketScreen(
         }
       }
 
-      YouTubePocketTab.CHANNELS -> LazyColumn(
-        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        item {
-          Text("Canais inscritos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-          Text(state.youtubeChannels.size.toString() + " canais importados do YouTube", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (state.youtubeChannels.isEmpty()) item { EmptySourceCard("Importe suas inscrições para listar os canais aqui.", "Configurar YouTube Pocket", onConfigure) }
-        items(state.youtubeChannels, key = { it.channelId }) { channel ->
-          Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))) {
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-              Column(Modifier.weight(1f)) {
-                Text(channel.name, fontWeight = FontWeight.SemiBold)
-                Text(channel.channelId, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      YouTubePocketTab.CHANNELS -> {
+        if (selectedChannel != null) {
+          val channelVideos = state.youtubeChannelVideos[selectedChannel.channelId].orEmpty()
+          LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                  Text(selectedChannel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                  Text(selectedChannel.channelId, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = { onRefreshChannel(selectedChannel) }, enabled = state.youtubeChannelLoadingId == null && !state.youtubeChannelsRefreshing) {
+                  if (state.youtubeChannelLoadingId == selectedChannel.channelId) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Refresh, contentDescription = "Atualizar canal")
+                }
               }
-              OutlinedButton(onClick = { addChannel = channel }, enabled = state.youtubeGroups.isNotEmpty()) {
-                Icon(Icons.Default.Add, contentDescription = null); Text("Grupos")
+              TextButton(onClick = onCloseChannel) { Icon(Icons.Default.ArrowBack, contentDescription = null); Text("Voltar aos canais") }
+              Text(channelVideos.size.toString() + " vídeos encontrados na fonte disponível", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            state.youtubeChannelErrors[selectedChannel.channelId]?.let { error -> item { ErrorBannerCard(error, onRetry = { onRefreshChannel(selectedChannel) }) } }
+            if (state.youtubeChannelLoadingId == selectedChannel.channelId && channelVideos.isEmpty()) {
+              item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(modifier = Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)); Text("Carregando vídeos do canal...") } }
+            }
+            if (channelVideos.isEmpty() && state.youtubeChannelLoadingId != selectedChannel.channelId && state.youtubeChannelErrors[selectedChannel.channelId] == null) {
+              item { Text("Nenhum vídeo retornado pelo feed RSS deste canal.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            items(channelVideos, key = { it.videoId }) { video -> YouTubeVideoCard(video = video, onClick = { onOpenVideo(video) }) }
+            state.youtubeChannelUpdatedAt[selectedChannel.channelId]?.let { timestamp ->
+              item { Text("Última atualização: " + java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(timestamp)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+          }
+        } else {
+          val visibleChannels = state.youtubeChannels.filter { it.name.contains(channelSearch, ignoreCase = true) || it.channelId.contains(channelSearch, ignoreCase = true) }
+            .let { list -> if (sortChannelsByName) list.sortedBy { it.name.lowercase() } else list }
+          LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+              Text("Canais inscritos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+              Text(state.youtubeChannels.size.toString() + " canais importados do YouTube", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              OutlinedTextField(value = channelSearch, onValueChange = { channelSearch = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Pesquisar canais") }, leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) })
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { sortChannelsByName = !sortChannelsByName }) { Text(if (sortChannelsByName) "Ordem: nome A–Z" else "Ordem: importação") }
+                Spacer(Modifier.weight(1f))
+                OutlinedButton(onClick = onRefreshAllChannels, enabled = state.youtubeChannels.isNotEmpty() && !state.youtubeChannelsRefreshing && state.youtubeChannelLoadingId == null) {
+                  if (state.youtubeChannelsRefreshing) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Refresh, contentDescription = null)
+                  Spacer(Modifier.width(6.dp)); Text("Atualizar todos")
+                }
+              }
+            }
+            if (state.youtubeChannels.isEmpty()) item { EmptySourceCard("Importe suas inscrições para listar os canais aqui.", "Configurar YouTube Pocket", onConfigure) }
+            else if (visibleChannels.isEmpty()) item { Text("Nenhum canal encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(visibleChannels, key = { it.channelId }) { channel ->
+              val count = state.youtubeChannelVideos[channel.channelId]?.size ?: state.youtubeVideos.count { it.channelName.equals(channel.name, ignoreCase = true) }
+              Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                  Text(channel.name, fontWeight = FontWeight.SemiBold)
+                  Text(channel.channelId, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  Text("$count vídeos encontrados/carregados", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  state.youtubeChannelErrors[channel.channelId]?.let { Text("Falha: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall) }
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onOpenChannel(channel) }) { Text("Abrir canal") }
+                    IconButton(onClick = { onRefreshChannel(channel) }, enabled = state.youtubeChannelLoadingId == null && !state.youtubeChannelsRefreshing) {
+                      if (state.youtubeChannelLoadingId == channel.channelId) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Refresh, contentDescription = "Atualizar canal")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    OutlinedButton(onClick = { addChannel = channel }, enabled = state.youtubeGroups.isNotEmpty()) { Icon(Icons.Default.Add, contentDescription = null); Text("Grupos") }
+                  }
+                }
               }
             }
           }
