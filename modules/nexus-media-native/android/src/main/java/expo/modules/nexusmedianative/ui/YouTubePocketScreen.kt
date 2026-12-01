@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -34,6 +35,8 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +61,7 @@ fun YouTubePocketScreen(
   state: NexusMediaUiState,
   onOpenVideo: (YouTubeVideo) -> Unit,
   onRefresh: () -> Unit,
+  onLoadMore: () -> Unit,
   onConfigure: () -> Unit,
   onCreateGroup: (String) -> Unit,
   onRenameGroup: (String, String) -> Unit,
@@ -74,6 +78,20 @@ fun YouTubePocketScreen(
   var creatingGroup by remember { mutableStateOf(false) }
   var selectedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
   val selectedGroup = state.youtubeGroups.firstOrNull { it.id == selectedGroupId }
+  val feedListState = rememberLazyListState()
+  val shouldLoadMore by remember {
+    derivedStateOf {
+      val layoutInfo = feedListState.layoutInfo
+      val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+      layoutInfo.totalItemsCount > 0 && lastVisibleIndex >= layoutInfo.totalItemsCount - 4
+    }
+  }
+
+  LaunchedEffect(shouldLoadMore, state.youtubeHasMore, state.youtubeLoading, state.youtubeLoadingMore) {
+    if (shouldLoadMore && state.youtubeHasMore && !state.youtubeLoading && !state.youtubeLoadingMore) {
+      onLoadMore()
+    }
+  }
 
   Column(modifier = Modifier.fillMaxSize()) {
     TabRow(selectedTabIndex = YouTubePocketTab.values().indexOfFirst { it.name == selectedTab }.coerceAtLeast(0)) {
@@ -84,6 +102,7 @@ fun YouTubePocketScreen(
 
     when (YouTubePocketTab.values().first { it.name == selectedTab }) {
       YouTubePocketTab.FEED -> LazyColumn(
+        state = feedListState,
         modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
@@ -110,6 +129,42 @@ fun YouTubePocketScreen(
               OutlinedButton(onClick = { addVideo = video }, modifier = Modifier.fillMaxWidth(), enabled = state.youtubeGroups.isNotEmpty()) {
                 Icon(Icons.Default.Add, contentDescription = null); Text("Adicionar aos grupos")
               }
+            }
+          }
+          if (state.youtubeLoading && state.youtubeVideos.isEmpty()) {
+            item {
+              Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Carregando vídeos...")
+              }
+            }
+          }
+          if (state.youtubeLoadingMore) {
+            item {
+              Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Carregando mais vídeos...")
+              }
+            }
+          } else if (state.youtubeHasMore) {
+            item {
+              Text(
+                "Role para carregar mais vídeos",
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          } else if (state.youtubeVideos.isNotEmpty()) {
+            item {
+              Text(
+                "Não há mais canais para consultar neste momento.",
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
             }
           }
         }
