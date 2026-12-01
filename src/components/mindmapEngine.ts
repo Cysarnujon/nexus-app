@@ -5,6 +5,10 @@ export type MapLayoutMode =
   | 'tree_right'
   | 'org_down'
   | 'balanced'
+  | 'timeline'
+  | 'fishbone'
+  | 'spiral'
+  | 'orbit'
   | 'manual';
 
 export type MapThemeKey =
@@ -210,9 +214,13 @@ export const LINE_STYLES: { key: LineStyle; label: string }[] = [
 
 export const LAYOUT_MODES: { key: MapLayoutMode; label: string }[] = [
   { key: 'radial', label: 'Radial 360°' },
+  { key: 'orbit', label: 'Órbita' },
+  { key: 'spiral', label: 'Espiral' },
   { key: 'balanced', label: 'Balanceado' },
   { key: 'tree_right', label: 'Árvore Direita' },
   { key: 'org_down', label: 'Organograma' },
+  { key: 'timeline', label: 'Linha do tempo' },
+  { key: 'fishbone', label: 'Espinha de peixe' },
   { key: 'manual', label: 'Manual Livre' },
 ];
 
@@ -431,6 +439,73 @@ export function computeAutoLayout(
     const leftWeight = leftList.reduce((a, c) => a + getWeight(c.id), 0);
     placeSide(rightList, 1, 1, -((rightWeight * stepY) / 2));
     placeSide(leftList, -1, 1, -((leftWeight * stepY) / 2));
+  }
+
+  } else if (layout === 'timeline' || layout === 'fishbone') {
+    const topChildren = childrenMap.get(root.id) ?? [];
+    const visited = new Set<string>([root.id]);
+    root.x = layout === 'timeline' ? 0 : -240;
+    root.y = 0;
+    const placeBranch = (node: MindMapNode, depth: number, direction: number) => {
+      if (visited.has(node.id)) return;
+      visited.add(node.id);
+      const children = childrenMap.get(node.id) ?? [];
+      children.forEach((child, index) => {
+        if (visited.has(child.id)) return;
+        const nextDirection = layout === 'timeline'
+          ? direction
+          : (index % 2 === 0 ? direction : -direction);
+        if (layout === 'timeline') {
+          child.x = node.x + 230;
+          child.y = node.y + (depth === 0 ? (index % 2 === 0 ? -150 : 150) : direction * 105);
+        } else {
+          child.x = node.x + 190;
+          child.y = node.y + nextDirection * (125 + depth * 35);
+        }
+        placeBranch(child, depth + 1, nextDirection);
+      });
+    };
+    topChildren.forEach((child, index) => {
+      if (layout === 'timeline') {
+        child.x = (index - (topChildren.length - 1) / 2) * 250;
+        child.y = index % 2 === 0 ? -145 : 145;
+        placeBranch(child, 1, index % 2 === 0 ? -1 : 1);
+      } else {
+        child.x = 0;
+        child.y = index % 2 === 0 ? -150 : 150;
+        placeBranch(child, 1, index % 2 === 0 ? -1 : 1);
+      }
+    });
+  } else if (layout === 'spiral' || layout === 'orbit') {
+    const visited = new Set<string>([root.id]);
+    const placePolar = (node: MindMapNode, depth: number, startAngle: number, span: number) => {
+      if (visited.has(node.id)) return;
+      visited.add(node.id);
+      const children = childrenMap.get(node.id) ?? [];
+      if (!children.length) return;
+      const step = span / Math.max(1, children.length);
+      children.forEach((child, index) => {
+        if (visited.has(child.id)) return;
+        const angle = startAngle + step * (index + 0.5);
+        const radius = layout === 'spiral'
+          ? 155 + depth * 115 + index * 18
+          : (depth === 0 ? 255 : 125 + depth * 65);
+        child.x = Math.round(node.x + Math.cos(angle) * radius);
+        child.y = Math.round(node.y + Math.sin(angle) * radius);
+        const childSpan = layout === 'spiral' ? Math.PI * 1.35 : Math.PI * 1.55;
+        placePolar(child, depth + 1, angle - childSpan / 2, childSpan);
+      });
+    };
+    const first = childrenMap.get(root.id) ?? [];
+    const span = (Math.PI * 2) / Math.max(1, first.length);
+    first.forEach((child, index) => {
+      if (visited.has(child.id)) return;
+      const angle = -Math.PI / 2 + span * (index + 0.5);
+      const radius = layout === 'spiral' ? 205 + index * 20 : 255;
+      child.x = Math.round(Math.cos(angle) * radius);
+      child.y = Math.round(Math.sin(angle) * radius);
+      placePolar(child, 1, angle - Math.PI * 0.7, Math.PI * 1.4);
+    });
   }
 
   return nodes;
