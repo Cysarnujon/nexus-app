@@ -160,6 +160,7 @@ export default function MindMapView({
   const [presentationIndex, setPresentationIndex] = useState<number | null>(null);
   const [presentationRootId, setPresentationRootId] = useState<string | null>(null);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
+  const [nodeVisitHistory, setNodeVisitHistory] = useState<Record<string, string[]>>({});
 
   const [searchVisible, setSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -199,6 +200,31 @@ export default function MindMapView({
     () => activeDoc.nodes.find((n) => n.id === primaryNodeId) ?? null,
     [activeDoc.nodes, primaryNodeId]
   );
+
+  useEffect(() => {
+    if (!selectedNode?.id) return;
+    setNodeVisitHistory((current) => {
+      const history = current[activeDoc.id] ?? [];
+      if (history[history.length - 1] === selectedNode.id) return current;
+      return { ...current, [activeDoc.id]: [...history, selectedNode.id].slice(-60) };
+    });
+  }, [activeDoc.id, selectedNode?.id]);
+
+  const goToPreviousTopic = () => {
+    const history = nodeVisitHistory[activeDoc.id] ?? [];
+    if (history.length < 2) return;
+    const previousId = history[history.length - 2];
+    setNodeVisitHistory((current) => ({ ...current, [activeDoc.id]: history.slice(0, -1) }));
+    setSelectedIds([previousId]);
+    setHighlightId(previousId);
+    webViewRef.current?.injectJavaScript('if (window.focusNode) { window.focusNode(' + JSON.stringify(previousId) + '); } true;');
+  };
+
+  const toggleNodeFavorite = (nodeId: string) => {
+    const favorites = activeDoc.nodeFavorites ?? [];
+    const next = favorites.includes(nodeId) ? favorites.filter((id) => id !== nodeId) : [...favorites, nodeId];
+    commitActiveDoc({ ...activeDoc, nodeFavorites: next }, true);
+  };
 
 
   const arrangeSelectedNodes = (mode: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY') => {
@@ -984,6 +1010,9 @@ export default function MindMapView({
               {viewMode === 'map' ? '☰ Outline' : '🕸 Mapa'}
             </Text>
           </TouchableOpacity>
+          <TouchableOpacity onPress={goToPreviousTopic} disabled={(nodeVisitHistory[activeDoc.id] ?? []).length < 2} style={[styles.pillTag, { backgroundColor: theme.surfaceAlt, opacity: (nodeVisitHistory[activeDoc.id] ?? []).length > 1 ? 1 : 0.4 }]}>
+            <Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>↶ Voltar</Text>
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => { if (focusNodeId) { setFocusNodeId(null); } else if (selectedNode) { setFocusNodeId(selectedNode.id); setViewMode('map'); } }} style={[styles.pillTag, { backgroundColor: focusNodeId ? '#0D9488' : theme.surfaceAlt }] }>
             <Text style={{ color: focusNodeId ? '#FFF' : theme.text, fontSize: 11, fontWeight: '700' }}>{focusNodeId ? '✕ Foco' : '◎ Foco'}</Text>
           </TouchableOpacity>
@@ -1143,6 +1172,16 @@ export default function MindMapView({
               </Text>
             </TouchableOpacity>
           </ScrollView>
+            {(activeDoc.nodeFavorites ?? []).length > 0 && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 }}>
+                <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '800' }}>★</Text>
+                {(activeDoc.nodeFavorites ?? []).map((id) => {
+                  const node = activeDoc.nodes.find((item) => item.id === id);
+                  if (!node) return null;
+                  return <TouchableOpacity key={id} onPress={() => { setSelectedIds([id]); setHighlightId(id); webViewRef.current?.injectJavaScript('if (window.focusNode) { window.focusNode(' + JSON.stringify(id) + '); } true;'); }} style={[styles.subChip, { backgroundColor: theme.surfaceAlt }]}><Text numberOfLines={1} style={{ color: theme.text, fontSize: 10 }}>★ {node.title}</Text></TouchableOpacity>;
+                })}
+              </View>
+            )}
         </View>
       )}
 
@@ -1313,6 +1352,14 @@ export default function MindMapView({
               >
                 <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
                   + Irmão
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => toggleNodeFavorite(selectedNode.id)}
+                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
+              >
+                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
+                  {(activeDoc.nodeFavorites ?? []).includes(selectedNode.id) ? '★ Favorito' : '☆ Favoritar'}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity

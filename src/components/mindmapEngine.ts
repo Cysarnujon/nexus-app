@@ -98,6 +98,7 @@ export interface MindMapDoc {
   nodes: MindMapNode[];
   connections?: MindMapConnection[];
   nodeGroups?: MindMapNodeGroup[];
+  nodeFavorites?: string[];
   updatedAt: number;
 }
 
