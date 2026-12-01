@@ -6,6 +6,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   BackHandler,
   Modal,
   Platform,
@@ -170,6 +171,15 @@ function getDescendantIds(allNodes: NexusNode[], rootId: string): string[] {
 
 function NexusAppContent() {
   const { user, signOut } = useAuth();
+  const profileName =
+    (typeof user?.user_metadata?.full_name === 'string' && user.user_metadata.full_name) ||
+    (typeof user?.user_metadata?.name === 'string' && user.user_metadata.name) ||
+    user?.email?.split('@')[0] ||
+    'Usuário';
+  const profileAvatar =
+    (typeof user?.user_metadata?.avatar_url === 'string' && user.user_metadata.avatar_url) ||
+    (typeof user?.user_metadata?.picture === 'string' && user.user_metadata.picture) ||
+    '';
   const [nodes, setNodes] = useState<NexusNode[]>([]);
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [courseModules, setCourseModules] = useState<CourseModuleItem[]>([]);
@@ -2073,10 +2083,22 @@ return <View key={item.id} style={{marginBottom:8,borderRadius:13,borderWidth:1,
 </TouchableOpacity>
 {open&&<View style={{padding:12,backgroundColor:theme.surface}}>
 {item.id==='account'&&<>
-<Text style={{color:theme.text,fontSize:12,fontWeight:'700'}}>Conta conectada</Text>
-<Text style={{color:theme.textDim,fontSize:11,marginTop:5,marginBottom:12}}>{user?.email || 'Conta Google autenticada'}</Text>
-<TouchableOpacity onPress={async()=>{try{await signOut();}catch(error){Alert.alert('Erro ao sair da conta',String(error));}}} style={{padding:12,borderRadius:10,backgroundColor:theme.surfaceAlt,borderWidth:1,borderColor:theme.border}}><Text style={{color:'#DC2626',fontSize:12,fontWeight:'800'}}>Sair da conta</Text></TouchableOpacity>
-</>}
+ <View style={{flexDirection:'row',alignItems:'center',gap:12,marginBottom:14}}>
+   {profileAvatar ? (
+     <Image source={{uri:profileAvatar}} style={{width:58,height:58,borderRadius:29,backgroundColor:theme.surfaceAlt}} />
+   ) : (
+     <View style={{width:58,height:58,borderRadius:29,backgroundColor:theme.surfaceAlt,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:theme.border}}>
+       <Text style={{fontSize:25,color:theme.text}}>👤</Text>
+     </View>
+   )}
+   <View style={{flex:1}}>
+     <Text style={{color:theme.text,fontSize:14,fontWeight:'800'}} numberOfLines={2}>{profileName}</Text>
+     <Text style={{color:theme.textDim,fontSize:11,marginTop:4}} numberOfLines={2}>{user?.email || 'E-mail não disponível'}</Text>
+     <Text style={{color:theme.textDim,fontSize:10,marginTop:4}}>Conta Google conectada</Text>
+   </View>
+ </View>
+ <TouchableOpacity onPress={async()=>{try{await signOut();}catch(error){Alert.alert('Erro ao sair da conta',String(error));}}} style={{padding:12,borderRadius:10,backgroundColor:theme.surfaceAlt,borderWidth:1,borderColor:theme.border}}><Text style={{color:'#DC2626',fontSize:12,fontWeight:'800'}}>Sair da conta</Text></TouchableOpacity>
+ </>}
 {item.id==='appearance'&&<>
 
 <Text style={{color:theme.text,fontSize:12,fontWeight:'700',marginBottom:8}}>Tamanho do texto do editor</Text><View style={{flexDirection:'row',gap:6}}>{(['small','normal','large'] as const).map(size=><TouchableOpacity key={size} onPress={()=>handlePrefsChange({...editorPrefs,fontSize:size})} style={{flex:1,padding:9,borderRadius:9,alignItems:'center',backgroundColor:editorPrefs.fontSize===size?theme.accent:theme.surfaceAlt}}><Text style={{color:editorPrefs.fontSize===size?'#FFFFFF':theme.text,fontSize:11,fontWeight:'700'}}>{size==='small'?'Pequeno':size==='normal'?'Normal':'Grande'}</Text></TouchableOpacity>)}</View>
