@@ -76,6 +76,7 @@ fun YouTubePocketScreen(
   onAddChannelToGroup: (String, YouTubeChannel) -> Unit,
   onRemoveVideoFromGroup: (String, String) -> Unit,
   onRemoveChannelFromGroup: (String, String) -> Unit,
+  onRefreshGroup: (String) -> Unit,
 ) {
   var selectedTab by rememberSaveable { mutableStateOf(YouTubePocketTab.FEED.name) }
   var addVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
@@ -85,6 +86,7 @@ fun YouTubePocketScreen(
   var selectedGroupId by rememberSaveable { mutableStateOf<String?>(null) }
   var channelSearch by rememberSaveable { mutableStateOf("") }
   var sortChannelsByName by rememberSaveable { mutableStateOf(true) }
+  var groupSearch by rememberSaveable { mutableStateOf("") }
   val selectedGroup = state.youtubeGroups.firstOrNull { it.id == selectedGroupId }
   val selectedChannel = state.youtubeChannels.firstOrNull { it.channelId == state.youtubeSelectedChannelId }
   val feedListState = rememberLazyListState()
@@ -193,13 +195,27 @@ fun YouTubePocketScreen(
           }
         }
         if (selectedGroup == null) {
+          item {
+            OutlinedTextField(
+              value = groupSearch,
+              onValueChange = { groupSearch = it },
+              modifier = Modifier.fillMaxWidth(),
+              singleLine = true,
+              label = { Text("Pesquisar grupos") },
+              leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            )
+          }
+          val visibleGroups = state.youtubeGroups.filter { it.name.contains(groupSearch, ignoreCase = true) }
           if (state.youtubeGroups.isEmpty()) item { EmptySourceCard("Você ainda não criou grupos.", "Criar primeiro grupo", { creatingGroup = true }) }
-          items(state.youtubeGroups, key = { it.id }) { group ->
+          else if (visibleGroups.isEmpty()) item { Text("Nenhum grupo encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+          items(visibleGroups, key = { it.id }) { group ->
+            val channelVideos = group.channelIds.flatMap { state.youtubeChannelVideos[it].orEmpty() }
+            val totalVideos = (group.videos + channelVideos).distinctBy { it.videoId }.size
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))) {
               Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                   Text(group.name, fontWeight = FontWeight.SemiBold)
-                  Text(group.videos.size.toString() + " vídeos • " + group.channelIds.size + " canais", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  Text("$totalVideos vídeos • ${group.channelIds.size} canais", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                   TextButton(onClick = { selectedGroupId = group.id }) { Text("Abrir grupo") }
                 }
                 IconButton(onClick = { editingGroup = group }) { Icon(Icons.Default.Edit, contentDescription = "Renomear grupo") }
@@ -208,25 +224,46 @@ fun YouTubePocketScreen(
             }
           }
         } else {
+          val groupChannels = state.youtubeChannels.filter { it.channelId in selectedGroup.channelIds }
+          val channelVideos = selectedGroup.channelIds.flatMap { state.youtubeChannelVideos[it].orEmpty() }
+          val groupVideos = (selectedGroup.videos + channelVideos)
+            .distinctBy { it.videoId }
+            .sortedByDescending { it.publishedAt }
           item {
             Row(verticalAlignment = Alignment.CenterVertically) {
               TextButton(onClick = { selectedGroupId = null }) { Text("← Todos os grupos") }
               Text(selectedGroup.name, fontWeight = FontWeight.Bold)
               Spacer(Modifier.weight(1f))
+              IconButton(
+                onClick = { onRefreshGroup(selectedGroup.id) },
+                enabled = selectedGroup.id !in state.youtubeGroupRefreshingIds && !state.youtubeChannelsRefreshing && state.youtubeChannelLoadingId == null,
+              ) {
+                if (selectedGroup.id in state.youtubeGroupRefreshingIds) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Default.Refresh, contentDescription = "Atualizar grupo")
+              }
               IconButton(onClick = { editingGroup = selectedGroup }) { Icon(Icons.Default.Edit, contentDescription = "Renomear grupo") }
               IconButton(onClick = { onDeleteGroup(selectedGroup.id); selectedGroupId = null }) { Icon(Icons.Default.Delete, contentDescription = "Excluir grupo") }
             }
           }
+          state.youtubeGroupErrors[selectedGroup.id]?.let { error -> item { ErrorBannerCard(error, onRetry = { onRefreshGroup(selectedGroup.id) }) } }
+          item {
+            Text(
+              "${groupVideos.size} vídeos • ${groupChannels.size} canais associados",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
           item { Text("Vídeos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-          if (selectedGroup.videos.isEmpty()) item { Text("Nenhum vídeo neste grupo.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-          items(selectedGroup.videos, key = { it.videoId }) { video ->
+          if (groupVideos.isEmpty()) item { Text("Nenhum vídeo neste grupo. Atualize os canais associados ou adicione vídeos manualmente.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+          items(groupVideos, key = { it.videoId }) { video ->
             Row(verticalAlignment = Alignment.CenterVertically) {
               Column(Modifier.weight(1f)) { YouTubeVideoCard(video = video, onClick = { onOpenVideo(video) }) }
-              IconButton(onClick = { onRemoveVideoFromGroup(selectedGroup.id, video.videoId) }) { Icon(Icons.Default.Delete, contentDescription = "Remover vídeo do grupo") }
+              if (selectedGroup.videos.any { it.videoId == video.videoId } && channelVideos.none { it.videoId == video.videoId }) {
+                IconButton(onClick = { onRemoveVideoFromGroup(selectedGroup.id, video.videoId) }) { Icon(Icons.Default.Delete, contentDescription = "Remover vídeo do grupo") }
+              }
             }
           }
           item { Text("Canais", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-          val groupChannels = state.youtubeChannels.filter { it.channelId in selectedGroup.channelIds }
           if (groupChannels.isEmpty()) item { Text("Nenhum canal neste grupo.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
           items(groupChannels, key = { it.channelId }) { channel ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
