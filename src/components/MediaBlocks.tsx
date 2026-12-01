@@ -203,7 +203,7 @@ function AudioPlayerBox({
   );
 }
 
-export default function MediaBlockView({
+function MediaBlockView({
   block,
   isPreviewMode,
   isFocused,
@@ -812,3 +812,12 @@ const styles = StyleSheet.create({
     height: '80%',
   },
 });
+
+function areMediaBlockPropsEqual(previous: MediaBlockProps, next: MediaBlockProps): boolean {
+  return previous.block === next.block &&
+    previous.isPreviewMode === next.isPreviewMode &&
+    previous.isFocused === next.isFocused &&
+    previous.theme === next.theme;
+}
+
+export default React.memo(MediaBlockView, areMediaBlockPropsEqual);
