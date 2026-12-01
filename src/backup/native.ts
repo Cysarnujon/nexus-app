@@ -5,6 +5,7 @@ export interface NexusMediaBackupNative {
   importMediaPreferences(rawJson: string): Promise<boolean>;
   createEncryptedBackup(payloadJson: string, password: string): Promise<string>;
   createAutomaticBackup(payloadJson: string): Promise<string>;
+  restoreAutomaticBackup(uri: string): Promise<{ payloadJson: string; extractedPath: string }>;
   restoreEncryptedBackup(uri: string, password: string): Promise<{
     payloadJson: string;
     extractedPath: string;

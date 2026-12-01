@@ -1535,6 +1535,7 @@ function NexusAppContent() {
                               const count = await restoreNexusBackup(selected.uri, backupPassword);
                               setNodes(getAllNodes());
                               reloadCoursesState();
+                              setEditorRefreshKey((key) => key + 1);
                               setBackupModalVisible(false);
                               setBackupPassword('');
                               Alert.alert('Backup restaurado', count + ' nota(s) recuperada(s).');

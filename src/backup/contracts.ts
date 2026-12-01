@@ -3,6 +3,7 @@ export interface BackupModuleAdapter {
   id: string;
   /** Increment when the module's exported data contract changes. */
   version: number;
+  required?: boolean;
   exportData(): unknown | Promise<unknown>;
   validateData(data: unknown, version: number): boolean | Promise<boolean>;
   migrateData?(data: unknown, fromVersion: number): unknown | Promise<unknown>;

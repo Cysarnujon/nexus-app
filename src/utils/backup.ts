@@ -67,83 +67,67 @@ export async function shareNexusBackup(uri: string): Promise<void> {
   });
 }
 
-export async function restoreNexusBackup(uri: string, password: string): Promise<number> {
-  const cleanPassword = password.trim();
-  if (cleanPassword.length < 8) {
-    throw new Error('Informe a senha do backup (mínimo de 8 caracteres).');
-  }
-
-  const prepared = await nexusBackupNative.restoreEncryptedBackup(uri, cleanPassword);
+async function parseAndValidatePayload(payloadJson: string): Promise<{
+  restorePlan: Array<{ adapter: BackupModuleAdapter; data: unknown; version: number }>;
+}> {
   let payload: NexusBackupPayload;
-  try {
-    payload = JSON.parse(prepared.payloadJson) as NexusBackupPayload;
-  } catch {
-    throw new Error('O conteúdo descriptografado do backup não é válido.');
-  }
-
-  if (
-    !payload ||
-    payload.format !== 'nexus-backup' ||
-    payload.schemaVersion !== 1 ||
-    !payload.modules ||
-    typeof payload.modules !== 'object' ||
-    Array.isArray(payload.modules)
-  ) {
-    throw new Error('Formato ou versão do backup não reconhecido.');
-  }
-
+  try { payload = JSON.parse(payloadJson) as NexusBackupPayload; }
+  catch { throw new Error('O conteúdo descriptografado do backup não é válido.'); }
+  if (!payload || payload.format !== 'nexus-backup' || payload.schemaVersion !== 1 ||
+    !payload.modules || typeof payload.modules !== 'object' || Array.isArray(payload.modules)) throw new Error('Formato ou versão do backup não reconhecido.');
   const adapters = getBackupModules();
   const adapterById = new Map(adapters.map((adapter) => [adapter.id, adapter]));
-  const savedIds = Object.keys(payload.modules);
-  const unknownIds = savedIds.filter((id) => !adapterById.has(id));
-  if (unknownIds.length) {
-    throw new Error('Este backup contém módulos ainda não disponíveis nesta versão: ' + unknownIds.join(', '));
-  }
-
-  const restorePlan: Array<{
-    adapter: BackupModuleAdapter;
-    saved: { version: number; data: unknown };
-  }> = [];
+  const unknown = Object.keys(payload.modules).filter((id) => !adapterById.has(id));
+  if (unknown.length) throw new Error('Módulos ainda não disponíveis: ' + unknown.join(', '));
+  const missing = adapters.filter((adapter) => adapter.required && !payload.modules[adapter.id]);
+  if (missing.length) throw new Error('Backup incompleto. Módulos obrigatórios ausentes: ' + missing.map((item) => item.id).join(', '));
+  const restorePlan: Array<{ adapter: BackupModuleAdapter; data: unknown; version: number }> = [];
   for (const adapter of adapters) {
     const saved = payload.modules[adapter.id];
     if (!saved) continue;
-    if (!Number.isInteger(saved.version) || saved.version < 1 || saved.version > adapter.version) {
-      throw new Error('Versão incompatível do módulo ' + adapter.id + '.');
-    }
-    let moduleData = saved.data;
+    if (!Number.isInteger(saved.version) || saved.version < 1 || saved.version > adapter.version) throw new Error('Versão incompatível do módulo ' + adapter.id + '.');
+    let data = saved.data;
     if (saved.version < adapter.version) {
-      if (!adapter.migrateData) {
-        throw new Error('O módulo ' + adapter.id + ' ainda não possui migração para esta versão de backup.');
-      }
-      moduleData = await adapter.migrateData(saved.data, saved.version);
+      if (!adapter.migrateData) throw new Error('O módulo ' + adapter.id + ' ainda não possui migração.');
+      data = await adapter.migrateData(saved.data, saved.version);
     }
-    if (!(await adapter.validateData(moduleData, adapter.version))) {
-      throw new Error('Os dados do módulo ' + adapter.id + ' não passaram na validação.');
-    }
-    restorePlan.push({ adapter, saved: { version: adapter.version, data: moduleData } });
+    if (!(await adapter.validateData(data, adapter.version))) throw new Error('Os dados do módulo ' + adapter.id + ' não passaram na validação.');
+    restorePlan.push({ adapter, data, version: adapter.version });
   }
+  return { restorePlan };
+}
 
-  if (!restorePlan.some((item) => item.adapter.id === 'nexus.sqlite')) {
-    throw new Error('O backup não contém o banco de dados principal do Nexus.');
+async function applyRestorePlan(extractedPath: string, plan: Array<{ adapter: BackupModuleAdapter; data: unknown; version: number }>): Promise<number> {
+  await nexusBackupNative.applyRestoredBackup(extractedPath);
+  const ordered = [...plan].sort((a, b) => a.adapter.id === 'nexus.sqlite' ? -1 : b.adapter.id === 'nexus.sqlite' ? 1 : a.adapter.id.localeCompare(b.adapter.id));
+  let count = 0;
+  for (const item of ordered) {
+    const result = await item.adapter.importData(item.data, item.version);
+    if (typeof result === 'number') count = result;
   }
+  return count;
+}
 
-  // Keep an encrypted, device-protected safety copy before replacing current data.
+async function rollbackFromAutomaticBackup(uri: string): Promise<void> {
+  const prepared = await nexusBackupNative.restoreAutomaticBackup(uri);
+  const { restorePlan } = await parseAndValidatePayload(prepared.payloadJson);
+  await applyRestorePlan(prepared.extractedPath, restorePlan);
+}
+
+export async function restoreNexusBackup(uri: string, password: string): Promise<number> {
+  const cleanPassword = password.trim();
+  if (cleanPassword.length < 8) throw new Error('Informe a senha do backup (mínimo de 8 caracteres).');
+  const prepared = await nexusBackupNative.restoreEncryptedBackup(uri, cleanPassword);
+  const { restorePlan } = await parseAndValidatePayload(prepared.payloadJson);
   const safetyPayload = await collectBackupPayload();
-  await nexusBackupNative.createAutomaticBackup(JSON.stringify(safetyPayload));
-
-  // The archive has already been authenticated and all module payloads validated.
-  // Files are restored first; SQLite changes remain transactional per database adapter.
-  await nexusBackupNative.applyRestoredBackup(prepared.extractedPath);
-
-  let restoredCount = 0;
-  restorePlan.sort((a, b) => {
-    if (a.adapter.id === 'nexus.sqlite') return -1;
-    if (b.adapter.id === 'nexus.sqlite') return 1;
-    return a.adapter.id.localeCompare(b.adapter.id);
-  });
-  for (const item of restorePlan) {
-    const result = await item.adapter.importData(item.saved.data, item.saved.version);
-    if (typeof result === 'number') restoredCount = result;
+  const safetyUri = await nexusBackupNative.createAutomaticBackup(JSON.stringify(safetyPayload));
+  try {
+    return await applyRestorePlan(prepared.extractedPath, restorePlan);
+  } catch (restoreError) {
+    try { await rollbackFromAutomaticBackup(safetyUri); }
+    catch (rollbackError) {
+      throw new Error('A restauração falhou e a recuperação automática também falhou. Preserve o arquivo .nxb. Erro original: ' + String(restoreError) + ' | Erro na recuperação: ' + String(rollbackError));
+    }
+    throw new Error('A restauração foi cancelada. Os dados anteriores foram recuperados: ' + String(restoreError));
   }
-  return restoredCount;
 }

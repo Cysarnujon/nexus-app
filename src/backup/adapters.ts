@@ -37,6 +37,7 @@ function toLocalUris(value: unknown): unknown {
 registerBackupModule({
   id: 'nexus.sqlite',
   version: 1,
+  required: true,
   exportData: () => toPortableUris(exportDatabaseSnapshot()),
   validateData: (data) => validateDatabaseSnapshot(data),
   importData: (data) => restoreDatabaseSnapshot(toLocalUris(data)),
@@ -45,6 +46,7 @@ registerBackupModule({
 registerBackupModule({
   id: 'nexus.media.native.preferences',
   version: 1,
+  required: true,
   exportData: () => nexusBackupNative.exportMediaPreferences(),
   validateData: (data) => {
     if (typeof data !== 'string') return false;
@@ -65,6 +67,7 @@ registerBackupModule({
 registerBackupModule({
   id: 'nexus.async-storage',
   version: 1,
+  required: true,
   exportData: async () => {
     const keys = await AsyncStorage.getAllKeys();
     const entries = await AsyncStorage.multiGet(keys);
@@ -81,30 +84,54 @@ registerBackupModule({
   importData: async (data) => {
     if (!Array.isArray(data)) throw new Error('Dados de armazenamento local inválidos.');
     const entries = data as Array<{ key: string; value: string | null }>;
-    const existingKeys = await AsyncStorage.getAllKeys();
-    if (existingKeys.length) await AsyncStorage.multiRemove(existingKeys);
-    const values = entries
-      .filter((entry) => typeof entry.key === 'string' && typeof entry.value === 'string')
+    const seen = new Set<string>();
+    for (const entry of entries) {
+      if (!entry || typeof entry.key !== 'string' || !entry.key || seen.has(entry.key) ||
+        (entry.value !== null && typeof entry.value !== 'string')) throw new Error('Backup AsyncStorage contém chaves inválidas ou duplicadas.');
+      seen.add(entry.key);
+    }
+    const values = entries.filter((entry) => typeof entry.value === 'string')
       .map((entry) => [entry.key, entry.value as string] as [string, string]);
-    if (values.length) await AsyncStorage.multiSet(values);
-
     const authEntry = values.find(([key]) => key.endsWith('-auth-token'));
-    if (authEntry?.[1]) {
-      const savedSession = JSON.parse(authEntry[1]) as {
-        access_token?: string;
-        refresh_token?: string;
-      };
-      if (savedSession.access_token && savedSession.refresh_token) {
-        const { error } = await supabase.auth.setSession({
-          access_token: savedSession.access_token,
-          refresh_token: savedSession.refresh_token,
-        });
+    let savedSession: { access_token: string; refresh_token: string } | null = null;
+    if (authEntry) {
+      let parsed: unknown;
+      try { parsed = JSON.parse(authEntry[1]); } catch { throw new Error('Sessão salva no backup não contém JSON válido.'); }
+      if (!parsed || typeof parsed !== 'object') throw new Error('Sessão salva no backup inválida.');
+      const candidate = parsed as Record<string, unknown>;
+      if (typeof candidate.access_token !== 'string' || !candidate.access_token ||
+        typeof candidate.refresh_token !== 'string' || !candidate.refresh_token) throw new Error('Sessão salva no backup não possui tokens válidos.');
+      savedSession = { access_token: candidate.access_token, refresh_token: candidate.refresh_token };
+    }
+    const previousKeys = await AsyncStorage.getAllKeys();
+    const previousEntries = await AsyncStorage.multiGet(previousKeys);
+    const previousAuth = previousEntries.find(([key, value]) => key.endsWith('-auth-token') && value);
+    let previousSession: { access_token: string; refresh_token: string } | null = null;
+    if (previousAuth?.[1]) {
+      try {
+        const parsed = JSON.parse(previousAuth[1]) as Record<string, unknown>;
+        if (typeof parsed.access_token === 'string' && typeof parsed.refresh_token === 'string') previousSession = { access_token: parsed.access_token, refresh_token: parsed.refresh_token };
+      } catch { /* Preserve malformed stored value verbatim on rollback. */ }
+    }
+    try {
+      if (savedSession) {
+        const { error } = await supabase.auth.setSession(savedSession);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.auth.signOut();
         if (error) throw error;
       }
-    } else {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
+      if (previousKeys.length) await AsyncStorage.multiRemove(previousKeys);
+      if (values.length) await AsyncStorage.multiSet(values);
+      return values.length;
+    } catch (error) {
+      const currentKeys = await AsyncStorage.getAllKeys();
+      if (currentKeys.length) await AsyncStorage.multiRemove(currentKeys);
+      const previousValues = previousEntries.filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+      if (previousValues.length) await AsyncStorage.multiSet(previousValues);
+      if (previousSession) await supabase.auth.setSession(previousSession);
+      else await supabase.auth.signOut();
+      throw error;
     }
-    return values.length;
-  },
+  }
 });

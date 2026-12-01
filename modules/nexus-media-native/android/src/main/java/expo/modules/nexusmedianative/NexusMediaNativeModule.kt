@@ -83,7 +83,13 @@ class NexusMediaNativeModule : Module() {
     AsyncFunction("restoreEncryptedBackup") { backupUri: String, password: String ->
       val context = appContext.reactContext?.applicationContext
         ?: throw IllegalStateException("Contexto Android indisponível.")
-      restoreBackupArchive(context, backupUri, password)
+      restoreBackupArchive(context, backupUri, password, allowDeviceKey = false)
+    }
+
+    AsyncFunction("restoreAutomaticBackup") { backupUri: String ->
+      val context = appContext.reactContext?.applicationContext
+        ?: throw IllegalStateException("Contexto Android indisponível.")
+      restoreBackupArchive(context, backupUri, password = null, allowDeviceKey = true)
     }
 
     AsyncFunction("applyRestoredBackup") { extractedPath: String ->
@@ -219,110 +225,105 @@ private fun getDeviceBackupKey(): SecretKey {
 private fun restoreBackupArchive(
   context: Context,
   backupUri: String,
-  password: String,
+  password: String?,
+  allowDeviceKey: Boolean,
 ): Map<String, String> {
-  if (password.length < 8) {
+  if (!allowDeviceKey && (password == null || password.length < 8)) {
     throw IllegalArgumentException("Informe a senha usada para criar o backup.")
   }
   val uri = Uri.parse(backupUri)
   val source = if (uri.scheme == "file") File(uri.path ?: "") else File(backupUri)
   if (!source.isFile) throw IllegalArgumentException("Arquivo de backup não encontrado.")
-
   val extractionDirectory = File(context.cacheDir, "nexus-restore-" + System.currentTimeMillis())
   val extractedFiles = File(extractionDirectory, "files")
+  val decryptedZip = File(extractionDirectory, "authenticated.zip")
   if (!extractedFiles.mkdirs()) throw IllegalStateException("Não foi possível preparar a restauração.")
-
   try {
-    var payloadJson: String? = null
-    var entryCount = 0
-    var totalBytes = 0L
-
     DataInputStream(BufferedInputStream(FileInputStream(source))).use { input ->
       val magic = ByteArray(BACKUP_MAGIC.size)
       input.readFully(magic)
-      if (!magic.contentEquals(BACKUP_MAGIC)) {
-        throw IllegalArgumentException("Este não é um arquivo de backup Nexus válido.")
-      }
+      if (!magic.contentEquals(BACKUP_MAGIC)) throw IllegalArgumentException("Este não é um arquivo de backup Nexus válido.")
       val mode = input.readUnsignedByte()
-      if (mode != 0) {
-        throw IllegalArgumentException("Este backup automático pertence a outro dispositivo e não pode ser importado.")
-      }
-      val salt = ByteArray(16)
-      val iv = ByteArray(12)
-      input.readFully(salt)
-      input.readFully(iv)
+      if (mode !in 0..1 || (mode == 1) != allowDeviceKey) throw IllegalArgumentException("Tipo de backup incompatível com o método de restauração.")
+      val salt = ByteArray(16); val iv = ByteArray(12)
+      input.readFully(salt); input.readFully(iv)
+      val key = if (mode == 1) getDeviceBackupKey() else derivePasswordKey(password!!, salt)
       val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-      cipher.init(Cipher.DECRYPT_MODE, derivePasswordKey(password, salt), GCMParameterSpec(128, iv))
-
-      ZipInputStream(BufferedInputStream(CipherInputStream(input, cipher))).use { zip ->
-        while (true) {
-          val entry = zip.nextEntry ?: break
-          entryCount += 1
-          if (entryCount > MAX_BACKUP_ENTRIES) throw IllegalArgumentException("Backup contém arquivos demais.")
-          val normalized = entry.name.replace('\\', '/')
-          val segments = normalized.split('/')
-          if (normalized.startsWith("/") || segments.any { it == ".." || it.isBlank() }) {
-            throw IllegalArgumentException("O backup contém um caminho de arquivo inválido.")
+      cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+      // Consume to EOF: CipherInputStream verifies the GCM tag before ZIP parsing.
+      CipherInputStream(input, cipher).use { encrypted ->
+        FileOutputStream(decryptedZip).use { output ->
+          val buffer = ByteArray(64 * 1024); var total = 0L
+          while (true) {
+            val read = encrypted.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > MAX_BACKUP_BYTES) throw IllegalArgumentException("Backup excede o limite de tamanho.")
+            output.write(buffer, 0, read)
           }
-
-          if (entry.isDirectory) {
-            if (normalized.startsWith("files/")) {
-              val directory = File(extractedFiles, normalized.removePrefix("files/")).canonicalFile
-              if (!directory.path.startsWith(extractedFiles.canonicalPath + File.separator)) {
-                throw IllegalArgumentException("Caminho inválido no backup.")
-              }
-              directory.mkdirs()
-            }
-          } else if (normalized == "nexus_payload.json") {
-            val buffer = ByteArrayOutputStream()
-            val chunk = ByteArray(8192)
-            while (true) {
-              val read = zip.read(chunk)
-              if (read < 0) break
-              totalBytes += read
-              if (totalBytes > MAX_BACKUP_BYTES) throw IllegalArgumentException("Backup excede o limite de tamanho.")
-              buffer.write(chunk, 0, read)
-            }
-            payloadJson = buffer.toString("UTF-8")
-          } else if (normalized.startsWith("files/")) {
-            val relative = normalized.removePrefix("files/")
-            if (relative.isBlank() || relative.split('/').any { it == ".." }) {
-              throw IllegalArgumentException("Caminho de arquivo inválido no backup.")
-            }
-            val destination = File(extractedFiles, relative).canonicalFile
-            if (!destination.path.startsWith(extractedFiles.canonicalPath + File.separator)) {
-              throw IllegalArgumentException("Caminho de arquivo inválido no backup.")
-            }
-            destination.parentFile?.mkdirs()
-            FileOutputStream(destination).use { output ->
-              val chunk = ByteArray(8192)
-              while (true) {
-                val read = zip.read(chunk)
-                if (read < 0) break
-                totalBytes += read
-                if (totalBytes > MAX_BACKUP_BYTES) throw IllegalArgumentException("Backup excede o limite de tamanho.")
-                output.write(chunk, 0, read)
-              }
-            }
-          } else {
-            throw IllegalArgumentException("O backup contém um componente desconhecido.")
-          }
-          zip.closeEntry()
+          output.fd.sync()
         }
       }
     }
-
+    var payloadJson: String? = null; var entryCount = 0; var totalBytes = 0L
+    val seenEntries = HashSet<String>()
+    ZipInputStream(BufferedInputStream(FileInputStream(decryptedZip))).use { zip ->
+      while (true) {
+        val entry = zip.nextEntry ?: break
+        entryCount++
+        if (entryCount > MAX_BACKUP_ENTRIES) throw IllegalArgumentException("Backup contém arquivos demais.")
+        val normalized = entry.name.replace('\\', '/')
+        val segments = normalized.split('/')
+        if (normalized.startsWith("/") || segments.any { it == ".." || it.isBlank() } || !seenEntries.add(normalized)) {
+          throw IllegalArgumentException("Caminho inválido ou duplicado no backup.")
+        }
+        if (entry.isDirectory) {
+          if (normalized.startsWith("files/")) {
+            val dir = File(extractedFiles, normalized.removePrefix("files/")).canonicalFile
+            if (!dir.path.startsWith(extractedFiles.canonicalPath + File.separator)) throw IllegalArgumentException("Caminho inválido no backup.")
+            dir.mkdirs()
+          }
+        } else if (normalized == "nexus_payload.json") {
+          if (payloadJson != null) throw IllegalArgumentException("Manifesto duplicado no backup.")
+          val buffer = ByteArrayOutputStream(); val chunk = ByteArray(8192)
+          while (true) {
+            val read = zip.read(chunk); if (read < 0) break
+            totalBytes += read
+            if (totalBytes > MAX_BACKUP_BYTES) throw IllegalArgumentException("Backup excede o limite de tamanho.")
+            buffer.write(chunk, 0, read)
+          }
+          payloadJson = buffer.toString("UTF-8")
+        } else if (normalized.startsWith("files/")) {
+          val relative = normalized.removePrefix("files/")
+          if (relative.isBlank()) throw IllegalArgumentException("Caminho de arquivo inválido no backup.")
+          val dest = File(extractedFiles, relative).canonicalFile
+          if (!dest.path.startsWith(extractedFiles.canonicalPath + File.separator)) throw IllegalArgumentException("Caminho inválido no backup.")
+          dest.parentFile?.mkdirs()
+          FileOutputStream(dest).use { output ->
+            val chunk = ByteArray(8192)
+            while (true) {
+              val read = zip.read(chunk); if (read < 0) break
+              totalBytes += read
+              if (totalBytes > MAX_BACKUP_BYTES) throw IllegalArgumentException("Backup excede o limite de tamanho.")
+              output.write(chunk, 0, read)
+            }
+            output.fd.sync()
+          }
+        } else throw IllegalArgumentException("Componente desconhecido no backup.")
+        zip.closeEntry()
+      }
+    }
     val manifest = payloadJson ?: throw IllegalArgumentException("Manifesto não encontrado no backup.")
     val parsed = org.json.JSONObject(manifest)
-    if (parsed.optString("format") != "nexus-backup" || parsed.optInt("schemaVersion") != 1) {
+    if (parsed.optString("format") != "nexus-backup" || parsed.optInt("schemaVersion") != 1 || parsed.optJSONObject("modules") == null) {
       throw IllegalArgumentException("Versão ou formato de backup não suportado.")
     }
     return mapOf("payloadJson" to manifest, "extractedPath" to extractedFiles.absolutePath)
   } catch (error: Exception) {
     extractionDirectory.deleteRecursively()
     if (error is IllegalArgumentException) throw error
-    throw IllegalArgumentException("Não foi possível abrir o backup. Verifique a senha e a integridade do arquivo.", error)
-  }
+    throw IllegalArgumentException("Não foi possível autenticar ou abrir o backup. Verifique a senha e a integridade do arquivo.", error)
+  } finally { decryptedZip.delete() }
 }
 
 private fun applyRestoredFiles(context: Context, extractedPath: String) {

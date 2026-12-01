@@ -9,6 +9,7 @@ export function registerBackupModule(adapter: BackupModuleAdapter): void {
   if (!Number.isInteger(adapter.version) || adapter.version < 1) {
     throw new Error('Versão inválida para módulo de backup: ' + adapter.id);
   }
+  if (adapters.has(adapter.id)) throw new Error('Módulo de backup duplicado: ' + adapter.id);
   adapters.set(adapter.id, adapter);
 }
 

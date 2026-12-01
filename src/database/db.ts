@@ -897,22 +897,31 @@ export function exportDatabaseSnapshot(): NexusDatabaseBackupSnapshot {
 }
 
 export function validateDatabaseSnapshot(value: unknown): value is NexusDatabaseBackupSnapshot {
-  if (!value || typeof value !== 'object') return false;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const candidate = value as Partial<NexusDatabaseBackupSnapshot>;
-  if (
-    candidate.format !== 'nexus-sqlite' ||
-    candidate.schemaVersion !== 1 ||
-    !Array.isArray(candidate.tables)
-  ) return false;
-
-  return candidate.tables.every((table) =>
-    !!table &&
-    isSafeSqliteIdentifier(table.name) &&
-    Array.isArray(table.columns) &&
-    table.columns.every(isSafeSqliteIdentifier) &&
-    Array.isArray(table.rows) &&
-    table.rows.every((row) => !!row && typeof row === 'object' && !Array.isArray(row))
-  );
+  if (candidate.format !== 'nexus-sqlite' || candidate.schemaVersion !== 1 || !Array.isArray(candidate.tables)) return false;
+  const names = new Set<string>();
+  for (const table of candidate.tables) {
+    if (!table || !isSafeSqliteIdentifier(table.name) || names.has(table.name) || !Array.isArray(table.columns) || !Array.isArray(table.rows)) return false;
+    names.add(table.name);
+    const columns = new Set<string>();
+    for (const column of table.columns) {
+      if (!isSafeSqliteIdentifier(column) || columns.has(column)) return false;
+      columns.add(column);
+    }
+    for (const row of table.rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row) || Object.keys(row).some((key) => !columns.has(key))) return false;
+    }
+  }
+  const currentTables = db.getAllSync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .filter((table) => isSafeSqliteIdentifier(table.name));
+  for (const current of currentTables) {
+    const saved = candidate.tables.find((table) => table.name === current.name);
+    if (!saved) return false;
+    const requiredColumns = db.getAllSync<{ name: string }>('PRAGMA table_info("' + current.name + '")').map((column) => column.name);
+    if (requiredColumns.some((column) => !saved.columns.includes(column))) return false;
+  }
+  return true;
 }
 
 /** Restores table contents transactionally while preserving the installed schema. */
