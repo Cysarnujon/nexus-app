@@ -1,71 +1,134 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { exportBackupJson } from '../database/db';
+import type { NexusBackupPayload } from '../backup/contracts';
+import { getBackupModules } from '../backup/registry';
+import { nexusBackupNative } from '../backup/native';
+import '../backup/adapters';
 
-const BACKUP_DIR = `${FileSystem.documentDirectory ?? ''}NexusBackups/`;
-const MEDIA_DIR = `${FileSystem.documentDirectory ?? ''}nexus_media/`;
+const BACKUP_DIR = (FileSystem.documentDirectory ?? '') + 'NexusBackups/';
 const AUTO_BACKUP_INTERVAL = 24 * 60 * 60 * 1000;
-const MAX_BACKUPS = 5;
 
-async function ensureDirectory(uri: string): Promise<void> {
-  const info = await FileSystem.getInfoAsync(uri);
-  if (!info.exists) await FileSystem.makeDirectoryAsync(uri, { intermediates: true });
+async function collectBackupPayload(): Promise<NexusBackupPayload> {
+  const modules: NexusBackupPayload['modules'] = {};
+  for (const adapter of getBackupModules()) {
+    modules[adapter.id] = {
+      version: adapter.version,
+      data: await adapter.exportData(),
+    };
+  }
+  return {
+    format: 'nexus-backup',
+    schemaVersion: 1,
+    app: 'Nexus',
+    exportedAt: Date.now(),
+    modules,
+  };
 }
 
-async function copyDirectory(source: string, destination: string): Promise<void> {
-  const info = await FileSystem.getInfoAsync(source);
-  if (!info.exists || !info.isDirectory) return;
-  await ensureDirectory(destination);
-  for (const entry of await FileSystem.readDirectoryAsync(source)) {
-    const from = `${source}${entry}`;
-    const to = `${destination}${entry}`;
-    const child = await FileSystem.getInfoAsync(from);
-    if (child.isDirectory) await copyDirectory(`${from}/`, `${to}/`);
-    else await FileSystem.copyAsync({ from, to });
+export async function createNexusBackup(password: string): Promise<string> {
+  const cleanPassword = password.trim();
+  if (cleanPassword.length < 8) {
+    throw new Error('Crie uma senha com pelo menos 8 caracteres para proteger o backup.');
   }
+  const payload = await collectBackupPayload();
+  return nexusBackupNative.createEncryptedBackup(JSON.stringify(payload), cleanPassword);
 }
 
-async function trimOldBackups(): Promise<void> {
-  const entries = await FileSystem.readDirectoryAsync(BACKUP_DIR);
-  const folders: Array<{ name: string; modified: number }> = [];
-  for (const name of entries) {
-    if (!name.startsWith('backup-')) continue;
-    const info = await FileSystem.getInfoAsync(`${BACKUP_DIR}${name}/`);
-    if (info.exists && info.isDirectory) folders.push({ name, modified: info.modificationTime ?? 0 });
-  }
-  folders.sort((a, b) => b.modified - a.modified);
-  for (const old of folders.slice(MAX_BACKUPS)) {
-    await FileSystem.deleteAsync(`${BACKUP_DIR}${old.name}/`, { idempotent: true });
-  }
-}
-
-export async function createNexusBackup(automatic = false): Promise<string> {
-  if (!FileSystem.documentDirectory) throw new Error('Armazenamento interno indisponível.');
-  await ensureDirectory(BACKUP_DIR);
-  const marker = `${BACKUP_DIR}last-auto.txt`;
-  if (automatic && (await FileSystem.getInfoAsync(marker)).exists) {
-    const last = Number(await FileSystem.readAsStringAsync(marker));
-    if (Number.isFinite(last) && Date.now() - last < AUTO_BACKUP_INTERVAL) {
-      const existing = (await FileSystem.readDirectoryAsync(BACKUP_DIR)).filter((name) => name.startsWith('backup-')).sort().pop();
-      if (existing) return `${BACKUP_DIR}${existing}/backup.json`;
-    }
-  }
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const folder = `${BACKUP_DIR}backup-${stamp}/`;
-  await ensureDirectory(folder);
-  const jsonUri = `${folder}backup.json`;
-  await FileSystem.writeAsStringAsync(jsonUri, exportBackupJson());
-  await copyDirectory(MEDIA_DIR, `${folder}nexus_media/`);
-  if (automatic) await FileSystem.writeAsStringAsync(marker, String(Date.now()));
-  await trimOldBackups();
-  return jsonUri;
-}
-
+/**
+ * Local automatic copies are encrypted with a key held by Android Keystore.
+ * They are device-bound; portable backups always require the user's password.
+ */
 export async function createAutomaticNexusBackup(): Promise<void> {
-  await createNexusBackup(true);
+  if (!FileSystem.documentDirectory) return;
+  const marker = BACKUP_DIR + 'last-auto.txt';
+  const markerInfo = await FileSystem.getInfoAsync(marker);
+  if (markerInfo.exists) {
+    const last = Number(await FileSystem.readAsStringAsync(marker));
+    if (Number.isFinite(last) && Date.now() - last < AUTO_BACKUP_INTERVAL) return;
+  }
+
+  const payload = await collectBackupPayload();
+  await nexusBackupNative.createAutomaticBackup(JSON.stringify(payload));
+  const directoryInfo = await FileSystem.getInfoAsync(BACKUP_DIR);
+  if (!directoryInfo.exists) {
+    await FileSystem.makeDirectoryAsync(BACKUP_DIR, { intermediates: true });
+  }
+  await FileSystem.writeAsStringAsync(marker, String(Date.now()));
 }
 
 export async function shareNexusBackup(uri: string): Promise<void> {
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Compartilhamento não disponível neste aparelho.');
-  await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Salvar backup do Nexus', UTI: 'public.json' });
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error('Compartilhamento não disponível neste aparelho.');
+  }
+  await Sharing.shareAsync(uri, {
+    mimeType: 'application/octet-stream',
+    dialogTitle: 'Salvar backup criptografado do Nexus',
+  });
+}
+
+export async function restoreNexusBackup(uri: string, password: string): Promise<number> {
+  const cleanPassword = password.trim();
+  if (cleanPassword.length < 8) {
+    throw new Error('Informe a senha do backup (mínimo de 8 caracteres).');
+  }
+
+  const prepared = await nexusBackupNative.restoreEncryptedBackup(uri, cleanPassword);
+  let payload: NexusBackupPayload;
+  try {
+    payload = JSON.parse(prepared.payloadJson) as NexusBackupPayload;
+  } catch {
+    throw new Error('O conteúdo descriptografado do backup não é válido.');
+  }
+
+  if (
+    !payload ||
+    payload.format !== 'nexus-backup' ||
+    payload.schemaVersion !== 1 ||
+    !payload.modules ||
+    typeof payload.modules !== 'object' ||
+    Array.isArray(payload.modules)
+  ) {
+    throw new Error('Formato ou versão do backup não reconhecido.');
+  }
+
+  const adapters = getBackupModules();
+  const adapterById = new Map(adapters.map((adapter) => [adapter.id, adapter]));
+  const savedIds = Object.keys(payload.modules);
+  const unknownIds = savedIds.filter((id) => !adapterById.has(id));
+  if (unknownIds.length) {
+    throw new Error('Este backup contém módulos ainda não disponíveis nesta versão: ' + unknownIds.join(', '));
+  }
+
+  const restorePlan = [];
+  for (const adapter of adapters) {
+    const saved = payload.modules[adapter.id];
+    if (!saved) continue;
+    if (!Number.isInteger(saved.version) || saved.version < 1 || saved.version > adapter.version) {
+      throw new Error('Versão incompatível do módulo ' + adapter.id + '.');
+    }
+    if (!(await adapter.validateData(saved.data, saved.version))) {
+      throw new Error('Os dados do módulo ' + adapter.id + ' não passaram na validação.');
+    }
+    restorePlan.push({ adapter, saved });
+  }
+
+  if (!restorePlan.some((item) => item.adapter.id === 'nexus.sqlite')) {
+    throw new Error('O backup não contém o banco de dados principal do Nexus.');
+  }
+
+  // The archive has already been authenticated and all module payloads validated.
+  // Files are restored first; SQLite changes remain transactional per database adapter.
+  await nexusBackupNative.applyRestoredBackup(prepared.extractedPath);
+
+  let restoredCount = 0;
+  restorePlan.sort((a, b) => {
+    if (a.adapter.id === 'nexus.sqlite') return -1;
+    if (b.adapter.id === 'nexus.sqlite') return 1;
+    return a.adapter.id.localeCompare(b.adapter.id);
+  });
+  for (const item of restorePlan) {
+    const result = await item.adapter.importData(item.saved.data, item.saved.version);
+    if (typeof result === 'number') restoredCount = result;
+  }
+  return restoredCount;
 }
