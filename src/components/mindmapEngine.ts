@@ -732,11 +732,12 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
         <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#000" flood-opacity="0.35"/>
       </filter>
     </defs>
-    <g id="world"><g id="edges"></g><g id="nodes"></g></g>
+    <g id="world"><g id="zones"></g><g id="edges"></g><g id="nodes"></g></g>
   </svg>
   <script>
     var svg = document.getElementById('svg');
     var world = document.getElementById('world');
+    var zonesLayer = document.getElementById('zones');
     var edgesLayer = document.getElementById('edges');
     var nodesLayer = document.getElementById('nodes');
     var cam = { x: window.innerWidth / 2, y: window.innerHeight / 2, scale: 0.92 };
@@ -835,8 +836,16 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
     window.renderMap = function(data) {
       curData = data;
       document.body.style.background = data.theme.canvasBg;
+      zonesLayer.innerHTML = '';
       edgesLayer.innerHTML = '';
       nodesLayer.innerHTML = '';
+      (data.zones || []).forEach(function(zone) {
+        var rect = createSvgEl('rect', { x: zone.x, y: zone.y, width: zone.width, height: zone.height, rx: 18, ry: 18, fill: zone.color || '#64748B', 'fill-opacity': '0.10', stroke: zone.color || '#64748B', 'stroke-width': '2', 'stroke-dasharray': '8 5' });
+        zonesLayer.appendChild(rect);
+        var label = createSvgEl('text', { x: zone.x + 14, y: zone.y + 24, fill: zone.color || '#94A3B8', 'font-size': '13', 'font-weight': '800' });
+        label.textContent = zone.title || 'Área';
+        zonesLayer.appendChild(label);
+      });
       var nodeMap = {};
       data.nodes.forEach(function(n) { nodeMap[n.id] = n; });
       (data.connections || []).forEach(function(connection) {
