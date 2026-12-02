@@ -14,7 +14,7 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
@@ -30,6 +30,9 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: '17'
+
+      - name: Configure Gradle cache
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Install and align Expo dependencies
         env:
@@ -48,7 +51,7 @@ jobs:
         run: npx expo prebuild --platform android --no-install
 
       - name: Run Android unit tests
-        timeout-minutes: 5
+        timeout-minutes: 15
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m"
         run: |
