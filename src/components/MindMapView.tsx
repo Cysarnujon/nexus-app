@@ -208,6 +208,7 @@ export default function MindMapView({
   const [contextMoreVisible, setContextMoreVisible] = useState(false);
   const [nodeStylePanelMode, setNodeStylePanelMode] = useState<'color' | 'shape' | null>(null);
   const [styleApplyToBranch, setStyleApplyToBranch] = useState(false);
+  const [customNodeColor, setCustomNodeColor] = useState('#4F46E5');
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [viewMode, setViewMode] = useState<'map' | 'outline'>('map');
   const [presentationIndex, setPresentationIndex] = useState<number | null>(null);
@@ -1890,6 +1891,12 @@ export default function MindMapView({
                   {COLOR_SWATCHES.concat(['#0F172A', '#64748B', '#F8FAFC', '#FDE68A', '#FCA5A5', '#A7F3D0', '#BFDBFE', '#E9D5FF']).map((hex) => (
                     <TouchableOpacity key={'fill-' + hex} accessibilityLabel={'Aplicar fundo ' + hex} onPress={() => applySelectedNodeStyle({ fillColor: hex })} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: hex, borderWidth: selectedNode?.fillColor === hex ? 3 : 1, borderColor: selectedNode?.fillColor === hex ? theme.accent : theme.border }} />
                   ))}
+                </View>
+                <Text style={[styles.fieldLbl, { color: theme.textDim }]}>COR PERSONALIZADA (HEX)</Text>
+                <TextInput value={customNodeColor} onChangeText={setCustomNodeColor} autoCapitalize="characters" maxLength={7} placeholder="#4F46E5" placeholderTextColor={theme.textDim} style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]} />
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                  <TouchableOpacity onPress={() => /^#[0-9A-Fa-f]{6}$/.test(customNodeColor) ? applySelectedNodeStyle({ fillColor: customNodeColor.toUpperCase() }) : Alert.alert('Cor inválida', 'Digite uma cor no formato #RRGGBB.')} style={[styles.actBtn, { backgroundColor: theme.accent }]}><Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>Aplicar ao fundo</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => /^#[0-9A-Fa-f]{6}$/.test(customNodeColor) ? applySelectedNodeStyle({ textColor: customNodeColor.toUpperCase() }) : Alert.alert('Cor inválida', 'Digite uma cor no formato #RRGGBB.')} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>Aplicar ao texto</Text></TouchableOpacity>
                 </View>
                 <Text style={[styles.fieldLbl, { color: theme.textDim }]}>COR DO TEXTO</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 8 }}>
