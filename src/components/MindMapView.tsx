@@ -704,7 +704,7 @@ export default function MindMapView({
   const addSiblingNode = () => {
     if (!selectedNode) return;
     if (!selectedNode.parentId) {
-      addChildNode(selectedNode.id);
+      addChildNode(selectedNode!.id);
       return;
     }
     addChildNode(selectedNode.parentId);
@@ -1840,7 +1840,7 @@ export default function MindMapView({
                 {[
                   { label: 'Nó filho', action: () => addChildNode(selectedNode.id) },
                   { label: 'Nó irmão', action: addSiblingNode },
-                  { label: 'Nó flutuante', action: () => addDockToolNode({ title: 'Nó flutuante', shape: 'rounded' }, { x: selectedNode.x + 230, y: selectedNode.y + 130 }) },
+                  { label: 'Nó flutuante', action: () => addDockToolNode({ title: 'Nó flutuante', shape: 'rounded' }, { x: selectedNode!.x + 230, y: selectedNode!.y + 130 }) },
                   { label: 'Conteúdo e mídia (More)', action: () => setContextMoreVisible(true) },
                 ].map((item) => (
                   <TouchableOpacity key={item.label} onPress={() => { setAddNodeMenuVisible(false); item.action(); }} style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt }]}>
@@ -1872,13 +1872,13 @@ export default function MindMapView({
                           <TouchableOpacity key={item} onPress={() => {
                             setContextMoreVisible(false);
                             if (item === 'Localização') {
-                              Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(selectedNode.title)).catch(() => Alert.alert('Localização', 'Não foi possível abrir o aplicativo de mapas.'));
+                              Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(selectedNode!.title)).catch(() => Alert.alert('Localização', 'Não foi possível abrir o aplicativo de mapas.'));
                             } else if (item === 'Sequenciamento') {
                               setLayoutModalVisible(true);
                             } else if (item === 'Caixa de grupo') {
                               setArrangeModalVisible(true);
                             } else {
-                              openEditModal(selectedNode);
+                              openEditModal(selectedNode!);
                             }
                           }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border }]}>
                             <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>{item}</Text>
