@@ -206,6 +206,8 @@ export default function MindMapView({
   const [mapViewport, setMapViewport] = useState({ width: 0, height: 0 });
   const [contextToolbarVisible, setContextToolbarVisible] = useState(false);
   const [contextMoreVisible, setContextMoreVisible] = useState(false);
+  const [nodeStylePanelMode, setNodeStylePanelMode] = useState<'color' | 'shape' | null>(null);
+  const [styleApplyToBranch, setStyleApplyToBranch] = useState(false);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [viewMode, setViewMode] = useState<'map' | 'outline'>('map');
   const [presentationIndex, setPresentationIndex] = useState<number | null>(null);
@@ -751,6 +753,14 @@ export default function MindMapView({
     );
     commitActiveDoc({ ...activeDoc, nodes: nextNodes }, true);
   };
+  const applySelectedNodeStyle = (patch: Partial<MindMapNode>) => {
+    if (!selectedNode) return;
+    const affected = new Set([selectedNode.id]);
+    if (styleApplyToBranch) getDescendantNodeIds(activeDoc.nodes, selectedNode.id).forEach((id) => affected.add(id));
+    const nodes = activeDoc.nodes.map((node) => affected.has(node.id) ? { ...node, ...patch } : node);
+    commitActiveDoc({ ...activeDoc, nodes }, true);
+  };
+
   const openEditModal = (node: MindMapNode) => {
     setDraftNode({
       ...node,
@@ -1668,8 +1678,8 @@ export default function MindMapView({
                 <TouchableOpacity onPress={() => addChildNode(selectedNode.id)} style={[styles.actBtn, { backgroundColor: theme.accent }]}><Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>＋ Filho</Text></TouchableOpacity>
                 <TouchableOpacity onPress={addSiblingNode} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>＋ Irmão</Text></TouchableOpacity>
                 <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>✎ Editar</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>🎨 Cor</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>◇ Forma</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => { setStyleApplyToBranch(false); setNodeStylePanelMode('color'); }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>🎨 Cor</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => { setStyleApplyToBranch(false); setNodeStylePanelMode('shape'); }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>◇ Forma</Text></TouchableOpacity>
                 <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>▧ Mídia</Text></TouchableOpacity>
                 <TouchableOpacity onPress={() => { setMultiSelectMode(true); Alert.alert('Criar conexão', 'Selecione outro tópico para criar uma ligação entre eles.'); }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>↗ Conectar</Text></TouchableOpacity>
                 <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>▤ Notas</Text></TouchableOpacity>
@@ -1862,6 +1872,47 @@ export default function MindMapView({
           </View>
         )
       )}
+
+      {/* MODAL: Estilo rápido do tópico e do ramo */}
+      <Modal visible={nodeStylePanelMode !== null && !!selectedNode} transparent animationType="fade" onRequestClose={() => setNodeStylePanelMode(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: '82%' }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>{nodeStylePanelMode === 'color' ? '🎨 Cores do tópico' : '◇ Formato do tópico'}</Text>
+            <Text style={{ color: theme.textDim, fontSize: 12, marginBottom: 12 }}>Escolha se a alteração afeta apenas este tópico ou todo o ramo abaixo dele.</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+              <TouchableOpacity onPress={() => setStyleApplyToBranch(false)} style={[styles.actBtn, { backgroundColor: !styleApplyToBranch ? theme.accent : theme.surfaceAlt }]}><Text style={{ color: !styleApplyToBranch ? '#FFF' : theme.text, fontSize: 12, fontWeight: '700' }}>Só este tópico</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setStyleApplyToBranch(true)} style={[styles.actBtn, { backgroundColor: styleApplyToBranch ? theme.accent : theme.surfaceAlt }]}><Text style={{ color: styleApplyToBranch ? '#FFF' : theme.text, fontSize: 12, fontWeight: '700' }}>Este tópico + ramo</Text></TouchableOpacity>
+            </View>
+            {nodeStylePanelMode === 'color' ? (
+              <ScrollView>
+                <Text style={[styles.fieldLbl, { color: theme.textDim }]}>COR DE FUNDO</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+                  {COLOR_SWATCHES.concat(['#0F172A', '#64748B', '#F8FAFC', '#FDE68A', '#FCA5A5', '#A7F3D0', '#BFDBFE', '#E9D5FF']).map((hex) => (
+                    <TouchableOpacity key={'fill-' + hex} accessibilityLabel={'Aplicar fundo ' + hex} onPress={() => applySelectedNodeStyle({ fillColor: hex })} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: hex, borderWidth: selectedNode?.fillColor === hex ? 3 : 1, borderColor: selectedNode?.fillColor === hex ? theme.accent : theme.border }} />
+                  ))}
+                </View>
+                <Text style={[styles.fieldLbl, { color: theme.textDim }]}>COR DO TEXTO</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 8 }}>
+                  {['#FFFFFF', '#111827', '#F8FAFC', '#FDE68A', '#FCA5A5', '#A7F3D0', '#BFDBFE', '#E9D5FF'].map((hex) => (
+                    <TouchableOpacity key={'text-' + hex} accessibilityLabel={'Aplicar texto ' + hex} onPress={() => applySelectedNodeStyle({ textColor: hex })} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: hex, borderWidth: selectedNode?.textColor === hex ? 3 : 1, borderColor: selectedNode?.textColor === hex ? theme.accent : theme.border }} />
+                  ))}
+                </View>
+              </ScrollView>
+            ) : (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {NODE_SHAPES.map((shape) => (
+                  <TouchableOpacity key={shape.key} onPress={() => applySelectedNodeStyle({ shape: shape.key })} style={[styles.shapePill, { backgroundColor: selectedNode?.shape === shape.key ? theme.accent : theme.surfaceAlt, borderWidth: 1, borderColor: selectedNode?.shape === shape.key ? theme.accent : theme.border }]}>
+                    <Text style={{ color: selectedNode?.shape === shape.key ? '#FFF' : theme.text, fontSize: 12, fontWeight: '700' }}>{shape.icon} {shape.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 16 }}>
+              <TouchableOpacity onPress={() => setNodeStylePanelMode(null)} style={[styles.saveBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontWeight: '700' }}>Fechar</Text></TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* MODAL: Personalizar Ligação Livre */}
       <Modal
