@@ -1031,7 +1031,16 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
         if (movedDist <= 7) {
           var now = Date.now();
           if (now - lastTapAt < 320) { window.focusNode(activeNodeId); lastTapAt = 0; }
-          else { send({ type: 'SELECT_NODE', id: activeNodeId }); lastTapAt = now; }
+          else {
+            var selectedForAnchor = curData.nodes.find(function(n) { return n.id === activeNodeId; });
+            send({
+              type: 'SELECT_NODE',
+              id: activeNodeId,
+              screenX: selectedForAnchor ? cam.x + selectedForAnchor.x * cam.scale : startTouch.x,
+              screenY: selectedForAnchor ? cam.y + selectedForAnchor.y * cam.scale : startTouch.y
+            });
+            lastTapAt = now;
+          }
         } else if (mode === 'dragGroup' && startGroupPositions.length > 1) {
           var movedPositions = startGroupPositions.map(function(position) {
             var member = curData.nodes.find(function(item) { return item.id === position.id; });
@@ -1042,6 +1051,8 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
           var nd = curData.nodes.find(function(n) { return n.id === activeNodeId; });
           if (nd) send({ type: 'MOVE_NODE', id: activeNodeId, x: nd.x, y: nd.y });
         }
+      } else if (mode === 'pan' && movedDist <= 7) {
+        send({ type: 'DESELECT_NODE' });
       }
       mode = 'none'; activeNodeId = null; activeGroupIds = []; startGroupPositions = []; longPressTriggered = false;
     });

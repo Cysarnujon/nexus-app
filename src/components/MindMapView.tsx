@@ -202,6 +202,10 @@ export default function MindMapView({
   const [selectedIds, setSelectedIds] = useState<string[]>(() => [
     docs[0].nodes[0]?.id ?? '',
   ]);
+  const [selectedNodeAnchor, setSelectedNodeAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [mapViewport, setMapViewport] = useState({ width: 0, height: 0 });
+  const [contextToolbarVisible, setContextToolbarVisible] = useState(false);
+  const [contextMoreVisible, setContextMoreVisible] = useState(false);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [viewMode, setViewMode] = useState<'map' | 'outline'>('map');
   const [presentationIndex, setPresentationIndex] = useState<number | null>(null);
@@ -503,10 +507,17 @@ export default function MindMapView({
         x?: number;
         y?: number;
         positions?: { id: string; x: number; y: number }[];
+        screenX?: number;
+        screenY?: number;
       };
       if (msg.type === 'PREVIEW_NODE' && msg.id) {
         setPreviewNodeId(msg.id);
       } else if (msg.type === 'SELECT_NODE' && msg.id) {
+        if (typeof msg.screenX === 'number' && Number.isFinite(msg.screenX) && typeof msg.screenY === 'number' && Number.isFinite(msg.screenY)) {
+          setSelectedNodeAnchor({ x: msg.screenX!, y: msg.screenY! });
+        }
+        setContextToolbarVisible(true);
+        setContextMoreVisible(false);
         if (multiSelectMode) {
           setSelectedIds((prev) =>
             prev.includes(msg.id!)
@@ -518,6 +529,9 @@ export default function MindMapView({
         } else {
           setSelectedIds([msg.id]);
         }
+      } else if (msg.type === 'DESELECT_NODE') {
+        setContextToolbarVisible(false);
+        setContextMoreVisible(false);
       } else if (msg.type === 'MOVE_GROUP' && Array.isArray(msg.positions)) {
         const positionMap = new Map(
           msg.positions
@@ -1615,7 +1629,7 @@ export default function MindMapView({
       )}
 
       {viewMode === 'map' ? (
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1 }} onLayout={(event) => setMapViewport({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
           <WebView
             ref={webViewRef}
             source={{ html: MINDMAP_SHELL_HTML }}
@@ -1625,6 +1639,44 @@ export default function MindMapView({
             onLoadEnd={pushToWebView}
             onMessage={handleWebMessage}
           />
+
+          {contextToolbarVisible && selectedNode && !focusNodeId && presentationIndex === null && mapViewport.width > 0 && (
+            <View
+              style={{
+                position: 'absolute',
+                left: Math.max(8, Math.min(mapViewport.width - Math.min(352, mapViewport.width - 16) - 8, (selectedNodeAnchor?.x ?? mapViewport.width / 2) - Math.min(352, mapViewport.width - 16) / 2)),
+                top: Math.max(8, Math.min(mapViewport.height - 58, (selectedNodeAnchor?.y ?? 90) - 76)),
+                width: Math.min(352, mapViewport.width - 16),
+                minHeight: 46,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: theme.border,
+                backgroundColor: theme.surface,
+                paddingHorizontal: 5,
+                paddingVertical: 5,
+                flexDirection: 'row',
+                alignItems: 'center',
+                elevation: 12,
+                shadowColor: '#000',
+                shadowOpacity: 0.28,
+                shadowRadius: 10,
+                shadowOffset: { width: 0, height: 4 },
+                zIndex: 30,
+              }}
+            >
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 4 }}>
+                <TouchableOpacity onPress={() => addChildNode(selectedNode.id)} style={[styles.actBtn, { backgroundColor: theme.accent }]}><Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>＋ Filho</Text></TouchableOpacity>
+                <TouchableOpacity onPress={addSiblingNode} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>＋ Irmão</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>✎ Editar</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>🎨 Cor</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>◇ Forma</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>▧ Mídia</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => { setMultiSelectMode(true); Alert.alert('Criar conexão', 'Selecione outro tópico para criar uma ligação entre eles.'); }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>↗ Conectar</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>▤ Notas</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setContextMoreVisible((value) => !value)} style={[styles.actBtn, { backgroundColor: contextMoreVisible ? theme.accent : theme.surfaceAlt }]}><Text style={{ color: contextMoreVisible ? '#FFF' : theme.text, fontSize: 11, fontWeight: '800' }}>••• Mais</Text></TouchableOpacity>
+              </ScrollView>
+            </View>
+          )}
 
           <View style={styles.zoomFloat}>
             <TouchableOpacity
@@ -1709,7 +1761,7 @@ export default function MindMapView({
           </View>
         </View>
       ) : (
-        !focusNodeId && selectedNode && (
+        !focusNodeId && selectedNode && (!contextToolbarVisible || contextMoreVisible) && (
           <View
             style={[
               styles.bottomActionBar,
