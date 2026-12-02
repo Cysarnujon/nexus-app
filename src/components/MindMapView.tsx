@@ -286,6 +286,25 @@ export default function MindMapView({
   };
 
 
+  const moveSelectedNodesBy = (dx: number, dy: number) => {
+    const chosen = activeDoc.nodes.filter((node) => selectedIds.includes(node.id));
+    if (!chosen.length) {
+      Alert.alert('Selecione tópicos', 'Escolha um ou mais tópicos para mover.');
+      return;
+    }
+    // Move each selected topic with its complete descendant branch. A Set
+    // prevents double movement when both an ancestor and child are selected.
+    const affectedIds = new Set<string>();
+    chosen.forEach((node) => {
+      affectedIds.add(node.id);
+      getDescendantNodeIds(activeDoc.nodes, node.id).forEach((id) => affectedIds.add(id));
+    });
+    const nodes = activeDoc.nodes.map((node) =>
+      affectedIds.has(node.id) ? { ...node, x: node.x + dx, y: node.y + dy } : node
+    );
+    commitActiveDoc({ ...activeDoc, nodes }, true);
+  };
+
   const arrangeSelectedNodes = (mode: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'distributeX' | 'distributeY') => {
     const chosen = activeDoc.nodes.filter((node) => selectedIds.includes(node.id));
     if (chosen.length < 2) {
@@ -2756,6 +2775,18 @@ export default function MindMapView({
             <Text style={[styles.modalTitle, { color: theme.text }]}>▦ Edição avançada em lote</Text>
             <Text style={{ color: theme.textDim, fontSize: 12, marginBottom: 12 }}>Selecione dois ou mais tópicos usando o botão Multi. Alinhamento e distribuição alteram apenas as posições.</Text>
             <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>MOVER SELEÇÃO</Text>
+            <Text style={{ color: theme.textDim, fontSize: 11, marginBottom: 8 }}>Desloca os tópicos selecionados junto com todos os seus descendentes, sem separar os ramos.</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <TouchableOpacity disabled={!selectedIds.length} onPress={() => moveSelectedNodesBy(-20, 0)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={{ color: theme.text, fontWeight: '800' }}>← 20</Text></TouchableOpacity>
+              <TouchableOpacity disabled={!selectedIds.length} onPress={() => moveSelectedNodesBy(0, -20)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={{ color: theme.text, fontWeight: '800' }}>↑ 20</Text></TouchableOpacity>
+              <TouchableOpacity disabled={!selectedIds.length} onPress={() => moveSelectedNodesBy(0, 20)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={{ color: theme.text, fontWeight: '800' }}>↓ 20</Text></TouchableOpacity>
+              <TouchableOpacity disabled={!selectedIds.length} onPress={() => moveSelectedNodesBy(20, 0)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={{ color: theme.text, fontWeight: '800' }}>→ 20</Text></TouchableOpacity>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 14 }}>
+              <TouchableOpacity disabled={!selectedIds.length} onPress={() => moveSelectedNodesBy(-5, 0)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={{ color: theme.text, fontSize: 11 }}>← 5 fino</Text></TouchableOpacity>
+              <TouchableOpacity disabled={!selectedIds.length} onPress={() => moveSelectedNodesBy(5, 0)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, opacity: selectedIds.length ? 1 : 0.45 }]}><Text style={{ color: theme.text, fontSize: 11 }}>5 fino →</Text></TouchableOpacity>
+            </View>
             <Text style={[styles.fieldLbl, { color: theme.textDim }]}>ALINHAR HORIZONTALMENTE</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
               {([{k:'left',t:'Esquerda'},{k:'centerX',t:'Centro'},{k:'right',t:'Direita'}] as const).map((item) => <TouchableOpacity key={item.k} onPress={() => arrangeSelectedNodes(item.k)} style={[styles.actBtn,{backgroundColor:theme.surfaceAlt}]}><Text style={{color:theme.text,fontWeight:'700'}}>{item.t}</Text></TouchableOpacity>)}
