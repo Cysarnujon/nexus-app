@@ -87,14 +87,85 @@ const VALID_EDITOR_BLOCK_TYPES = new Set<BlockType>([
   'audio', 'file',
 ]);
 
-const UNIFIED_EDITOR_TABS: { id: string; label: string; tools: ToolbarToolId[] }[] = [
-  { id: 'texto', label: 'Texto', tools: ['bold', 'italic', 'underline', 'strike', 'highlight', 'inline_code', 'sup', 'sub', 'clear_fmt', 'color', 'align', 'indent_inc', 'indent_dec'] },
-  { id: 'blocos', label: 'Blocos', tools: ['add_block', 'convert_type', 'move_up', 'move_down', 'duplicate', 'delete'] },
-  { id: 'inserir', label: 'Inserir', tools: ['add_block', 'date', 'time', 'link', 'tag'] },
-  { id: 'conexoes', label: 'Conexões', tools: ['link', 'tag', 'find_replace'] },
-  { id: 'pagina', label: 'Página', tools: ['color', 'align', 'indent_dec', 'indent_inc', 'find_replace'] },
-  { id: 'referencias', label: 'Referências', tools: ['link', 'tag', 'date', 'time', 'find_replace'] },
-  { id: 'revisao', label: 'Revisão', tools: ['undo', 'redo', 'find_replace', 'clear_fmt'] },
+const UNIFIED_EDITOR_TABS: {
+  id: string;
+  label: string;
+  groups: { id: string; label: string; tools: ToolbarToolId[] }[];
+}[] = [
+  {
+    id: 'texto',
+    label: 'Texto',
+    groups: [
+      { id: 'transferencia', label: 'Transferência', tools: [] },
+      { id: 'fonte', label: 'Fonte', tools: [] },
+      { id: 'tamanho', label: 'Tamanho', tools: [] },
+      { id: 'texto-plus', label: 'Texto+', tools: ['sup', 'sub', 'clear_fmt'] },
+      { id: 'cores', label: 'Cores', tools: ['color', 'highlight'] },
+      { id: 'paragrafo', label: 'Parágrafo', tools: ['align', 'indent_inc', 'indent_dec'] },
+      { id: 'estilos', label: 'Estilos', tools: ['convert_type'] },
+      { id: 'listas', label: 'Listas & Tarefas', tools: ['add_block'] },
+      { id: 'assistente', label: 'Assistente', tools: ['find_replace'] },
+    ],
+  },
+  {
+    id: 'blocos',
+    label: 'Blocos',
+    groups: [
+      { id: 'estruturas', label: 'Estruturas', tools: ['add_block', 'convert_type'] },
+      { id: 'callouts', label: 'Callouts', tools: ['add_block'] },
+      { id: 'databases', label: 'Databases', tools: ['add_block'] },
+      { id: 'props-db', label: 'Props DB', tools: [] },
+      { id: 'embeds', label: 'Embeds', tools: ['add_block', 'link'] },
+    ],
+  },
+  {
+    id: 'inserir',
+    label: 'Inserir',
+    groups: [
+      { id: 'tabelas', label: 'Tabelas', tools: ['add_block'] },
+      { id: 'midia', label: 'Mídia & Desenho', tools: ['add_block'] },
+      { id: 'ilustracoes', label: 'Ilustrações', tools: ['add_block'] },
+      { id: 'paginas', label: 'Páginas', tools: ['add_block'] },
+      { id: 'latex', label: 'Eq & LaTeX', tools: ['add_block'] },
+      { id: 'diagramas', label: 'Diagramas SVG', tools: ['add_block'] },
+    ],
+  },
+  {
+    id: 'conexoes',
+    label: 'Conexões',
+    groups: [
+      { id: 'links-tags', label: 'Links & Tags', tools: ['link', 'tag'] },
+      { id: 'grafo', label: 'Grafo & Consultas', tools: ['link'] },
+      { id: 'yaml', label: 'Propriedades YAML', tools: [] },
+      { id: 'modelos', label: 'Modelos & Notas', tools: ['add_block', 'link'] },
+    ],
+  },
+  {
+    id: 'pagina',
+    label: 'Página',
+    groups: [
+      { id: 'arquivo', label: 'Arquivo & Exportar', tools: [] },
+      { id: 'design', label: 'Design', tools: ['color'] },
+      { id: 'layout', label: 'Layout', tools: ['align', 'indent_inc', 'indent_dec'] },
+    ],
+  },
+  {
+    id: 'referencias',
+    label: 'Referências',
+    groups: [
+      { id: 'sumario', label: 'Sumário & Notas', tools: ['add_block', 'find_replace'] },
+      { id: 'citacoes', label: 'Citações', tools: ['add_block'] },
+      { id: 'mala-direta', label: 'Mala Direta', tools: [] },
+    ],
+  },
+  {
+    id: 'revisao',
+    label: 'Revisão',
+    groups: [
+      { id: 'alteracoes', label: 'Alterações & Voz', tools: [] },
+      { id: 'exibir', label: 'Exibir & Zoom', tools: ['find_replace'] },
+    ],
+  },
 ];
 
 function renderFormattedInline(
@@ -247,6 +318,7 @@ export default function BlockEditor({
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [activeEditorTab, setActiveEditorTab] = useState('texto');
+  const [activeEditorGroup, setActiveEditorGroup] = useState('transferencia');
   const [hasTextSelection, setHasTextSelection] = useState(false);
   const [sourceModalVisible, setSourceModalVisible] = useState(false);
   const [sourceDraft, setSourceDraft] = useState('');
@@ -926,7 +998,10 @@ export default function BlockEditor({
                     styles.editorTabBtn,
                     { borderColor: selected ? theme.accent : theme.border, backgroundColor: selected ? theme.accent : theme.surfaceAlt },
                   ]}
-                  onPress={() => setActiveEditorTab(tab.id)}
+                  onPress={() => {
+                    setActiveEditorTab(tab.id);
+                    setActiveEditorGroup(UNIFIED_EDITOR_TABS.find((item) => item.id === tab.id)?.groups[0]?.id ?? '');
+                  }}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
                 >
@@ -940,35 +1015,72 @@ export default function BlockEditor({
             horizontal
             keyboardShouldPersistTaps="always"
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.toolbarRow}
+            contentContainerStyle={styles.tabToolbarRow}
           >
-            {(UNIFIED_EDITOR_TABS.find((tab) => tab.id === activeEditorTab)?.tools ?? []).map((toolId) => {
-              const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
-              if (!def) return null;
-              const isPrimary = toolId === 'add_block';
-              const isDanger = toolId === 'delete';
+            {(UNIFIED_EDITOR_TABS.find((tab) => tab.id === activeEditorTab)?.groups ?? []).map((group) => {
+              const selected = activeEditorGroup === group.id;
               return (
                 <TouchableOpacity
-                  key={toolId}
+                  key={group.id}
                   style={[
-                    styles.toolBtn,
-                    { backgroundColor: isPrimary ? theme.accent : theme.surfaceAlt },
-                    isDanger && { backgroundColor: '#450A0A' },
+                    styles.editorGroupBtn,
+                    { borderColor: selected ? theme.accent : theme.border, backgroundColor: selected ? theme.surface : theme.surfaceAlt },
                   ]}
-                  onPressIn={() => activeTextInputRef.current?.focus()}
-                  onPress={() => runTool(toolId)}
+                  onPress={() => setActiveEditorGroup(group.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={def.label}
+                  accessibilityState={{ selected }}
                 >
-                  <Text style={[
-                    styles.toolBtnText,
-                    { color: isPrimary ? '#FFFFFF' : isDanger ? '#FCA5A5' : theme.text },
-                  ]}>
-                    {isPrimary ? '+ Bloco' : def.icon}
-                  </Text>
+                  <Text style={[styles.editorGroupText, { color: selected ? theme.accent : theme.text }]}>{group.label}</Text>
                 </TouchableOpacity>
               );
             })}
+          </ScrollView>
+
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="always"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.toolbarRow}
+          >
+            {(() => {
+              const activeGroup = UNIFIED_EDITOR_TABS
+                .find((tab) => tab.id === activeEditorTab)?.groups
+                .find((group) => group.id === activeEditorGroup);
+              if (!activeGroup?.tools.length) {
+                return (
+                  <Text style={{ color: theme.textDim, fontSize: 11, paddingHorizontal: 6, paddingVertical: 8 }}>
+                    Este grupo ainda precisa de adaptação nativa.
+                  </Text>
+                );
+              }
+              return activeGroup.tools.map((toolId) => {
+                const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
+                if (!def) return null;
+                const isPrimary = toolId === 'add_block';
+                const isDanger = toolId === 'delete';
+                return (
+                  <TouchableOpacity
+                    key={toolId}
+                    style={[
+                      styles.toolBtn,
+                      { backgroundColor: isPrimary ? theme.accent : theme.surfaceAlt },
+                      isDanger && { backgroundColor: '#450A0A' },
+                    ]}
+                    onPressIn={() => activeTextInputRef.current?.focus()}
+                    onPress={() => runTool(toolId)}
+                    accessibilityRole="button"
+                    accessibilityLabel={def.label}
+                  >
+                    <Text style={[
+                      styles.toolBtnText,
+                      { color: isPrimary ? '#FFFFFF' : isDanger ? '#FCA5A5' : theme.text },
+                    ]}>
+                      {isPrimary ? '+ Bloco' : def.icon}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              });
+            })()}
           </ScrollView>
         </View>
       )}
@@ -2313,6 +2425,16 @@ const styles = StyleSheet.create({
   editorTabText: {
     fontSize: 11,
     fontWeight: '700',
+  },
+  editorGroupBtn: {
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  editorGroupText: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   contextualToolbar: {
     marginBottom: 7,
