@@ -2868,6 +2868,20 @@ export default function MindMapView({
                 <TouchableOpacity key={color} disabled={selectedIds.length < 2} onPress={() => batchStyleSelected({ fillColor: color })} accessibilityRole="button" accessibilityLabel={`Aplicar cor ${color} aos tópicos selecionados`} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color, borderWidth: 2, borderColor: selectedIds.length > 1 ? theme.text : theme.border, opacity: selectedIds.length > 1 ? 1 : 0.35 }} />
               ))}
             </View>
+            <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 12 }]}>COR DO TEXTO</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, alignItems: 'center' }}>
+              {['#FFFFFF', '#F8FAFC', '#CBD5E1', '#64748B', '#334155', '#0F172A', '#FDE68A', '#FCA5A5'].map((color) => (
+                <TouchableOpacity key={color} disabled={selectedIds.length < 2} onPress={() => batchStyleSelected({ textColor: color })} accessibilityRole="button" accessibilityLabel={`Aplicar texto ${color} aos tópicos selecionados`} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color, borderWidth: 2, borderColor: theme.text, opacity: selectedIds.length > 1 ? 1 : 0.35 }} />
+              ))}
+            </View>
+            <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 12 }]}>FORMATO DOS TÓPICOS</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+              {NODE_SHAPES.map((shape) => (
+                <TouchableOpacity key={shape.key} disabled={selectedIds.length < 2} onPress={() => batchStyleSelected({ shape: shape.key })} style={[styles.actBtn, { backgroundColor: selectedIds.length > 1 ? theme.bg : theme.surfaceAlt, opacity: selectedIds.length > 1 ? 1 : 0.4 }]}>
+                  <Text style={{ color: theme.text, fontSize: 11 }}>{shape.icon} {shape.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             <TouchableOpacity disabled={selectedIds.length < 2} onPress={() => { setSelectedIds([]); setMultiSelectMode(false); setContextToolbarVisible(false); setContextMoreVisible(false); }} style={[styles.menuBtn, { marginTop: 10, backgroundColor: theme.surfaceAlt, opacity: selectedIds.length > 1 ? 1 : 0.45 }]}>
               <Text style={{ color: theme.text, fontWeight: '700', textAlign: 'center' }}>Limpar seleção múltipla</Text>
             </TouchableOpacity>
