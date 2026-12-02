@@ -79,6 +79,16 @@ const MEDIA_TYPES = new Set<BlockType>([
   'file',
 ]);
 
+const UNIFIED_EDITOR_TABS: { id: string; label: string; tools: ToolbarToolId[] }[] = [
+  { id: 'texto', label: 'Texto', tools: ['bold', 'italic', 'underline', 'strike', 'highlight', 'inline_code', 'sup', 'sub', 'clear_fmt', 'color', 'align', 'indent_inc', 'indent_dec'] },
+  { id: 'blocos', label: 'Blocos', tools: ['add_block', 'convert_type', 'move_up', 'move_down', 'duplicate', 'delete'] },
+  { id: 'inserir', label: 'Inserir', tools: ['add_block', 'date', 'time', 'link', 'tag'] },
+  { id: 'conexoes', label: 'Conexões', tools: ['link', 'tag', 'find_replace'] },
+  { id: 'pagina', label: 'Página', tools: ['color', 'align', 'indent_dec', 'indent_inc', 'find_replace'] },
+  { id: 'referencias', label: 'Referências', tools: ['link', 'tag', 'date', 'time', 'find_replace'] },
+  { id: 'revisao', label: 'Revisão', tools: ['undo', 'redo', 'find_replace', 'clear_fmt'] },
+];
+
 function renderFormattedInline(
   text: string,
   baseColor: string,
@@ -228,6 +238,8 @@ export default function BlockEditor({
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const [activeEditorTab, setActiveEditorTab] = useState('texto');
+  const [hasTextSelection, setHasTextSelection] = useState(false);
   const selectionByBlockRef = useRef<Record<string, { start: number; end: number }>>({});
   const activeTextInputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
 
@@ -790,27 +802,94 @@ export default function BlockEditor({
             { backgroundColor: theme.surface, borderColor: theme.border },
           ]}
         >
-          <View style={styles.dynamicToolbarHeader}>
-            <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '700', letterSpacing: 0.6 }}>
-              FORMATAÇÃO DO TEXTO
-            </Text>
-            <TouchableOpacity
-              onPress={() => {
-                setInsertMode('add');
-                setBlockSearch('');
-                setInsertModalVisible(true);
-              }}
+          {hasTextSelection && (
+            <ScrollView
+              horizontal
+              keyboardShouldPersistTaps="always"
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.toolbarRow}
+              style={styles.contextualToolbar}
             >
-              <Text style={{ color: theme.accent, fontSize: 11, fontWeight: '700' }}>＋ Inserir</Text>
-            </TouchableOpacity>
-          </View>
+              <Text style={{ color: theme.accent, fontSize: 10, fontWeight: '800', paddingHorizontal: 4 }}>
+                TEXTO
+              </Text>
+              {(['bold', 'italic', 'underline', 'strike', 'highlight', 'link', 'clear_fmt'] as ToolbarToolId[]).map((toolId) => {
+                const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
+                if (!def) return null;
+                return (
+                  <TouchableOpacity
+                    key={toolId}
+                    style={[styles.toolBtn, { backgroundColor: theme.surfaceAlt }]}
+                    onPressIn={() => activeTextInputRef.current?.focus()}
+                    onPress={() => runTool(toolId)}
+                    accessibilityRole="button"
+                    accessibilityLabel={def.label}
+                  >
+                    <Text style={[styles.toolBtnText, { color: theme.text }]}>{def.icon}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
+
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="always"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.masterToolbarRow}
+          >
+            {[
+              { label: '🔍 Buscar', action: () => setFindModalVisible(true) },
+              { label: '/', action: () => { setInsertMode('add'); setBlockSearch(''); setInsertModalVisible(true); } },
+              { label: '↶', action: handleUndo },
+              { label: '↷', action: handleRedo },
+              { label: '📦 Caixas', action: () => setIsPreviewMode((v) => !v) },
+              { label: '⌨⌄', action: () => Keyboard.dismiss() },
+            ].map((item, index) => (
+              <TouchableOpacity
+                key={index}
+                style={[styles.masterToolBtn, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
+                onPress={item.action}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+              >
+                <Text style={[styles.masterToolText, { color: theme.text }]}>{item.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="always"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabToolbarRow}
+          >
+            {UNIFIED_EDITOR_TABS.map((tab) => {
+              const selected = activeEditorTab === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  style={[
+                    styles.editorTabBtn,
+                    { borderColor: selected ? theme.accent : theme.border, backgroundColor: selected ? theme.accent : theme.surfaceAlt },
+                  ]}
+                  onPress={() => setActiveEditorTab(tab.id)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                >
+                  <Text style={[styles.editorTabText, { color: selected ? '#FFFFFF' : theme.text }]}>{tab.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
           <ScrollView
             horizontal
             keyboardShouldPersistTaps="always"
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.toolbarRow}
           >
-            {toolbarIds.map((toolId) => {
+            {(UNIFIED_EDITOR_TABS.find((tab) => tab.id === activeEditorTab)?.tools ?? []).map((toolId) => {
               const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
               if (!def) return null;
               const isPrimary = toolId === 'add_block';
@@ -1351,6 +1430,9 @@ export default function BlockEditor({
                     onFocus={() => setActiveBlockId(block.id)}
                     onSelectionChange={(event) => {
                       selectionByBlockRef.current[block.id] = event.nativeEvent.selection;
+                      if (activeBlock?.id === block.id) {
+                        setHasTextSelection(event.nativeEvent.selection.end > event.nativeEvent.selection.start);
+                      }
                     }}
                     onChangeText={(t) => handleTextChange(block.id, t)}
                     multiline
@@ -2109,6 +2191,41 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 4,
     paddingBottom: 6,
+  },
+  masterToolbarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingBottom: 7,
+  },
+  masterToolBtn: {
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  masterToolText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tabToolbarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingBottom: 7,
+  },
+  editorTabBtn: {
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  editorTabText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  contextualToolbar: {
+    marginBottom: 7,
   },
   toolbarRow: {
     flexDirection: 'row',
