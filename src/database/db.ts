@@ -248,6 +248,11 @@ export function initDatabase(): void {
       key TEXT PRIMARY KEY NOT NULL,
       value TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS unified_editor_vault (
+      id TEXT PRIMARY KEY NOT NULL,
+      payload TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS snapshots (
       id TEXT PRIMARY KEY NOT NULL,
       node_id TEXT NOT NULL,
@@ -343,6 +348,40 @@ export function setAppMeta(key: string, value: string): void {
   db.runSync(
     'INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)',
     [key, value]
+  );
+}
+
+/** Returns the complete unified editor vault stored in Nexus SQLite. */
+export function getUnifiedEditorVault(): string | null {
+  const row = db.getFirstSync<{ payload: string }>(
+    'SELECT payload FROM unified_editor_vault WHERE id = ?',
+    ['main']
+  );
+  return row ? row.payload : null;
+}
+
+/** Saves the editor vault as one atomic JSON snapshot without touching other Nexus data. */
+export function saveUnifiedEditorVault(payload: string): void {
+  const parsed: unknown = JSON.parse(payload);
+  if (!Array.isArray(parsed)) {
+    throw new Error('Cofre do Editor Unificado inválido.');
+  }
+  for (const note of parsed) {
+    if (
+      !note ||
+      typeof note !== 'object' ||
+      typeof (note as { id?: unknown }).id !== 'string' ||
+      typeof (note as { title?: unknown }).title !== 'string' ||
+      typeof (note as { content?: unknown }).content !== 'string'
+    ) {
+      throw new Error('Uma nota do Editor Unificado possui formato inválido.');
+    }
+  }
+  db.runSync(
+    `INSERT INTO unified_editor_vault (id, payload, updated_at)
+     VALUES ('main', ?, ?)
+     ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at`,
+    [payload, Date.now()]
   );
 }
 

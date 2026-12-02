@@ -61,6 +61,7 @@ import {
   updateNodeParent,
 } from './src/database/db';
 import BlockEditor from './src/components/BlockEditor';
+import UnifiedHtmlEditor from './src/components/UnifiedHtmlEditor';
 import GraphView from './src/components/GraphView';
 import { TagsView, TasksView } from './src/components/BrainViews';
 import HomeSearchView, {
@@ -203,6 +204,7 @@ function NexusAppContent() {
     DEFAULT_TOOLBAR_IDS
   );
   const [isZenMode, setIsZenMode] = useState(false);
+  const [unifiedHtmlEditorVisible, setUnifiedHtmlEditorVisible] = useState(false);
 
   const [customSources, setCustomSources] = useState<SearchSource[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearchItem[]>([]);
@@ -1871,6 +1873,29 @@ function NexusAppContent() {
               placeholderTextColor={theme.textDim}
             />
 
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 }}>
+              <TouchableOpacity
+                onPress={() => setUnifiedHtmlEditorVisible(true)}
+                style={{
+                  paddingHorizontal: 13,
+                  paddingVertical: 9,
+                  borderRadius: 10,
+                  backgroundColor: theme.surface,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir Editor Unificado"
+              >
+                <Text style={{ color: theme.accent, fontSize: 13, fontWeight: '700' }}>
+                  ▣ Abrir Editor Unificado
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <UnifiedHtmlEditor
+              visible={unifiedHtmlEditorVisible}
+              onClose={() => setUnifiedHtmlEditorVisible(false)}
+            />
             <BlockEditor
               noteId={`${selectedNode.id}-${editorRefreshKey}`}
               rawContent={selectedNode.content}
