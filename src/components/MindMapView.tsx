@@ -403,8 +403,34 @@ export default function MindMapView({
     commitActiveDoc({ ...activeDoc, nodes, nodeGroups }, true);
   };
   const toggleNodeGroupCollapsed = (groupId: string) => {
-    const nodeGroups = (activeDoc.nodeGroups ?? []).map((group) => group.id === groupId ? { ...group, collapsed: !group.collapsed } : group);
-    commitActiveDoc({ ...activeDoc, nodeGroups }, true);
+    const group = (activeDoc.nodeGroups ?? []).find((item) => item.id === groupId);
+    if (!group) return;
+    const memberIds = new Set(activeDoc.nodes
+      .filter((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId)
+      .map((node) => node.id));
+    if (!memberIds.size) return;
+    const expanding = !!group.collapsed;
+    const previous = group.previousCollapsedStates ?? {};
+    const nodes = activeDoc.nodes.map((node) => {
+      if (!memberIds.has(node.id)) return node;
+      if (!expanding) return { ...node, collapsed: true };
+      return { ...node, collapsed: previous[node.id] ?? false };
+    });
+    const nodeGroups = (activeDoc.nodeGroups ?? []).map((item) => {
+      if (item.id !== groupId) return item;
+      if (expanding) {
+        const { previousCollapsedStates: _saved, ...rest } = item;
+        return { ...rest, collapsed: false };
+      }
+      return {
+        ...item,
+        collapsed: true,
+        previousCollapsedStates: Object.fromEntries(
+          activeDoc.nodes.filter((node) => memberIds.has(node.id)).map((node) => [node.id, !!node.collapsed])
+        ),
+      };
+    });
+    commitActiveDoc({ ...activeDoc, nodes, nodeGroups }, true);
   };
   const moveNodeGroup = (groupId: string, dx: number, dy: number) => {
     const groupRoots = activeDoc.nodes.filter((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId);

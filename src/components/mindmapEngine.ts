@@ -100,6 +100,8 @@ export interface MindMapNodeGroup {
   name: string;
   color: string;
   collapsed?: boolean;
+  /** Original per-node collapse flags, restored when the group is expanded. */
+  previousCollapsedStates?: Record<string, boolean>;
 }
 
 export interface MindMapZone {
