@@ -1027,6 +1027,7 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
     }, { passive: false });
     svg.addEventListener('touchend', function() {
       clearLongPress();
+      if (mode === 'pan' && movedDist <= 7) send({ type: 'DESELECT_NODE' });
       if ((mode === 'dragNode' || mode === 'dragGroup') && activeNodeId && !longPressTriggered) {
         if (movedDist <= 7) {
           var now = Date.now();
