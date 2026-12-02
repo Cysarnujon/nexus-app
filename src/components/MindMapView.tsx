@@ -1814,7 +1814,7 @@ export default function MindMapView({
                   { label: 'Cortar', icon: '✂', action: () => { copySelectedBranch(); deleteSelectedNodes(); } },
                   { label: 'Colar', icon: '▣', action: pasteCopiedBranch },
                   { label: 'Excluir', icon: '⌫', action: deleteSelectedNodes },
-                  { label: 'Filho', icon: '+', action: () => addChildNode(selectedNode.id) },
+                  { label: 'Filho', icon: '+', action: () => addChildNode(selectedNode!.id) },
                   { label: 'Irmão', icon: '＋', action: addSiblingNode },
                   { label: 'Direção', icon: '↔', action: () => setLayoutModalVisible(true) },
                   { label: 'Match', icon: '✓', action: applyStyleToSelection },
