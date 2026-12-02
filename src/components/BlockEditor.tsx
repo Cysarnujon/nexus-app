@@ -88,7 +88,7 @@ const VALID_EDITOR_BLOCK_TYPES = new Set<BlockType>([
   'audio', 'file',
 ]);
 
-type UnifiedToolbarAction = ToolbarToolId | 'appearance' | 'toggle_preview' | 'zen_mode' | 'toolbar_config';
+type UnifiedToolbarAction = ToolbarToolId | 'appearance' | 'toggle_preview' | 'zen_mode' | 'toolbar_config' | 'source_mode';
 
 const UNIFIED_EDITOR_TABS: {
   id: string;
@@ -166,7 +166,7 @@ const UNIFIED_EDITOR_TABS: {
     label: 'Revisão',
     groups: [
       { id: 'alteracoes', label: 'Alterações & Voz', tools: [] },
-      { id: 'exibir', label: 'Exibir & Zoom', tools: ['toggle_preview', 'appearance'] },
+      { id: 'exibir', label: 'Exibir & Zoom', tools: ['toggle_preview', 'appearance', 'source_mode', 'find_replace'] },
     ],
   },
 ];
@@ -892,7 +892,7 @@ export default function BlockEditor({
               const activeTab = UNIFIED_EDITOR_TABS.find((tab) => tab.id === activeEditorTab);
               const actions = Array.from(new Set((activeTab?.groups ?? []).flatMap((group) => group.tools)));
               const visibleActions = hasTextSelection
-                ? Array.from(new Set<ToolbarToolId>(['bold', 'italic', 'underline', 'strike', 'highlight', 'link', 'clear_fmt', ...actions.filter((item): item is ToolbarToolId => item !== 'appearance' && item !== 'toggle_preview' && item !== 'zen_mode' && item !== 'toolbar_config')]))
+                ? Array.from(new Set<ToolbarToolId>(['bold', 'italic', 'underline', 'strike', 'highlight', 'link', 'clear_fmt', ...actions.filter((item): item is ToolbarToolId => item !== 'appearance' && item !== 'toggle_preview' && item !== 'zen_mode' && item !== 'toolbar_config' && item !== 'source_mode')]))
                 : actions;
               return visibleActions.map((toolId) => {
                 const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
@@ -900,9 +900,10 @@ export default function BlockEditor({
                 const isPreviewToggle = toolId === 'toggle_preview';
                 const isZenModeAction = toolId === 'zen_mode';
                 const isToolbarConfigAction = toolId === 'toolbar_config';
-                if (!def && !isAppearance && !isPreviewToggle && !isZenModeAction && !isToolbarConfigAction) return null;
-                const actionLabel = def?.label ?? (isAppearance ? 'Preferências de fonte, tamanho e layout' : isPreviewToggle ? 'Alternar visualização' : isZenModeAction ? 'Modo foco' : 'Personalizar barra de ferramentas');
-                const actionIcon = def?.icon ?? (isAppearance ? 'Aa' : isPreviewToggle ? '▣' : isZenModeAction ? '⛶' : '⚙');
+                const isSourceModeAction = toolId === 'source_mode';
+                if (!def && !isAppearance && !isPreviewToggle && !isZenModeAction && !isToolbarConfigAction && !isSourceModeAction) return null;
+                const actionLabel = def?.label ?? (isAppearance ? 'Preferências de fonte, tamanho e layout' : isPreviewToggle ? 'Alternar visualização' : isZenModeAction ? 'Modo foco' : isToolbarConfigAction ? 'Personalizar barra de ferramentas' : 'Editar código-fonte do documento');
+                const actionIcon = def?.icon ?? (isAppearance ? 'Aa' : isPreviewToggle ? '▣' : isZenModeAction ? '⛶' : isToolbarConfigAction ? '⚙' : '</>');
                 return (
                   <TouchableOpacity
                     key={toolId}
@@ -913,6 +914,7 @@ export default function BlockEditor({
                       else if (isPreviewToggle) setIsPreviewMode((value) => !value);
                       else if (isZenModeAction) onToggleZenMode();
                       else if (isToolbarConfigAction) setToolbarConfigVisible(true);
+                      else if (isSourceModeAction) openSourceMode();
                       else runTool(toolId as ToolbarToolId);
                     }}
                     accessibilityRole="button"
