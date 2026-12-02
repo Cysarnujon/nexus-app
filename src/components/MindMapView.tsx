@@ -378,7 +378,11 @@ export default function MindMapView({
     const group: MindMapNodeGroup = { id: makeId('grp'), name, color: COLOR_SWATCHES[(activeDoc.nodeGroups ?? []).length % COLOR_SWATCHES.length] };
     const selected = new Set(selectedIds);
     const nodes = activeDoc.nodes.map((node) => selected.has(node.id) ? { ...node, groupId: group.id } as MindMapNode & { groupId: string } : node);
-    commitActiveDoc({ ...activeDoc, nodes, nodeGroups: [...(activeDoc.nodeGroups ?? []), group] }, true);
+    const populatedGroupIds = new Set(nodes
+      .map((node) => (node as MindMapNode & { groupId?: string }).groupId)
+      .filter((groupId): groupId is string => !!groupId));
+    const nodeGroups = [...(activeDoc.nodeGroups ?? []).filter((existing) => populatedGroupIds.has(existing.id)), group];
+    commitActiveDoc({ ...activeDoc, nodes, nodeGroups }, true);
     setGroupNameDraft('');
   };
   const selectNodeGroup = (groupId: string) => {
