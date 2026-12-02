@@ -240,6 +240,8 @@ export default function BlockEditor({
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [activeEditorTab, setActiveEditorTab] = useState('texto');
   const [hasTextSelection, setHasTextSelection] = useState(false);
+  const [sourceModalVisible, setSourceModalVisible] = useState(false);
+  const [sourceDraft, setSourceDraft] = useState('');
   const selectionByBlockRef = useRef<Record<string, { start: number; end: number }>>({});
   const activeTextInputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
 
@@ -573,6 +575,34 @@ export default function BlockEditor({
     }
   };
 
+  const openSourceMode = () => {
+    setSourceDraft(serializeBlocks(blocks));
+    setSourceModalVisible(true);
+  };
+
+  const applySourceMode = () => {
+    try {
+      const parsed = JSON.parse(sourceDraft);
+      if (
+        parsed?.v !== 3 ||
+        !Array.isArray(parsed.blocks) ||
+        !parsed.blocks.every((block: any) =>
+          block &&
+          typeof block.id === 'string' &&
+          typeof block.type === 'string' &&
+          typeof block.text === 'string'
+        )
+      ) {
+        throw new Error('Formato de documento inválido.');
+      }
+      commitBlocks(parsed.blocks as EditorBlock[], true);
+      setSourceModalVisible(false);
+      Alert.alert('Fonte aplicada', 'O conteúdo foi validado e atualizado.');
+    } catch {
+      Alert.alert('Não foi possível aplicar', 'O JSON não corresponde ao formato de documento do Nexus. O conteúdo atual foi preservado.');
+    }
+  };
+
   const runTool = (toolId: ToolbarToolId) => {
     const now = new Date();
     switch (toolId) {
@@ -844,6 +874,7 @@ export default function BlockEditor({
               { label: '↶', action: handleUndo },
               { label: '↷', action: handleRedo },
               { label: '📦 Caixas', action: () => setIsPreviewMode((v) => !v) },
+              { label: '</>', action: openSourceMode },
               { label: '⌨⌄', action: () => Keyboard.dismiss() },
             ].map((item, index) => (
               <TouchableOpacity
@@ -1466,6 +1497,40 @@ export default function BlockEditor({
       </View>
 
 
+
+      <Modal
+        visible={sourceModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSourceModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { maxHeight: '88%', backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}> &lt;/&gt; Fonte do documento</Text>
+            <Text style={{ color: theme.textDim, fontSize: 11, marginBottom: 8 }}>
+              Edite o JSON versionado do documento. A aplicação só ocorre se a estrutura for validada.
+            </Text>
+            <TextInput
+              value={sourceDraft}
+              onChangeText={setSourceDraft}
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              style={[styles.sourceEditorInput, { color: theme.text, backgroundColor: theme.bg, borderColor: theme.border }]}
+              textAlignVertical="top"
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity onPress={() => setSourceModalVisible(false)} style={styles.modalCancel}>
+                <Text style={{ color: theme.textDim, fontWeight: '600' }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={applySourceMode} style={[styles.modalConfirm, { backgroundColor: theme.accent }]}>
+                <Text style={styles.modalConfirmText}>Validar e aplicar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={insertModalVisible}
@@ -2264,6 +2329,16 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     marginBottom: 10,
+  },
+  sourceEditorInput: {
+    minHeight: 260,
+    maxHeight: 480,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    fontSize: 11,
+    fontFamily: 'monospace',
+    marginBottom: 12,
   },
   searchModalInput: {
     borderWidth: 1,
