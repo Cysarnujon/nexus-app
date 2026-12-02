@@ -633,20 +633,35 @@ export default function MindMapView({
   };
 
   const duplicateSelectedNode = () => {
-    if (!selectedNode || !selectedNode.parentId) return;
-    const clone: MindMapNode = {
-      ...selectedNode,
-      id: makeId('mm'),
-      title: `${selectedNode.title} (Cópia)`,
-      x: selectedNode.x + 30,
-      y: selectedNode.y + 50,
-      todos: selectedNode.todos
-        ? selectedNode.todos.map((t) => ({ ...t, id: makeId('td') }))
-        : undefined,
-    };
-    const next = computeAutoLayout([...activeDoc.nodes, clone], activeDoc.layout);
-    commitActiveDoc({ ...activeDoc, nodes: next }, true);
-    setSelectedIds([clone.id]);
+    if (!selectedNode || !selectedNode.parentId) {
+      Alert.alert('Não é possível duplicar', 'O tópico central não pode ser duplicado como ramo.');
+      return;
+    }
+    const branchIds = new Set([selectedNode.id, ...getDescendantNodeIds(activeDoc.nodes, selectedNode.id)]);
+    const branchNodes = activeDoc.nodes.filter((node) => branchIds.has(node.id));
+    const idMap = new Map(branchNodes.map((node) => [node.id, makeId('mm')]));
+    const duplicatedNodes = branchNodes.map((node) => ({
+      ...node,
+      id: idMap.get(node.id)!,
+      parentId: node.id === selectedNode.id ? selectedNode.parentId : (node.parentId ? idMap.get(node.parentId) ?? selectedNode.parentId : selectedNode.parentId),
+      title: node.id === selectedNode.id ? `${node.title} (Cópia)` : node.title,
+      x: node.x + 34,
+      y: node.y + 48,
+      todos: node.todos?.map((todo) => ({ ...todo, id: makeId('td') })),
+      tags: node.tags ? [...node.tags] : undefined,
+    }));
+    const duplicatedConnections = (activeDoc.connections ?? [])
+      .filter((connection) => branchIds.has(connection.sourceNodeId) && branchIds.has(connection.targetNodeId))
+      .map((connection) => ({
+        ...connection,
+        id: makeId('conn'),
+        sourceNodeId: idMap.get(connection.sourceNodeId)!,
+        targetNodeId: idMap.get(connection.targetNodeId)!,
+      }));
+    const nextNodes = computeAutoLayout([...activeDoc.nodes, ...duplicatedNodes], activeDoc.layout);
+    commitActiveDoc({ ...activeDoc, nodes: nextNodes, connections: [...(activeDoc.connections ?? []), ...duplicatedConnections] }, true);
+    setSelectedIds([idMap.get(selectedNode.id)!]);
+    Alert.alert('Ramo duplicado', `${duplicatedNodes.length} tópicos e ${duplicatedConnections.length} conexões foram copiados.`);
   };
 
   const copySelectedBranch = () => {
