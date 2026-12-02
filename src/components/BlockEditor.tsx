@@ -87,18 +87,20 @@ const VALID_EDITOR_BLOCK_TYPES = new Set<BlockType>([
   'audio', 'file',
 ]);
 
+type UnifiedToolbarAction = ToolbarToolId | 'appearance' | 'toggle_preview';
+
 const UNIFIED_EDITOR_TABS: {
   id: string;
   label: string;
-  groups: { id: string; label: string; tools: ToolbarToolId[] }[];
+  groups: { id: string; label: string; tools: UnifiedToolbarAction[] }[];
 }[] = [
   {
     id: 'texto',
     label: 'Texto',
     groups: [
       { id: 'transferencia', label: 'Transferência', tools: [] },
-      { id: 'fonte', label: 'Fonte', tools: [] },
-      { id: 'tamanho', label: 'Tamanho', tools: [] },
+      { id: 'fonte', label: 'Fonte', tools: ['appearance'] },
+      { id: 'tamanho', label: 'Tamanho', tools: ['appearance'] },
       { id: 'texto-plus', label: 'Texto+', tools: ['sup', 'sub', 'clear_fmt'] },
       { id: 'cores', label: 'Cores', tools: ['color', 'highlight'] },
       { id: 'paragrafo', label: 'Parágrafo', tools: ['align', 'indent_inc', 'indent_dec'] },
@@ -145,8 +147,8 @@ const UNIFIED_EDITOR_TABS: {
     label: 'Página',
     groups: [
       { id: 'arquivo', label: 'Arquivo & Exportar', tools: [] },
-      { id: 'design', label: 'Design', tools: ['color'] },
-      { id: 'layout', label: 'Layout', tools: ['align', 'indent_inc', 'indent_dec'] },
+      { id: 'design', label: 'Design', tools: ['color', 'appearance'] },
+      { id: 'layout', label: 'Layout', tools: ['appearance', 'align', 'indent_inc', 'indent_dec'] },
     ],
   },
   {
@@ -163,7 +165,7 @@ const UNIFIED_EDITOR_TABS: {
     label: 'Revisão',
     groups: [
       { id: 'alteracoes', label: 'Alterações & Voz', tools: [] },
-      { id: 'exibir', label: 'Exibir & Zoom', tools: ['find_replace'] },
+      { id: 'exibir', label: 'Exibir & Zoom', tools: ['toggle_preview', 'appearance'] },
     ],
   },
 ];
@@ -945,9 +947,13 @@ export default function BlockEditor({
                     key={toolId}
                     style={[styles.toolBtn, { backgroundColor: theme.surfaceAlt }]}
                     onPressIn={() => activeTextInputRef.current?.focus()}
-                    onPress={() => runTool(toolId)}
+                    onPress={() => {
+                      if (isAppearance) setAppearanceVisible(true);
+                      else if (isPreviewToggle) setIsPreviewMode((value) => !value);
+                      else runTool(toolId as ToolbarToolId);
+                    }}
                     accessibilityRole="button"
-                    accessibilityLabel={def.label}
+                    accessibilityLabel={actionLabel}
                   >
                     <Text style={[styles.toolBtnText, { color: theme.text }]}>{def.icon}</Text>
                   </TouchableOpacity>
@@ -1055,9 +1061,13 @@ export default function BlockEditor({
               }
               return activeGroup.tools.map((toolId) => {
                 const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
-                if (!def) return null;
+                const isAppearance = toolId === 'appearance';
+                const isPreviewToggle = toolId === 'toggle_preview';
+                if (!def && !isAppearance && !isPreviewToggle) return null;
                 const isPrimary = toolId === 'add_block';
                 const isDanger = toolId === 'delete';
+                const actionLabel = def?.label ?? (isAppearance ? 'Preferências de fonte, tamanho e layout' : 'Alternar visualização');
+                const actionIcon = def?.icon ?? (isAppearance ? 'Aa' : '▣');
                 return (
                   <TouchableOpacity
                     key={toolId}
@@ -1075,7 +1085,7 @@ export default function BlockEditor({
                       styles.toolBtnText,
                       { color: isPrimary ? '#FFFFFF' : isDanger ? '#FCA5A5' : theme.text },
                     ]}>
-                      {isPrimary ? '+ Bloco' : def.icon}
+                      {isPrimary ? '+ Bloco' : actionIcon}
                     </Text>
                   </TouchableOpacity>
                 );
