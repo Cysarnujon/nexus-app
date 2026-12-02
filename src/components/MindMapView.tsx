@@ -384,7 +384,18 @@ export default function MindMapView({
     commitActiveDoc({ ...activeDoc, nodeGroups }, true);
   };
   const moveNodeGroup = (groupId: string, dx: number, dy: number) => {
-    const nodes = activeDoc.nodes.map((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId ? { ...node, x: node.x + dx, y: node.y + dy } : node);
+    const groupRoots = activeDoc.nodes.filter((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId);
+    if (!groupRoots.length) return;
+    // Move group members and their complete descendant branches together.
+    // This prevents children from being visually detached when a parent group moves.
+    const affectedIds = new Set<string>();
+    groupRoots.forEach((node) => {
+      affectedIds.add(node.id);
+      getDescendantNodeIds(activeDoc.nodes, node.id).forEach((id) => affectedIds.add(id));
+    });
+    const nodes = activeDoc.nodes.map((node) =>
+      affectedIds.has(node.id) ? { ...node, x: node.x + dx, y: node.y + dy } : node
+    );
     commitActiveDoc({ ...activeDoc, nodes }, true);
   };
   const dissolveNodeGroup = (groupId: string) => {
