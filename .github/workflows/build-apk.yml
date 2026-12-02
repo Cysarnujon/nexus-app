@@ -16,6 +16,7 @@ on:
       - feature/nexus-mindmap-complete-394
       - feature/spaces-dynamic-editor-toolbar
       - feature/unified-editor-sqlite-storage
+      - feature/unified-editor-native-parallel
 
 jobs:
   build-android:
