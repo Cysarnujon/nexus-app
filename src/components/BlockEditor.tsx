@@ -1077,9 +1077,13 @@ export default function BlockEditor({
                       isDanger && { backgroundColor: '#450A0A' },
                     ]}
                     onPressIn={() => activeTextInputRef.current?.focus()}
-                    onPress={() => runTool(toolId)}
+                    onPress={() => {
+                      if (isAppearance) setAppearanceVisible(true);
+                      else if (isPreviewToggle) setIsPreviewMode((value) => !value);
+                      else runTool(toolId as ToolbarToolId);
+                    }}
                     accessibilityRole="button"
-                    accessibilityLabel={def.label}
+                    accessibilityLabel={actionLabel}
                   >
                     <Text style={[
                       styles.toolBtnText,
