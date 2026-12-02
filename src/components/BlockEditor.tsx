@@ -95,82 +95,47 @@ const UNIFIED_EDITOR_TABS: {
   label: string;
   groups: { id: string; label: string; tools: UnifiedToolbarAction[] }[];
 }[] = [
-  {
-    id: 'texto',
-    label: 'Texto',
-    groups: [
-      { id: 'transferencia', label: 'Transferência', tools: [] },
-      { id: 'fonte', label: 'Fonte', tools: ['appearance', 'bold', 'italic', 'underline', 'strike', 'inline_code'] },
-      { id: 'tamanho', label: 'Tam (pt)', tools: ['appearance'] },
-      { id: 'texto-plus', label: 'Texto+', tools: ['sup', 'sub', 'clear_fmt'] },
-      { id: 'cores', label: 'Cores', tools: ['color', 'highlight'] },
-      { id: 'paragrafo', label: 'Parágrafo', tools: ['align', 'indent_inc', 'indent_dec'] },
-      { id: 'estilos', label: 'Estilos', tools: ['convert_type'] },
-      { id: 'listas', label: 'Listas & Tarefas', tools: ['add_block'] },
-      { id: 'assistente', label: 'Assistente', tools: ['find_replace'] },
-    ],
-  },
-  {
-    id: 'blocos',
-    label: 'Blocos',
-    groups: [
-      { id: 'estruturas', label: 'Estruturas', tools: ['add_block', 'convert_type'] },
-      { id: 'callouts', label: 'Callouts (13)', tools: ['add_block'] },
-      { id: 'databases', label: 'Databases', tools: ['add_block'] },
-      { id: 'props-db', label: 'Props DB', tools: [] },
-      { id: 'embeds', label: 'Embeds', tools: ['add_block', 'link'] },
-    ],
-  },
-  {
-    id: 'inserir',
-    label: 'Inserir',
-    groups: [
-      { id: 'tabelas', label: 'Tabelas', tools: ['add_block'] },
-      { id: 'midia', label: 'Mídia & Desenho', tools: ['add_block'] },
-      { id: 'ilustracoes', label: 'Páginas & Formas', tools: ['add_block'] },
-      { id: 'paginas', label: 'Eq & Símbolos', tools: ['add_block'] },
-      { id: 'latex', label: 'Eq & Símbolos', tools: ['add_block'] },
-      { id: 'diagramas', label: 'Eq & Símbolos', tools: ['add_block'] },
-    ],
-  },
-  {
-    id: 'conexoes',
-    label: 'Conexões',
-    groups: [
-      { id: 'links-tags', label: 'Links & Tags', tools: ['link', 'tag'] },
-      { id: 'grafo', label: 'Grafo & Consultas', tools: ['link'] },
-      { id: 'yaml', label: 'YAML & Modelos', tools: [] },
-      { id: 'modelos', label: 'Modelos & Notas', tools: ['add_block', 'link'] },
-    ],
-  },
-  {
-    id: 'pagina',
-    label: 'Página',
-    groups: [
-      { id: 'arquivo', label: 'Arquivo & Exportar', tools: [] },
-      { id: 'design', label: 'Design & Layout', tools: ['color', 'appearance', 'zen_mode', 'toolbar_config'] },
-      { id: 'layout', label: 'Design & Layout', tools: ['appearance', 'align', 'indent_inc', 'indent_dec'] },
-    ],
-  },
-  {
-    id: 'referencias',
-    label: 'Referências',
-    groups: [
-      { id: 'sumario', label: 'Sumário & Citações', tools: ['add_block', 'find_replace'] },
-      { id: 'citacoes', label: 'Sumário & Citações', tools: ['add_block'] },
-      { id: 'mala-direta', label: 'Mala Direta', tools: [] },
-    ],
-  },
-  {
-    id: 'revisao',
-    label: 'Revisão',
-    groups: [
-      { id: 'alteracoes', label: 'Alterações & Voz', tools: [] },
-      { id: 'exibir', label: 'Exibir & Zoom', tools: ['toggle_preview', 'appearance', 'source_mode', 'find_replace'] },
-    ],
-  },
+  { id: 'texto', label: 'Texto', groups: [
+    { id: 'transferencia', label: 'Transferência', tools: ['undo', 'redo'] },
+    { id: 'fonte', label: 'Fonte', tools: ['appearance', 'bold', 'italic', 'underline', 'strike', 'inline_code'] },
+    { id: 'tamanho', label: 'Tam (pt)', tools: ['appearance'] },
+    { id: 'texto-plus', label: 'Texto+', tools: ['sup', 'sub', 'clear_fmt'] },
+    { id: 'cores', label: 'Cores', tools: ['color', 'highlight'] },
+    { id: 'paragrafo', label: 'Parágrafo', tools: ['align', 'indent_inc', 'indent_dec'] },
+    { id: 'estilos', label: 'Estilos', tools: ['convert_type'] },
+    { id: 'listas', label: 'Listas & Tarefas', tools: ['add_block'] },
+    { id: 'assistente', label: 'Assistente', tools: ['find_replace'] },
+  ] },
+  { id: 'blocos', label: 'Blocos', groups: [
+    { id: 'estruturas', label: 'Estruturas', tools: ['add_block', 'convert_type'] },
+    { id: 'callouts', label: 'Callouts (13)', tools: ['add_block'] },
+    { id: 'databases', label: 'Databases', tools: ['add_block'] },
+    { id: 'props-db', label: 'Props DB', tools: [] },
+  ] },
+  { id: 'inserir', label: 'Inserir', groups: [
+    { id: 'tabelas', label: 'Tabelas', tools: ['add_block'] },
+    { id: 'midia', label: 'Mídia & Desenho', tools: ['add_block'] },
+    { id: 'paginas-formas', label: 'Páginas & Formas', tools: ['add_block'] },
+    { id: 'equacoes', label: 'Eq & Símbolos', tools: ['add_block'] },
+  ] },
+  { id: 'conexoes', label: 'Conexões', groups: [
+    { id: 'links-tags', label: 'Links & Tags', tools: ['link', 'tag'] },
+    { id: 'grafo', label: 'Grafo & Consultas', tools: ['link'] },
+    { id: 'yaml-modelos', label: 'YAML & Modelos', tools: ['add_block', 'link'] },
+  ] },
+  { id: 'pagina', label: 'Página', groups: [
+    { id: 'arquivo-exportar', label: 'Arquivo & Exportar', tools: [] },
+    { id: 'design-layout', label: 'Design & Layout', tools: ['color', 'appearance', 'zen_mode', 'toolbar_config', 'align', 'indent_inc', 'indent_dec'] },
+  ] },
+  { id: 'referencias', label: 'Referências', groups: [
+    { id: 'sumario-citacoes', label: 'Sumário & Citações', tools: ['add_block', 'find_replace'] },
+    { id: 'mala-direta', label: 'Mala Direta', tools: [] },
+  ] },
+  { id: 'revisao', label: 'Revisão', groups: [
+    { id: 'alteracoes-voz', label: 'Alterações & Voz', tools: [] },
+    { id: 'exibir-zoom', label: 'Exibir & Zoom', tools: ['toggle_preview', 'appearance', 'source_mode', 'find_replace'] },
+  ] },
 ];
-
 function renderFormattedInline(
   text: string,
   baseColor: string,
