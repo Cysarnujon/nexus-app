@@ -62,7 +62,7 @@ import {
 } from './src/database/db';
 import BlockEditor from './src/components/BlockEditor';
 import UnifiedHtmlEditor from './src/components/UnifiedHtmlEditor';
-import NativeEditorPrototype from './src/components/NativeEditorPrototype';
+import UnifiedEditorNative from './src/components/UnifiedEditorNative';
 import GraphView from './src/components/GraphView';
 import { TagsView, TasksView } from './src/components/BrainViews';
 import HomeSearchView, {
@@ -1887,10 +1887,10 @@ function NexusAppContent() {
                   borderColor: theme.border,
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Abrir Editor Unificado"
+                accessibilityLabel="Abrir versão HTML antiga do editor"
               >
                 <Text style={{ color: theme.accent, fontSize: 13, fontWeight: '700' }}>
-                  ▣ Abrir Editor Unificado
+                  ▣ Editor HTML antigo (backup)
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1910,16 +1910,35 @@ function NexusAppContent() {
                   borderColor: theme.border,
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Abrir protótipo do Editor Nativo"
+                accessibilityLabel="Abrir Editor Unificado"
               >
                 <Text style={{ color: theme.accent, fontSize: 13, fontWeight: '700' }}>
-                  ✎ Testar Editor Nativo (protótipo)
+                  ✎ Abrir Editor Unificado
                 </Text>
               </TouchableOpacity>
             </View>
-            <NativeEditorPrototype
+            <UnifiedEditorNative
               visible={nativeEditorPrototypeVisible}
-              onClose={() => setNativeEditorPrototypeVisible(false)}
+              onClose={() => {
+                flushPendingNodeWrites();
+                setNativeEditorPrototypeVisible(false);
+                setEditorRefreshKey((key) => key + 1);
+              }}
+              noteId={`${selectedNode.id}-unified-${editorRefreshKey}`}
+              title={selectedNode.title}
+              rawContent={selectedNode.content}
+              availableNoteTitles={availableNoteTitles.filter((t) => t !== selectedNode.title)}
+              theme={theme}
+              prefs={editorPrefs}
+              toolbarIds={toolbarIds}
+              isZenMode={isZenMode}
+              onChangePrefs={handlePrefsChange}
+              onChangeToolbar={handleToolbarChange}
+              onToggleZenMode={() => setIsZenMode((z) => !z)}
+              onChangeSerialized={(serialized) =>
+                handleEditPage(selectedNode.id, selectedNode.title, serialized)
+              }
+              onPressInternalLink={openLinkedNoteByTitle}
             />
             <BlockEditor
               noteId={`${selectedNode.id}-${editorRefreshKey}`}
