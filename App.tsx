@@ -203,6 +203,7 @@ function NexusAppContent() {
     DEFAULT_TOOLBAR_IDS
   );
   const [isZenMode, setIsZenMode] = useState(false);
+  const [spacesEditorToolbar, setSpacesEditorToolbar] = useState<React.ReactNode | null>(null);
 
   const [customSources, setCustomSources] = useState<SearchSource[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearchItem[]>([]);
@@ -1886,6 +1887,7 @@ function NexusAppContent() {
                 handleEditPage(selectedNode.id, selectedNode.title, serialized)
               }
               onPressInternalLink={openLinkedNoteByTitle}
+              onKeyboardToolbarChange={setSpacesEditorToolbar}
             />
 
             {!isZenMode && (
@@ -1956,6 +1958,7 @@ function NexusAppContent() {
               </>
             )}
           </ScrollView>
+          {spacesEditorToolbar}
         </View>
       ) : (
         <View style={[styles.container, { backgroundColor: theme.bg }]}>
