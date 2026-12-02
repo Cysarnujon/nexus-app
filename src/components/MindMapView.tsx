@@ -633,25 +633,40 @@ export default function MindMapView({
   };
 
   const duplicateSelectedNode = () => {
-    if (!selectedNode || !selectedNode.parentId) {
-      Alert.alert('Não é possível duplicar', 'O tópico central não pode ser duplicado como ramo.');
+    const chosen = new Set(selectedIds.length ? selectedIds : selectedNode ? [selectedNode.id] : []);
+    const roots = activeDoc.nodes.filter((node) => {
+      if (!chosen.has(node.id) || node.parentId === null) return false;
+      let parentId = node.parentId;
+      while (parentId) {
+        if (chosen.has(parentId)) return false;
+        parentId = activeDoc.nodes.find((candidate) => candidate.id === parentId)?.parentId ?? null;
+      }
+      return true;
+    });
+    if (!roots.length) {
+      Alert.alert('Não é possível duplicar', 'Selecione um ou mais tópicos que não sejam o centro do mapa.');
       return;
     }
-    const branchIds = new Set([selectedNode.id, ...getDescendantNodeIds(activeDoc.nodes, selectedNode.id)]);
-    const branchNodes = activeDoc.nodes.filter((node) => branchIds.has(node.id));
-    const idMap = new Map(branchNodes.map((node) => [node.id, makeId('mm')]));
-    const duplicatedNodes = branchNodes.map((node) => ({
+    const sourceIds = new Set<string>();
+    roots.forEach((root) => {
+      sourceIds.add(root.id);
+      getDescendantNodeIds(activeDoc.nodes, root.id).forEach((id) => sourceIds.add(id));
+    });
+    const sourceNodes = activeDoc.nodes.filter((node) => sourceIds.has(node.id));
+    const idMap = new Map(sourceNodes.map((node) => [node.id, makeId('mm')]));
+    const rootIds = new Set(roots.map((node) => node.id));
+    const duplicatedNodes = sourceNodes.map((node) => ({
       ...node,
       id: idMap.get(node.id)!,
-      parentId: node.id === selectedNode.id ? selectedNode.parentId : (node.parentId ? idMap.get(node.parentId) ?? selectedNode.parentId : selectedNode.parentId),
-      title: node.id === selectedNode.id ? `${node.title} (Cópia)` : node.title,
+      parentId: rootIds.has(node.id) ? node.parentId : (node.parentId ? idMap.get(node.parentId) ?? node.parentId : null),
+      title: rootIds.has(node.id) ? `${node.title} (Cópia)` : node.title,
       x: node.x + 34,
       y: node.y + 48,
       todos: node.todos?.map((todo) => ({ ...todo, id: makeId('td') })),
       tags: node.tags ? [...node.tags] : undefined,
     }));
     const duplicatedConnections = (activeDoc.connections ?? [])
-      .filter((connection) => branchIds.has(connection.sourceNodeId) && branchIds.has(connection.targetNodeId))
+      .filter((connection) => sourceIds.has(connection.sourceNodeId) && sourceIds.has(connection.targetNodeId))
       .map((connection) => ({
         ...connection,
         id: makeId('conn'),
@@ -660,10 +675,9 @@ export default function MindMapView({
       }));
     const nextNodes = computeAutoLayout([...activeDoc.nodes, ...duplicatedNodes], activeDoc.layout);
     commitActiveDoc({ ...activeDoc, nodes: nextNodes, connections: [...(activeDoc.connections ?? []), ...duplicatedConnections] }, true);
-    setSelectedIds([idMap.get(selectedNode.id)!]);
-    Alert.alert('Ramo duplicado', `${duplicatedNodes.length} tópicos e ${duplicatedConnections.length} conexões foram copiados.`);
+    setSelectedIds(roots.map((root) => idMap.get(root.id)!));
+    Alert.alert('Duplicação concluída', `${roots.length} ramo(s), ${duplicatedNodes.length} tópicos e ${duplicatedConnections.length} conexões duplicados.`);
   };
-
   const copySelectedBranch = () => {
     if (!selectedNode) return;
     const ids = new Set([selectedNode.id, ...getDescendantNodeIds(activeDoc.nodes, selectedNode.id)]);
