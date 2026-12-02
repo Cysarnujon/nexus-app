@@ -3,6 +3,7 @@ import {
   Alert,
   Linking,
   Modal,
+  Keyboard,
   Platform,
   ScrollView,
   StyleSheet,
@@ -45,6 +46,7 @@ interface BlockEditorProps {
   onToggleZenMode: () => void;
   onChangeSerialized: (serialized: string) => void;
   onPressInternalLink: (title: string) => void;
+  onKeyboardToolbarChange?: (toolbar: React.ReactNode | null) => void;
 }
 
 const CALLOUT_STYLES: Record<
@@ -77,7 +79,63 @@ const MEDIA_TYPES = new Set<BlockType>([
   'audio',
   'file',
 ]);
+const VALID_EDITOR_BLOCK_TYPES = new Set<BlockType>([
+  'paragraph', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'subtitle', 'caption',
+  'small', 'preformatted', 'bullet', 'numbered', 'todo', 'steps', 'definition',
+  'toggle', 'toggle_h1', 'toggle_h2', 'quote', 'callout', 'code', 'math',
+  'footnote', 'divider', 'pagebreak', 'table', 'kanban', 'chart', 'tabs',
+  'timeline', 'toc', 'button', 'bookmark', 'image', 'gallery', 'video',
+  'audio', 'file',
+]);
 
+type UnifiedToolbarAction = ToolbarToolId | 'appearance' | 'toggle_preview' | 'zen_mode' | 'toolbar_config' | 'source_mode';
+
+const UNIFIED_EDITOR_TABS: {
+  id: string;
+  label: string;
+  groups: { id: string; label: string; tools: UnifiedToolbarAction[] }[];
+}[] = [
+  { id: 'texto', label: 'Texto', groups: [
+    { id: 'transferencia', label: 'Transferência', tools: [] },
+    { id: 'fonte', label: 'Fonte', tools: ['appearance', 'bold', 'italic', 'underline', 'strike', 'inline_code'] },
+    { id: 'tamanho', label: 'Tam (pt)', tools: ['appearance'] },
+    { id: 'texto-plus', label: 'Texto+', tools: ['sup', 'sub', 'clear_fmt'] },
+    { id: 'cores', label: 'Cores', tools: ['color', 'highlight'] },
+    { id: 'paragrafo', label: 'Parágrafo', tools: ['align', 'indent_inc', 'indent_dec'] },
+    { id: 'estilos', label: 'Estilos', tools: ['convert_type'] },
+    { id: 'listas', label: 'Listas & Tarefas', tools: ['add_block'] },
+    { id: 'assistente', label: 'Assistente', tools: ['find_replace'] },
+  ] },
+  { id: 'blocos', label: 'Blocos', groups: [
+    { id: 'estruturas', label: 'Estruturas', tools: ['add_block', 'convert_type'] },
+    { id: 'callouts', label: 'Callouts (13)', tools: ['add_block'] },
+    { id: 'databases', label: 'Databases', tools: ['add_block'] },
+    { id: 'props-db', label: 'Props DB', tools: [] },
+  ] },
+  { id: 'inserir', label: 'Inserir', groups: [
+    { id: 'tabelas', label: 'Tabelas', tools: ['add_block'] },
+    { id: 'midia', label: 'Mídia & Desenho', tools: ['add_block'] },
+    { id: 'paginas-formas', label: 'Páginas & Formas', tools: ['add_block'] },
+    { id: 'equacoes', label: 'Eq & Símbolos', tools: ['add_block'] },
+  ] },
+  { id: 'conexoes', label: 'Conexões', groups: [
+    { id: 'links-tags', label: 'Links & Tags', tools: ['link', 'tag'] },
+    { id: 'grafo', label: 'Grafo & Consultas', tools: ['link'] },
+    { id: 'yaml-modelos', label: 'YAML & Modelos', tools: ['add_block', 'link'] },
+  ] },
+  { id: 'pagina', label: 'Página', groups: [
+    { id: 'arquivo-exportar', label: 'Arquivo & Exportar', tools: [] },
+    { id: 'design-layout', label: 'Design & Layout', tools: ['color', 'appearance', 'zen_mode', 'toolbar_config', 'align', 'indent_inc', 'indent_dec'] },
+  ] },
+  { id: 'referencias', label: 'Referências', groups: [
+    { id: 'sumario-citacoes', label: 'Sumário & Citações', tools: ['add_block', 'find_replace'] },
+    { id: 'mala-direta', label: 'Mala Direta', tools: [] },
+  ] },
+  { id: 'revisao', label: 'Revisão', groups: [
+    { id: 'alteracoes-voz', label: 'Alterações & Voz', tools: [] },
+    { id: 'exibir-zoom', label: 'Exibir & Zoom', tools: ['toggle_preview', 'appearance', 'source_mode', 'find_replace'] },
+  ] },
+];
 function renderFormattedInline(
   text: string,
   baseColor: string,
@@ -218,6 +276,7 @@ export default function BlockEditor({
   onToggleZenMode,
   onChangeSerialized,
   onPressInternalLink,
+  onKeyboardToolbarChange,
 }: BlockEditorProps) {
   const [blocks, setBlocks] = useState<EditorBlock[]>(() =>
     parseContentToBlocks(rawContent)
@@ -226,6 +285,16 @@ export default function BlockEditor({
   const [redoStack, setRedoStack] = useState<EditorBlock[][]>([]);
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const [activeEditorTab, setActiveEditorTab] = useState('texto');
+  const [activeEditorGroup, setActiveEditorGroup] = useState('transferencia');
+  const [toolbarViewModeSelects, setToolbarViewModeSelects] = useState(true);
+  const [toolbarGroupMenuVisible, setToolbarGroupMenuVisible] = useState(false);
+  const [hasTextSelection, setHasTextSelection] = useState(false);
+  const [sourceModalVisible, setSourceModalVisible] = useState(false);
+  const [sourceDraft, setSourceDraft] = useState('');
+  const selectionByBlockRef = useRef<Record<string, { start: number; end: number }>>({});
+  const activeTextInputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
 
   const [insertModalVisible, setInsertModalVisible] = useState(false);
   const [insertMode, setInsertMode] = useState<'add' | 'convert'>('add');
@@ -238,6 +307,17 @@ export default function BlockEditor({
   const [findModalVisible, setFindModalVisible] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSubscription = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const parsed = parseContentToBlocks(rawContent);
@@ -419,6 +499,26 @@ export default function BlockEditor({
     setActiveBlockId(fallback);
   };
 
+  const applyInlineFormat = (prefix: string, suffix: string, placeholder: string) => {
+    if (!activeBlock || ADVANCED_TYPES.has(activeBlock.type) || MEDIA_TYPES.has(activeBlock.type)) return;
+    const currentSelection = selectionByBlockRef.current[activeBlock.id] ?? {
+      start: activeBlock.text.length,
+      end: activeBlock.text.length,
+    };
+    const start = Math.max(0, Math.min(currentSelection.start, activeBlock.text.length));
+    const end = Math.max(start, Math.min(currentSelection.end, activeBlock.text.length));
+    const selectedText = activeBlock.text.slice(start, end);
+    const formattedText = selectedText || placeholder;
+    const nextText = `${activeBlock.text.slice(0, start)}${prefix}${formattedText}${suffix}${activeBlock.text.slice(end)}`;
+    const nextSelection = { start: start + prefix.length, end: start + prefix.length + formattedText.length };
+    selectionByBlockRef.current[activeBlock.id] = nextSelection;
+    updateBlockPatch(activeBlock.id, { text: nextText }, true);
+    requestAnimationFrame(() => {
+      activeTextInputRef.current?.focus();
+      activeTextInputRef.current?.setNativeProps({ selection: nextSelection });
+    });
+  };
+
   const appendSnippetToActive = (snippet: string) => {
     if (
       !activeBlock ||
@@ -526,6 +626,48 @@ export default function BlockEditor({
     }
   };
 
+  const openSourceMode = () => {
+    setSourceDraft(serializeBlocks(blocks));
+    setSourceModalVisible(true);
+  };
+
+  const applySourceMode = () => {
+    try {
+      const parsed = JSON.parse(sourceDraft);
+      if (
+        parsed?.v !== 3 ||
+        !Array.isArray(parsed.blocks) ||
+        parsed.blocks.length === 0 ||
+        !parsed.blocks.every((block: any) =>
+          block &&
+          typeof block.id === 'string' &&
+          block.id.trim().length > 0 &&
+          VALID_EDITOR_BLOCK_TYPES.has(block.type) &&
+          typeof block.text === 'string'
+        ) ||
+        new Set(parsed.blocks.map((block: any) => block.id)).size !== parsed.blocks.length
+      ) {
+        throw new Error('Formato de documento inválido.');
+      }
+
+      const safeBlocks = parsed.blocks.map((block: any) => {
+        const safe = createBlock(block.type as BlockType, block.text);
+        return {
+          ...safe,
+          ...block,
+          id: block.id,
+          type: block.type,
+          text: block.text,
+        } as EditorBlock;
+      });
+      commitBlocks(safeBlocks, true);
+      setSourceModalVisible(false);
+      Alert.alert('Fonte aplicada', 'O conteúdo foi validado e atualizado.');
+    } catch {
+      Alert.alert('Não foi possível aplicar', 'O JSON não corresponde ao formato de documento do Nexus. O conteúdo atual foi preservado.');
+    }
+  };
+
   const runTool = (toolId: ToolbarToolId) => {
     const now = new Date();
     switch (toolId) {
@@ -553,28 +695,28 @@ export default function BlockEditor({
         appendSnippetToActive('#tag');
         break;
       case 'bold':
-        appendSnippetToActive('**negrito**');
+        applyInlineFormat('**', '**', 'negrito');
         break;
       case 'italic':
-        appendSnippetToActive('*itálico*');
+        applyInlineFormat('*', '*', 'itálico');
         break;
       case 'underline':
-        appendSnippetToActive('__sublinhado__');
+        applyInlineFormat('__', '__', 'sublinhado');
         break;
       case 'strike':
-        appendSnippetToActive('~~tachado~~');
+        applyInlineFormat('~~', '~~', 'tachado');
         break;
       case 'highlight':
-        appendSnippetToActive('==destaque==');
+        applyInlineFormat('==', '==', 'destaque');
         break;
       case 'inline_code':
-        appendSnippetToActive('`código`');
+        applyInlineFormat('`', '`', 'código');
         break;
       case 'sup':
-        appendSnippetToActive('^2^');
+        applyInlineFormat('^', '^', '2');
         break;
       case 'sub':
-        appendSnippetToActive('~2~');
+        applyInlineFormat('~', '~', '2');
         break;
       case 'clear_fmt':
         clearFormattingOnActive();
@@ -670,83 +812,143 @@ export default function BlockEditor({
       ? 'monospace'
       : undefined;
 
+  const shouldShowToolbar = !isPreviewMode && isKeyboardVisible && Boolean(activeBlockId);
+  const editorToolbar = shouldShowToolbar ? (
+    <View style={[styles.toolbarCard, styles.dynamicToolbarCard, { backgroundColor: '#141417', borderColor: '#3F3F46' }]}>
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.compactCommandRow}>
+        <TouchableOpacity style={styles.tecladoMasterButton} onPress={() => setFindModalVisible(true)}>
+          <Text style={styles.tecladoMasterText}>🔍 Buscar</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tecladoMasterButton} onPress={() => setFindModalVisible(true)}>
+          <Text style={styles.tecladoMasterText}>/</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tecladoMasterButton, { backgroundColor: '#2563EB' }]} onPress={() => setToolbarViewModeSelects((value) => !value)}>
+          <Text style={styles.tecladoMasterText}>{toolbarViewModeSelects ? '📦 Caixas' : '🔘 Botões'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tecladoMasterButton, { backgroundColor: '#991B1B' }]} onPress={() => Keyboard.dismiss()}>
+          <Text style={styles.tecladoMasterText}>⌨⌄</Text>
+        </TouchableOpacity>
+      </ScrollView>
+
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.compactTabRow}>
+        {UNIFIED_EDITOR_TABS.map((tab) => {
+          const selected = activeEditorTab === tab.id;
+          return (
+            <TouchableOpacity key={tab.id}
+              style={[styles.compactEditorTab, { borderColor: selected ? '#2563EB' : '#3F3F46', backgroundColor: selected ? '#2563EB' : '#18181B' }]}
+              onPress={() => { setActiveEditorTab(tab.id); setActiveEditorGroup(tab.groups[0]?.id ?? ''); }}
+              accessibilityRole="tab" accessibilityState={{ selected }}>
+              <Text style={[styles.compactEditorTabText, { color: '#FFFFFF' }]}>{tab.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {(() => {
+        const tab = UNIFIED_EDITOR_TABS.find((item) => item.id === activeEditorTab);
+        const group = tab?.groups.find((item) => item.id === activeEditorGroup) ?? tab?.groups[0];
+        const actions = toolbarViewModeSelects ? (group?.tools ?? []) : Array.from(new Set((tab?.groups ?? []).flatMap((item) => item.tools)));
+        const quickTools: { label: string; tool: ToolbarToolId }[] = activeEditorTab === 'texto'
+          ? [{ label: 'N', tool: 'bold' }, { label: 'I', tool: 'italic' }, { label: 'S', tool: 'underline' }, { label: 'abc', tool: 'strike' }]
+          : [];
+        return (
+          <>
+            {toolbarViewModeSelects && <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tecladoGroupRow}>
+              {tab?.groups.map((item) => {
+                const selected = item.id === group?.id;
+                return (
+                  <TouchableOpacity key={item.id}
+                    style={[styles.tecladoGroupButton, { backgroundColor: selected ? '#27272A' : '#1C1C1F', borderColor: selected ? '#71717A' : '#3F3F46' }]}
+                    onPress={() => { setActiveEditorGroup(item.id); setToolbarGroupMenuVisible(true); }}>
+                    <Text style={styles.tecladoGroupText}>{item.label}{toolbarViewModeSelects ? ' ▾' : ''}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>}
+            <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.compactCommandRow}>
+              {quickTools.map((item) => (
+                <TouchableOpacity key={item.tool} style={styles.tecladoActionButton} onPress={() => runTool(item.tool)}>
+                  <Text style={styles.tecladoActionText}>{item.label}</Text>
+                </TouchableOpacity>
+              ))}
+              {!toolbarViewModeSelects && actions.map((toolId) => {
+                const isAppearance = toolId === 'appearance';
+                const isPreviewToggle = toolId === 'toggle_preview';
+                const isZenModeAction = toolId === 'zen_mode';
+                const isToolbarConfigAction = toolId === 'toolbar_config';
+                const isSourceModeAction = toolId === 'source_mode';
+                const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
+                if (!def && !isAppearance && !isPreviewToggle && !isZenModeAction && !isToolbarConfigAction && !isSourceModeAction) return null;
+                const label = def?.label ?? (isAppearance ? 'Preferências' : isPreviewToggle ? 'Visualizar' : isZenModeAction ? 'Modo foco' : isToolbarConfigAction ? 'Configurar barra' : 'Código-fonte');
+                const icon = def?.icon ?? (isAppearance ? 'Aa' : isPreviewToggle ? '▣' : isZenModeAction ? '⛶' : isToolbarConfigAction ? '⚙' : '</>');
+                return (
+                  <TouchableOpacity key={toolId} style={styles.tecladoActionButton}
+                    onPressIn={() => activeTextInputRef.current?.focus()}
+                    onPress={() => {
+                      if (isAppearance) setAppearanceVisible(true);
+                      else if (isPreviewToggle) setIsPreviewMode((value) => !value);
+                      else if (isZenModeAction) onToggleZenMode();
+                      else if (isToolbarConfigAction) setToolbarConfigVisible(true);
+                      else if (isSourceModeAction) openSourceMode();
+                      else runTool(toolId as ToolbarToolId);
+                    }}>
+                    <Text style={styles.tecladoActionText}>{icon} {label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            <Modal visible={toolbarGroupMenuVisible && toolbarViewModeSelects} transparent animationType="fade" onRequestClose={() => setToolbarGroupMenuVisible(false)}>
+              <View style={styles.tecladoMenuBackdrop}>
+                <View style={styles.tecladoMenuCard}>
+                  <View style={styles.tecladoMenuHeader}>
+                    <Text style={styles.tecladoMenuTitle}>{group?.label ?? 'Ferramentas'}</Text>
+                    <TouchableOpacity onPress={() => setToolbarGroupMenuVisible(false)}><Text style={styles.tecladoMenuClose}>✕</Text></TouchableOpacity>
+                  </View>
+                  <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: 360 }}>
+                    {(group?.tools ?? []).map((toolId) => {
+                      const isAppearance = toolId === 'appearance';
+                      const isPreviewToggle = toolId === 'toggle_preview';
+                      const isZenModeAction = toolId === 'zen_mode';
+                      const isToolbarConfigAction = toolId === 'toolbar_config';
+                      const isSourceModeAction = toolId === 'source_mode';
+                      const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
+                      if (!def && !isAppearance && !isPreviewToggle && !isZenModeAction && !isToolbarConfigAction && !isSourceModeAction) return null;
+                      const label = def?.label ?? (isAppearance ? 'Preferências' : isPreviewToggle ? 'Visualizar' : isZenModeAction ? 'Modo foco' : isToolbarConfigAction ? 'Configurar barra' : 'Código-fonte');
+                      const icon = def?.icon ?? (isAppearance ? 'Aa' : isPreviewToggle ? '▣' : isZenModeAction ? '⛶' : isToolbarConfigAction ? '⚙' : '</>');
+                      return (
+                        <TouchableOpacity key={toolId} style={styles.tecladoMenuItem} onPress={() => {
+                          setToolbarGroupMenuVisible(false);
+                          if (isAppearance) setAppearanceVisible(true);
+                          else if (isPreviewToggle) setIsPreviewMode((value) => !value);
+                          else if (isZenModeAction) onToggleZenMode();
+                          else if (isToolbarConfigAction) setToolbarConfigVisible(true);
+                          else if (isSourceModeAction) openSourceMode();
+                          else runTool(toolId as ToolbarToolId);
+                        }}>
+                          <Text style={styles.tecladoMenuItemText}>{icon}  {label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    {(group?.tools.length ?? 0) === 0 && <Text style={styles.tecladoMenuEmpty}>Este grupo ainda não tem comandos integrados ao editor Nexus.</Text>}
+                  </ScrollView>
+                </View>
+              </View>
+            </Modal>
+          </>
+        );
+      })()}
+    </View>
+  ) : null;
+  useEffect(() => {
+    onKeyboardToolbarChange?.(editorToolbar);
+  }, [shouldShowToolbar, activeBlockId, activeEditorTab, activeEditorGroup, toolbarViewModeSelects, hasTextSelection, blocks, undoStack, redoStack, theme, prefs, onKeyboardToolbarChange]);
+
+  useEffect(() => () => onKeyboardToolbarChange?.(null), [onKeyboardToolbarChange]);
+
   let listCounter = 0;
 
   return (
     <View style={styles.wrapper}>
-      <View style={styles.editorTopBar}>
-        <View
-          style={[
-            styles.topLeftGroup,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <TouchableOpacity
-            style={[
-              styles.modePill,
-              !isPreviewMode && { backgroundColor: theme.accent },
-            ]}
-            onPress={() => setIsPreviewMode(false)}
-          >
-            <Text
-              style={[
-                styles.modePillText,
-                { color: !isPreviewMode ? '#FFF' : theme.textDim },
-              ]}
-            >
-              ✏️ Blocos
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.modePill,
-              isPreviewMode && { backgroundColor: theme.accent },
-            ]}
-            onPress={() => setIsPreviewMode(true)}
-          >
-            <Text
-              style={[
-                styles.modePillText,
-                { color: isPreviewMode ? '#FFF' : theme.textDim },
-              ]}
-            >
-              👁 Leitura
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.topRightGroup}>
-          <Text style={[styles.statsText, { color: theme.textDim }]}>
-            {stats.words}p • {stats.chars}c
-          </Text>
-          <TouchableOpacity
-            style={[styles.iconMiniBtn, { backgroundColor: theme.surfaceAlt }]}
-            onPress={() => setAppearanceVisible(true)}
-          >
-            <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-              Aa
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.iconMiniBtn,
-              {
-                backgroundColor: isZenMode ? theme.accent : theme.surfaceAlt,
-              },
-            ]}
-            onPress={onToggleZenMode}
-          >
-            <Text style={{ fontSize: 12 }}>{isZenMode ? '⤢' : '🧘'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.iconMiniBtn, { backgroundColor: theme.surfaceAlt }]}
-            onPress={() => setToolbarConfigVisible(true)}
-          >
-            <Text style={{ fontSize: 12 }}>🔧</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
       <View
         style={[
           styles.blocksContainer,
@@ -1250,8 +1452,20 @@ export default function BlockEditor({
                       { color: resolvedColor, fontFamily: customFontFamily },
                       alignStyle,
                     ]}
+                    ref={(node) => {
+                      if (activeBlock?.id === block.id) activeTextInputRef.current = node;
+                    }}
                     value={block.text}
-                    onFocus={() => setActiveBlockId(block.id)}
+                    onFocus={() => {
+                      setActiveBlockId(block.id);
+                      setHasTextSelection(false);
+                    }}
+                    onSelectionChange={(event) => {
+                      selectionByBlockRef.current[block.id] = event.nativeEvent.selection;
+                      if (activeBlockId === block.id) {
+                        setHasTextSelection(event.nativeEvent.selection.end > event.nativeEvent.selection.start);
+                      }
+                    }}
                     onChangeText={(t) => handleTextChange(block.id, t)}
                     multiline
                     placeholder={
@@ -1283,50 +1497,41 @@ export default function BlockEditor({
         )}
       </View>
 
-      {!isPreviewMode && (
-        <View
-          style={[
-            styles.toolbarCard,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.toolbarRow}
-          >
-            {toolbarIds.map((toolId) => {
-              const def = ALL_TOOLBAR_TOOLS.find((t) => t.id === toolId);
-              if (!def) return null;
-              const isPrimary = toolId === 'add_block';
-              const isDanger = toolId === 'delete';
-              return (
-                <TouchableOpacity
-                  key={toolId}
-                  style={[
-                    styles.toolBtn,
-                    { backgroundColor: theme.surfaceAlt },
-                    isPrimary && { backgroundColor: theme.accent },
-                    isDanger && { backgroundColor: '#450A0A' },
-                  ]}
-                  onPress={() => runTool(toolId)}
-                >
-                  <Text
-                    style={[
-                      styles.toolBtnText,
-                      { color: theme.text },
-                      isPrimary && { color: '#FFF', fontWeight: '800' },
-                      isDanger && { color: '#FCA5A5' },
-                    ]}
-                  >
-                    {isPrimary ? '+ Bloco' : def.icon}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+
+
+      <Modal
+        visible={sourceModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSourceModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalBox, { maxHeight: '88%', backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}> &lt;/&gt; Fonte do documento</Text>
+            <Text style={{ color: theme.textDim, fontSize: 11, marginBottom: 8 }}>
+              Edite o JSON versionado do documento. A aplicação só ocorre se a estrutura for validada.
+            </Text>
+            <TextInput
+              value={sourceDraft}
+              onChangeText={setSourceDraft}
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              style={[styles.sourceEditorInput, { color: theme.text, backgroundColor: theme.bg, borderColor: theme.border }]}
+              textAlignVertical="top"
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 4 }}>
+              <TouchableOpacity onPress={() => setSourceModalVisible(false)} style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 }}>
+                <Text style={{ color: theme.textDim, fontWeight: '600' }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={applySourceMode} style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8, backgroundColor: theme.accent }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Validar e aplicar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
-      )}
+      </Modal>
 
       <Modal
         visible={insertModalVisible}
@@ -2031,11 +2236,122 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   toolbarCard: {
-    marginTop: 10,
-    borderRadius: 12,
+    marginTop: 2,
+    borderRadius: 8,
     borderWidth: 1,
-    paddingVertical: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 5,
+  },
+  dynamicToolbarCard: {
+    marginBottom: 3,
+    marginTop: 2,
+    elevation: 5,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  dynamicToolbarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    paddingBottom: 6,
+  },
+  masterToolbarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingBottom: 7,
+  },
+  masterToolBtn: {
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  masterToolText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  tabToolbarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingBottom: 7,
+  },
+  editorTabBtn: {
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  editorTabText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  editorGroupBtn: {
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  editorGroupText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  tecladoMenuBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  tecladoMenuCard: { backgroundColor: '#18181B', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 14, borderWidth: 1, borderColor: '#3F3F46' },
+  tecladoMenuHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#3F3F46' },
+  tecladoMenuTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  tecladoMenuClose: { color: '#FFFFFF', fontSize: 18, paddingHorizontal: 8, paddingVertical: 3 },
+  tecladoMenuItem: { paddingVertical: 12, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: '#27272A' },
+  tecladoMenuItemText: { color: '#FFFFFF', fontSize: 13 },
+  tecladoMenuEmpty: { color: '#A1A1AA', fontSize: 12, padding: 12 },
+  tecladoMasterButton: { backgroundColor: '#27272A', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 7, marginRight: 4 },
+  tecladoMasterText: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
+  tecladoGroupRow: { paddingHorizontal: 6, paddingVertical: 5, alignItems: 'center' },
+  tecladoGroupButton: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 7, marginRight: 5 },
+  tecladoGroupText: { color: '#E4E4E7', fontSize: 10.5, fontWeight: '600' },
+  tecladoActionButton: { backgroundColor: '#27272A', borderColor: '#3F3F46', borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 7, marginRight: 5 },
+  tecladoActionText: { color: '#FFFFFF', fontSize: 11, fontWeight: '500' },
+  compactTabRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingBottom: 3,
+  },
+  compactEditorTab: {
+    borderWidth: 1,
+    borderRadius: 6,
     paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  compactEditorTabText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  compactCommandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingTop: 2,
+  },
+  compactCommandBtn: {
+    minWidth: 29,
+    height: 28,
+    paddingHorizontal: 7,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactCommandText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  contextualToolbar: {
+    marginBottom: 3,
   },
   toolbarRow: {
     flexDirection: 'row',
@@ -2074,6 +2390,16 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     marginBottom: 10,
+  },
+  sourceEditorInput: {
+    minHeight: 260,
+    maxHeight: 480,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    fontSize: 11,
+    fontFamily: 'monospace',
+    marginBottom: 12,
   },
   searchModalInput: {
     borderWidth: 1,
