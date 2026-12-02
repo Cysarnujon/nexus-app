@@ -16,6 +16,7 @@ on:
       - feature/nexus-mindmap-complete-394
       - feature/spaces-dynamic-editor-toolbar
       - feature/unified-editor-sqlite-storage
+      - feature/unified-editor-native-parallel
 
 jobs:
   build-android:
@@ -52,6 +53,9 @@ jobs:
 
       - name: Run Mind Map engine tests
         run: npm run test:mindmap
+
+      - name: Run Unified Editor document model tests
+        run: npm run test:unified-editor
 
       - name: Generate Android project (Expo Prebuild)
         run: npx expo prebuild --platform android --no-install

@@ -6,7 +6,8 @@
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
-    "test:mindmap": "node --test scripts/test-mindmap-engine.cjs"
+    "test:mindmap": "node --test scripts/test-mindmap-engine.cjs",
+    "test:unified-editor": "node --test scripts/test-unified-editor-model.cjs"
   },
   "dependencies": {
     "expo": "~58.0.0",

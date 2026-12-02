@@ -62,6 +62,7 @@ import {
 } from './src/database/db';
 import BlockEditor from './src/components/BlockEditor';
 import UnifiedHtmlEditor from './src/components/UnifiedHtmlEditor';
+import NativeEditorPrototype from './src/components/NativeEditorPrototype';
 import GraphView from './src/components/GraphView';
 import { TagsView, TasksView } from './src/components/BrainViews';
 import HomeSearchView, {
@@ -205,6 +206,7 @@ function NexusAppContent() {
   );
   const [isZenMode, setIsZenMode] = useState(false);
   const [unifiedHtmlEditorVisible, setUnifiedHtmlEditorVisible] = useState(false);
+  const [nativeEditorPrototypeVisible, setNativeEditorPrototypeVisible] = useState(false);
 
   const [customSources, setCustomSources] = useState<SearchSource[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearchItem[]>([]);
@@ -1895,6 +1897,29 @@ function NexusAppContent() {
             <UnifiedHtmlEditor
               visible={unifiedHtmlEditorVisible}
               onClose={() => setUnifiedHtmlEditorVisible(false)}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 10 }}>
+              <TouchableOpacity
+                onPress={() => setNativeEditorPrototypeVisible(true)}
+                style={{
+                  paddingHorizontal: 13,
+                  paddingVertical: 9,
+                  borderRadius: 10,
+                  backgroundColor: theme.surface,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir protótipo do Editor Nativo"
+              >
+                <Text style={{ color: theme.accent, fontSize: 13, fontWeight: '700' }}>
+                  ✎ Testar Editor Nativo (protótipo)
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <NativeEditorPrototype
+              visible={nativeEditorPrototypeVisible}
+              onClose={() => setNativeEditorPrototypeVisible(false)}
             />
             <BlockEditor
               noteId={`${selectedNode.id}-${editorRefreshKey}`}
