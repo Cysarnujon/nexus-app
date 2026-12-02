@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
-import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import WebView, { WebViewMessageEvent } from 'react-native-webview';
 import { UNIFIED_EDITOR_HTML } from '../editor/UnifiedEditorHtml';
 import { getUnifiedEditorVault, saveUnifiedEditorVault } from '../database/db';
 
@@ -10,7 +10,7 @@ interface UnifiedHtmlEditorProps {
 }
 
 export default function UnifiedHtmlEditor({ visible, onClose }: UnifiedHtmlEditorProps) {
-  const webViewRef = React.useRef<WebView>(null);
+  const webViewRef = React.useRef<React.ElementRef<typeof WebView> | null>(null);
 
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
