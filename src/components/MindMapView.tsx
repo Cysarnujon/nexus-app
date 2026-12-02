@@ -2809,6 +2809,23 @@ export default function MindMapView({
             <TouchableOpacity disabled={selectedIds.length < 2} onPress={applyStyleToSelection} style={[styles.menuBtn,{backgroundColor:selectedIds.length > 1 ? theme.accent : theme.surfaceAlt,opacity:selectedIds.length > 1 ? 1 : 0.5}]}>
               <Text style={{color:selectedIds.length > 1 ? '#FFF' : theme.text,fontWeight:'700'}}>Aplicar estilo do tópico principal aos selecionados</Text>
             </TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 7, marginTop: 8 }}>
+              <TouchableOpacity disabled={selectedIds.length < 2} onPress={duplicateSelectedNode} style={[styles.actBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedIds.length > 1 ? theme.accent : theme.surfaceAlt, opacity: selectedIds.length > 1 ? 1 : 0.5 }]}>
+                <Text style={{ color: selectedIds.length > 1 ? '#FFF' : theme.text, fontWeight: '700', fontSize: 11 }}>⎘ Duplicar seleção</Text>
+              </TouchableOpacity>
+              <TouchableOpacity disabled={selectedIds.length < 2} onPress={() => Alert.alert('Excluir seleção?', `Os tópicos selecionados e seus descendentes serão removidos. O centro do mapa será preservado.`, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: deleteSelectedNodes }])} style={[styles.actBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedIds.length > 1 ? '#450A0A' : theme.surfaceAlt, opacity: selectedIds.length > 1 ? 1 : 0.5 }]}>
+                <Text style={{ color: selectedIds.length > 1 ? '#FCA5A5' : theme.text, fontWeight: '700', fontSize: 11 }}>⌫ Excluir seleção</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 12 }]}>COR RÁPIDA DA SELEÇÃO</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, alignItems: 'center' }}>
+              {COLOR_SWATCHES.map((color) => (
+                <TouchableOpacity key={color} disabled={selectedIds.length < 2} onPress={() => batchStyleSelected({ fillColor: color })} accessibilityRole="button" accessibilityLabel={`Aplicar cor ${color} aos tópicos selecionados`} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: color, borderWidth: 2, borderColor: selectedIds.length > 1 ? theme.text : theme.border, opacity: selectedIds.length > 1 ? 1 : 0.35 }} />
+              ))}
+            </View>
+            <TouchableOpacity disabled={selectedIds.length < 2} onPress={() => { setSelectedIds([]); setMultiSelectMode(false); setContextToolbarVisible(false); setContextMoreVisible(false); }} style={[styles.menuBtn, { marginTop: 10, backgroundColor: theme.surfaceAlt, opacity: selectedIds.length > 1 ? 1 : 0.45 }]}>
+              <Text style={{ color: theme.text, fontWeight: '700', textAlign: 'center' }}>Limpar seleção múltipla</Text>
+            </TouchableOpacity>
             </ScrollView>
             <TouchableOpacity onPress={() => setArrangeModalVisible(false)} style={{ alignItems: 'center', paddingTop: 12 }}><Text style={{ color: theme.textDim, fontWeight: '700' }}>Fechar</Text></TouchableOpacity>
           </View>
