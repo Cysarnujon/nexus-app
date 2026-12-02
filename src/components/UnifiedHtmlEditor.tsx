@@ -1,7 +1,8 @@
 import React from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { UNIFIED_EDITOR_HTML } from '../editor/UnifiedEditorHtml';
+import { getUnifiedEditorVault, saveUnifiedEditorVault } from '../database/db';
 
 interface UnifiedHtmlEditorProps {
   visible: boolean;
@@ -9,6 +10,39 @@ interface UnifiedHtmlEditorProps {
 }
 
 export default function UnifiedHtmlEditor({ visible, onClose }: UnifiedHtmlEditorProps) {
+  const webViewRef = React.useRef<WebView>(null);
+
+  const handleMessage = (event: WebViewMessageEvent) => {
+    try {
+      const message = JSON.parse(event.nativeEvent.data) as {
+        type?: string;
+        payload?: string;
+      };
+
+      if (message.type === 'NEXUS_EDITOR_READY') {
+        const storedVault = getUnifiedEditorVault();
+        if (storedVault) {
+          webViewRef.current?.injectJavaScript(
+            `window.__NEXUS_EDITOR_IMPORT_VAULT__(${JSON.stringify(storedVault)}); true;`
+          );
+        } else if (typeof message.payload === 'string') {
+          // First launch migration: preserve the existing WebView localStorage vault.
+          saveUnifiedEditorVault(message.payload);
+        }
+        return;
+      }
+
+      if (
+        message.type === 'NEXUS_EDITOR_VAULT_SAVE' &&
+        typeof message.payload === 'string'
+      ) {
+        saveUnifiedEditorVault(message.payload);
+      }
+    } catch (error) {
+      console.warn('Não foi possível sincronizar o cofre do Editor Unificado:', error);
+    }
+  };
+
   return (
     <Modal
       visible={visible}
@@ -18,10 +52,12 @@ export default function UnifiedHtmlEditor({ visible, onClose }: UnifiedHtmlEdito
     >
       <View style={styles.container}>
         <WebView
+          ref={webViewRef}
           source={{
             html: UNIFIED_EDITOR_HTML,
             baseUrl: 'https://appassets.androidplatform.net',
           }}
+          onMessage={handleMessage}
           originWhitelist={['*']}
           javaScriptEnabled
           domStorageEnabled
