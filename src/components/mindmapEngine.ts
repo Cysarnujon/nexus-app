@@ -258,6 +258,41 @@ export const COLOR_SWATCHES = [
 
 export const EMOJI_PRESETS = ['💡', '🎯', '🚀', '📚', '💰', '🔥', '✅', '🧠', '🎨', '⚡'];
 
+export function toggleMindMapGroupCollapsed(
+  nodes: MindMapNode[],
+  groups: MindMapNodeGroup[],
+  groupId: string,
+): { nodes: MindMapNode[]; groups: MindMapNodeGroup[] } {
+  const group = groups.find((item) => item.id === groupId);
+  if (!group) return { nodes, groups };
+  const memberIds = new Set(nodes
+    .filter((node) => (node as MindMapNode & { groupId?: string }).groupId === groupId)
+    .map((node) => node.id));
+  if (!memberIds.size) return { nodes, groups };
+  const expanding = !!group.collapsed;
+  const previous = group.previousCollapsedStates ?? {};
+  const nextNodes = nodes.map((node) => {
+    if (!memberIds.has(node.id)) return node;
+    if (!expanding) return { ...node, collapsed: true };
+    return { ...node, collapsed: previous[node.id] ?? false };
+  });
+  const nextGroups = groups.map((item) => {
+    if (item.id !== groupId) return item;
+    if (expanding) {
+      const { previousCollapsedStates: _saved, ...rest } = item;
+      return { ...rest, collapsed: false };
+    }
+    return {
+      ...item,
+      collapsed: true,
+      previousCollapsedStates: Object.fromEntries(
+        nodes.filter((node) => memberIds.has(node.id)).map((node) => [node.id, !!node.collapsed])
+      ),
+    };
+  });
+  return { nodes: nextNodes, groups: nextGroups };
+}
+
 export function getVisibleNodeIds(nodes: MindMapNode[]): Set<string> {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const visible = new Set<string>();

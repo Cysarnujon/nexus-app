@@ -24,6 +24,7 @@ const {
   canReparentMindMapNode,
   computeAutoLayout,
   optimizeMindMapLayout,
+  toggleMindMapGroupCollapsed,
 } = engineModule.exports;
 
 function node(id, parentId, x = 0, y = 0, extra = {}) {
@@ -94,4 +95,28 @@ test('layout optimization preserves all topics and finite positions', () => {
     assert.ok(Number.isFinite(item.x));
     assert.ok(Number.isFinite(item.y));
   }
+});
+
+test('group collapse hides members and expansion restores their prior states', () => {
+  const nodes = fixture().map((item) => ({ ...item }));
+  nodes[1].groupId = 'group-a';
+  nodes[2].groupId = 'group-a';
+  nodes[2].collapsed = true;
+  const groups = [{ id: 'group-a', name: 'Grupo A', color: '#4F46E5' }];
+  const collapsed = toggleMindMapGroupCollapsed(nodes, groups, 'group-a');
+  assert.equal(collapsed.groups[0].collapsed, true);
+  assert.equal(collapsed.nodes.find((item) => item.id === 'branch-a').collapsed, true);
+  assert.equal(collapsed.nodes.find((item) => item.id === 'a-child').collapsed, true);
+  assert.equal(collapsed.nodes.find((item) => item.id === 'a-grandchild').collapsed, undefined);
+  const expanded = toggleMindMapGroupCollapsed(collapsed.nodes, collapsed.groups, 'group-a');
+  assert.equal(expanded.groups[0].collapsed, false);
+  assert.equal(expanded.nodes.find((item) => item.id === 'branch-a').collapsed, false);
+  assert.equal(expanded.nodes.find((item) => item.id === 'a-child').collapsed, true);
+});
+
+test('group collapse is a no-op for missing groups and empty groups', () => {
+  const nodes = fixture();
+  const groups = [{ id: 'empty', name: 'Vazio', color: '#000000' }];
+  assert.equal(toggleMindMapGroupCollapsed(nodes, groups, 'missing').nodes, nodes);
+  assert.equal(toggleMindMapGroupCollapsed(nodes, groups, 'empty').groups, groups);
 });
