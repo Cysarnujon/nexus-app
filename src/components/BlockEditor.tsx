@@ -101,7 +101,7 @@ const UNIFIED_EDITOR_TABS: {
     groups: [
       { id: 'transferencia', label: 'Transferência', tools: [] },
       { id: 'fonte', label: 'Fonte', tools: ['appearance', 'bold', 'italic', 'underline', 'strike', 'inline_code'] },
-      { id: 'tamanho', label: 'Tamanho', tools: ['appearance'] },
+      { id: 'tamanho', label: 'Tam (pt)', tools: ['appearance'] },
       { id: 'texto-plus', label: 'Texto+', tools: ['sup', 'sub', 'clear_fmt'] },
       { id: 'cores', label: 'Cores', tools: ['color', 'highlight'] },
       { id: 'paragrafo', label: 'Parágrafo', tools: ['align', 'indent_inc', 'indent_dec'] },
@@ -115,7 +115,7 @@ const UNIFIED_EDITOR_TABS: {
     label: 'Blocos',
     groups: [
       { id: 'estruturas', label: 'Estruturas', tools: ['add_block', 'convert_type'] },
-      { id: 'callouts', label: 'Callouts', tools: ['add_block'] },
+      { id: 'callouts', label: 'Callouts (13)', tools: ['add_block'] },
       { id: 'databases', label: 'Databases', tools: ['add_block'] },
       { id: 'props-db', label: 'Props DB', tools: [] },
       { id: 'embeds', label: 'Embeds', tools: ['add_block', 'link'] },
@@ -127,10 +127,10 @@ const UNIFIED_EDITOR_TABS: {
     groups: [
       { id: 'tabelas', label: 'Tabelas', tools: ['add_block'] },
       { id: 'midia', label: 'Mídia & Desenho', tools: ['add_block'] },
-      { id: 'ilustracoes', label: 'Ilustrações', tools: ['add_block'] },
-      { id: 'paginas', label: 'Páginas', tools: ['add_block'] },
-      { id: 'latex', label: 'Eq & LaTeX', tools: ['add_block'] },
-      { id: 'diagramas', label: 'Diagramas SVG', tools: ['add_block'] },
+      { id: 'ilustracoes', label: 'Páginas & Formas', tools: ['add_block'] },
+      { id: 'paginas', label: 'Eq & Símbolos', tools: ['add_block'] },
+      { id: 'latex', label: 'Eq & Símbolos', tools: ['add_block'] },
+      { id: 'diagramas', label: 'Eq & Símbolos', tools: ['add_block'] },
     ],
   },
   {
@@ -139,7 +139,7 @@ const UNIFIED_EDITOR_TABS: {
     groups: [
       { id: 'links-tags', label: 'Links & Tags', tools: ['link', 'tag'] },
       { id: 'grafo', label: 'Grafo & Consultas', tools: ['link'] },
-      { id: 'yaml', label: 'Propriedades YAML', tools: [] },
+      { id: 'yaml', label: 'YAML & Modelos', tools: [] },
       { id: 'modelos', label: 'Modelos & Notas', tools: ['add_block', 'link'] },
     ],
   },
@@ -148,16 +148,16 @@ const UNIFIED_EDITOR_TABS: {
     label: 'Página',
     groups: [
       { id: 'arquivo', label: 'Arquivo & Exportar', tools: [] },
-      { id: 'design', label: 'Design', tools: ['color', 'appearance', 'zen_mode', 'toolbar_config'] },
-      { id: 'layout', label: 'Layout', tools: ['appearance', 'align', 'indent_inc', 'indent_dec'] },
+      { id: 'design', label: 'Design & Layout', tools: ['color', 'appearance', 'zen_mode', 'toolbar_config'] },
+      { id: 'layout', label: 'Design & Layout', tools: ['appearance', 'align', 'indent_inc', 'indent_dec'] },
     ],
   },
   {
     id: 'referencias',
     label: 'Referências',
     groups: [
-      { id: 'sumario', label: 'Sumário & Notas', tools: ['add_block', 'find_replace'] },
-      { id: 'citacoes', label: 'Citações', tools: ['add_block'] },
+      { id: 'sumario', label: 'Sumário & Citações', tools: ['add_block', 'find_replace'] },
+      { id: 'citacoes', label: 'Sumário & Citações', tools: ['add_block'] },
       { id: 'mala-direta', label: 'Mala Direta', tools: [] },
     ],
   },
@@ -883,13 +883,13 @@ export default function BlockEditor({
       {(() => {
         const tab = UNIFIED_EDITOR_TABS.find((item) => item.id === activeEditorTab);
         const group = tab?.groups.find((item) => item.id === activeEditorGroup) ?? tab?.groups[0];
-        const actions = group?.tools ?? [];
+        const actions = toolbarViewModeSelects ? (group?.tools ?? []) : Array.from(new Set((tab?.groups ?? []).flatMap((item) => item.tools)));
         const quickTools: { label: string; tool: ToolbarToolId }[] = activeEditorTab === 'texto'
           ? [{ label: 'N', tool: 'bold' }, { label: 'I', tool: 'italic' }, { label: 'S', tool: 'underline' }, { label: 'abc', tool: 'strike' }]
           : [];
         return (
           <>
-            <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tecladoGroupRow}>
+            {toolbarViewModeSelects && <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tecladoGroupRow}>
               {tab?.groups.map((item) => {
                 const selected = item.id === group?.id;
                 return (
@@ -900,7 +900,7 @@ export default function BlockEditor({
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </ScrollView>}
             <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.compactCommandRow}>
               {quickTools.map((item) => (
                 <TouchableOpacity key={item.tool} style={styles.tecladoActionButton} onPress={() => runTool(item.tool)}>
@@ -908,13 +908,27 @@ export default function BlockEditor({
                 </TouchableOpacity>
               ))}
               {actions.map((toolId) => {
+                const isAppearance = toolId === 'appearance';
+                const isPreviewToggle = toolId === 'toggle_preview';
+                const isZenModeAction = toolId === 'zen_mode';
+                const isToolbarConfigAction = toolId === 'toolbar_config';
+                const isSourceModeAction = toolId === 'source_mode';
                 const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
-                if (!def) return null;
+                if (!def && !isAppearance && !isPreviewToggle && !isZenModeAction && !isToolbarConfigAction && !isSourceModeAction) return null;
+                const label = def?.label ?? (isAppearance ? 'Preferências' : isPreviewToggle ? 'Visualizar' : isZenModeAction ? 'Modo foco' : isToolbarConfigAction ? 'Configurar barra' : 'Código-fonte');
+                const icon = def?.icon ?? (isAppearance ? 'Aa' : isPreviewToggle ? '▣' : isZenModeAction ? '⛶' : isToolbarConfigAction ? '⚙' : '</>');
                 return (
                   <TouchableOpacity key={toolId} style={styles.tecladoActionButton}
                     onPressIn={() => activeTextInputRef.current?.focus()}
-                    onPress={() => runTool(toolId)}>
-                    <Text style={styles.tecladoActionText}>{def.icon} {def.label}</Text>
+                    onPress={() => {
+                      if (isAppearance) setAppearanceVisible(true);
+                      else if (isPreviewToggle) setIsPreviewMode((value) => !value);
+                      else if (isZenModeAction) onToggleZenMode();
+                      else if (isToolbarConfigAction) setToolbarConfigVisible(true);
+                      else if (isSourceModeAction) openSourceMode();
+                      else runTool(toolId as ToolbarToolId);
+                    }}>
+                    <Text style={styles.tecladoActionText}>{icon} {label}</Text>
                   </TouchableOpacity>
                 );
               })}
