@@ -289,6 +289,7 @@ export default function BlockEditor({
   const [activeEditorTab, setActiveEditorTab] = useState('texto');
   const [activeEditorGroup, setActiveEditorGroup] = useState('transferencia');
   const [toolbarViewModeSelects, setToolbarViewModeSelects] = useState(true);
+  const [toolbarGroupMenuVisible, setToolbarGroupMenuVisible] = useState(false);
   const [hasTextSelection, setHasTextSelection] = useState(false);
   const [sourceModalVisible, setSourceModalVisible] = useState(false);
   const [sourceDraft, setSourceDraft] = useState('');
@@ -858,7 +859,7 @@ export default function BlockEditor({
                 return (
                   <TouchableOpacity key={item.id}
                     style={[styles.tecladoGroupButton, { backgroundColor: selected ? '#27272A' : '#1C1C1F', borderColor: selected ? '#71717A' : '#3F3F46' }]}
-                    onPress={() => setActiveEditorGroup(item.id)}>
+                    onPress={() => { setActiveEditorGroup(item.id); setToolbarGroupMenuVisible(true); }}>
                     <Text style={styles.tecladoGroupText}>{item.label}{toolbarViewModeSelects ? ' ▾' : ''}</Text>
                   </TouchableOpacity>
                 );
@@ -870,7 +871,7 @@ export default function BlockEditor({
                   <Text style={styles.tecladoActionText}>{item.label}</Text>
                 </TouchableOpacity>
               ))}
-              {actions.map((toolId) => {
+              {!toolbarViewModeSelects && actions.map((toolId) => {
                 const isAppearance = toolId === 'appearance';
                 const isPreviewToggle = toolId === 'toggle_preview';
                 const isZenModeAction = toolId === 'zen_mode';
@@ -896,6 +897,43 @@ export default function BlockEditor({
                 );
               })}
             </ScrollView>
+            <Modal visible={toolbarGroupMenuVisible && toolbarViewModeSelects} transparent animationType="fade" onRequestClose={() => setToolbarGroupMenuVisible(false)}>
+              <View style={styles.tecladoMenuBackdrop}>
+                <View style={styles.tecladoMenuCard}>
+                  <View style={styles.tecladoMenuHeader}>
+                    <Text style={styles.tecladoMenuTitle}>{group?.label ?? 'Ferramentas'}</Text>
+                    <TouchableOpacity onPress={() => setToolbarGroupMenuVisible(false)}><Text style={styles.tecladoMenuClose}>✕</Text></TouchableOpacity>
+                  </View>
+                  <ScrollView keyboardShouldPersistTaps="always" style={{ maxHeight: 360 }}>
+                    {(group?.tools ?? []).map((toolId) => {
+                      const isAppearance = toolId === 'appearance';
+                      const isPreviewToggle = toolId === 'toggle_preview';
+                      const isZenModeAction = toolId === 'zen_mode';
+                      const isToolbarConfigAction = toolId === 'toolbar_config';
+                      const isSourceModeAction = toolId === 'source_mode';
+                      const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
+                      if (!def && !isAppearance && !isPreviewToggle && !isZenModeAction && !isToolbarConfigAction && !isSourceModeAction) return null;
+                      const label = def?.label ?? (isAppearance ? 'Preferências' : isPreviewToggle ? 'Visualizar' : isZenModeAction ? 'Modo foco' : isToolbarConfigAction ? 'Configurar barra' : 'Código-fonte');
+                      const icon = def?.icon ?? (isAppearance ? 'Aa' : isPreviewToggle ? '▣' : isZenModeAction ? '⛶' : isToolbarConfigAction ? '⚙' : '</>');
+                      return (
+                        <TouchableOpacity key={toolId} style={styles.tecladoMenuItem} onPress={() => {
+                          setToolbarGroupMenuVisible(false);
+                          if (isAppearance) setAppearanceVisible(true);
+                          else if (isPreviewToggle) setIsPreviewMode((value) => !value);
+                          else if (isZenModeAction) onToggleZenMode();
+                          else if (isToolbarConfigAction) setToolbarConfigVisible(true);
+                          else if (isSourceModeAction) openSourceMode();
+                          else runTool(toolId as ToolbarToolId);
+                        }}>
+                          <Text style={styles.tecladoMenuItemText}>{icon}  {label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    {(group?.tools.length ?? 0) === 0 && <Text style={styles.tecladoMenuEmpty}>Este grupo ainda não tem comandos integrados ao editor Nexus.</Text>}
+                  </ScrollView>
+                </View>
+              </View>
+            </Modal>
           </>
         );
       })()}
@@ -2262,6 +2300,14 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
   },
+  tecladoMenuBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  tecladoMenuCard: { backgroundColor: '#18181B', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 14, borderWidth: 1, borderColor: '#3F3F46' },
+  tecladoMenuHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#3F3F46' },
+  tecladoMenuTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  tecladoMenuClose: { color: '#FFFFFF', fontSize: 18, paddingHorizontal: 8, paddingVertical: 3 },
+  tecladoMenuItem: { paddingVertical: 12, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: '#27272A' },
+  tecladoMenuItemText: { color: '#FFFFFF', fontSize: 13 },
+  tecladoMenuEmpty: { color: '#A1A1AA', fontSize: 12, padding: 12 },
   tecladoMasterButton: { backgroundColor: '#27272A', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 7, marginRight: 4 },
   tecladoMasterText: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
   tecladoGroupRow: { paddingHorizontal: 6, paddingVertical: 5, alignItems: 'center' },
