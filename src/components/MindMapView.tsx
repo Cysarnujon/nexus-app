@@ -658,8 +658,16 @@ export default function MindMapView({
     const remaining = activeDoc.nodes.filter((n) => !toRemove.has(n.id));
     const laidOut = computeAutoLayout(remaining, activeDoc.layout);
     const connections = (activeDoc.connections ?? []).filter((connection) => !toRemove.has(connection.sourceNodeId) && !toRemove.has(connection.targetNodeId));
-    commitActiveDoc({ ...activeDoc, nodes: laidOut, connections }, true);
+    // Remove group records that no longer own any surviving nodes.
+    const remainingGroupIds = new Set(laidOut
+      .map((node) => (node as MindMapNode & { groupId?: string }).groupId)
+      .filter((groupId): groupId is string => !!groupId));
+    const nodeGroups = (activeDoc.nodeGroups ?? []).filter((group) => remainingGroupIds.has(group.id));
+    commitActiveDoc({ ...activeDoc, nodes: laidOut, connections, nodeGroups }, true);
     setSelectedIds([laidOut[0]?.id ?? '']);
+    setMultiSelectMode(false);
+    setContextToolbarVisible(false);
+    setContextMoreVisible(false);
   };
 
   const duplicateSelectedNode = () => {
