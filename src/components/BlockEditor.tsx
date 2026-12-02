@@ -3,6 +3,7 @@ import {
   Alert,
   Linking,
   Modal,
+  Keyboard,
   Platform,
   ScrollView,
   StyleSheet,
@@ -226,6 +227,9 @@ export default function BlockEditor({
   const [redoStack, setRedoStack] = useState<EditorBlock[][]>([]);
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const selectionByBlockRef = useRef<Record<string, { start: number; end: number }>>({});
+  const activeTextInputRef = useRef<TextInput | null>(null);
 
   const [insertModalVisible, setInsertModalVisible] = useState(false);
   const [insertMode, setInsertMode] = useState<'add' | 'convert'>('add');
@@ -238,6 +242,17 @@ export default function BlockEditor({
   const [findModalVisible, setFindModalVisible] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSubscription = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     const parsed = parseContentToBlocks(rawContent);
@@ -419,6 +434,26 @@ export default function BlockEditor({
     setActiveBlockId(fallback);
   };
 
+  const applyInlineFormat = (prefix: string, suffix: string, placeholder: string) => {
+    if (!activeBlock || ADVANCED_TYPES.has(activeBlock.type) || MEDIA_TYPES.has(activeBlock.type)) return;
+    const currentSelection = selectionByBlockRef.current[activeBlock.id] ?? {
+      start: activeBlock.text.length,
+      end: activeBlock.text.length,
+    };
+    const start = Math.max(0, Math.min(currentSelection.start, activeBlock.text.length));
+    const end = Math.max(start, Math.min(currentSelection.end, activeBlock.text.length));
+    const selectedText = activeBlock.text.slice(start, end);
+    const formattedText = selectedText || placeholder;
+    const nextText = `${activeBlock.text.slice(0, start)}${prefix}${formattedText}${suffix}${activeBlock.text.slice(end)}`;
+    const nextSelection = { start: start + prefix.length, end: start + prefix.length + formattedText.length };
+    selectionByBlockRef.current[activeBlock.id] = nextSelection;
+    updateBlockPatch(activeBlock.id, { text: nextText }, true);
+    requestAnimationFrame(() => {
+      activeTextInputRef.current?.focus();
+      activeTextInputRef.current?.setNativeProps({ selection: nextSelection });
+    });
+  };
+
   const appendSnippetToActive = (snippet: string) => {
     if (
       !activeBlock ||
@@ -553,28 +588,28 @@ export default function BlockEditor({
         appendSnippetToActive('#tag');
         break;
       case 'bold':
-        appendSnippetToActive('**negrito**');
+        applyInlineFormat('**', '**', 'negrito');
         break;
       case 'italic':
-        appendSnippetToActive('*itálico*');
+        applyInlineFormat('*', '*', 'itálico');
         break;
       case 'underline':
-        appendSnippetToActive('__sublinhado__');
+        applyInlineFormat('__', '__', 'sublinhado');
         break;
       case 'strike':
-        appendSnippetToActive('~~tachado~~');
+        applyInlineFormat('~~', '~~', 'tachado');
         break;
       case 'highlight':
-        appendSnippetToActive('==destaque==');
+        applyInlineFormat('==', '==', 'destaque');
         break;
       case 'inline_code':
-        appendSnippetToActive('`código`');
+        applyInlineFormat('`', '`', 'código');
         break;
       case 'sup':
-        appendSnippetToActive('^2^');
+        applyInlineFormat('^', '^', '2');
         break;
       case 'sub':
-        appendSnippetToActive('~2~');
+        applyInlineFormat('~', '~', '2');
         break;
       case 'clear_fmt':
         clearFormattingOnActive();
@@ -746,6 +781,54 @@ export default function BlockEditor({
           </TouchableOpacity>
         </View>
       </View>
+
+      {!isPreviewMode && isKeyboardVisible && activeBlockId && (
+        <View
+          style={[
+            styles.toolbarCard,
+            styles.dynamicToolbarCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <View style={styles.dynamicToolbarHeader}>
+            <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '700', letterSpacing: 0.6 }}>
+              FORMATAÇÃO DO TEXTO
+            </Text>
+            <TouchableOpacity onPress={() => setInsertModalVisible(true)}>
+              <Text style={{ color: theme.accent, fontSize: 11, fontWeight: '700' }}>＋ Inserir</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="always"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.toolbarRow}
+          >
+            {toolbarIds.filter((toolId) => toolId !== 'delete').map((toolId) => {
+              const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
+              if (!def) return null;
+              const isPrimary = toolId === 'add_block';
+              return (
+                <TouchableOpacity
+                  key={toolId}
+                  style={[
+                    styles.toolBtn,
+                    { backgroundColor: isPrimary ? theme.accent : theme.surfaceAlt },
+                  ]}
+                  onPressIn={() => activeTextInputRef.current?.focus()}
+                  onPress={() => runTool(toolId)}
+                  accessibilityRole="button"
+                  accessibilityLabel={def.label}
+                >
+                  <Text style={[styles.toolBtnText, { color: isPrimary ? '#FFFFFF' : theme.text }]}>
+                    {isPrimary ? '+ Bloco' : def.icon}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
       <View
         style={[
@@ -1250,8 +1333,14 @@ export default function BlockEditor({
                       { color: resolvedColor, fontFamily: customFontFamily },
                       alignStyle,
                     ]}
+                    ref={(node) => {
+                      if (activeBlock?.id === block.id) activeTextInputRef.current = node;
+                    }}
                     value={block.text}
                     onFocus={() => setActiveBlockId(block.id)}
+                    onSelectionChange={(event) => {
+                      selectionByBlockRef.current[block.id] = event.nativeEvent.selection;
+                    }}
                     onChangeText={(t) => handleTextChange(block.id, t)}
                     multiline
                     placeholder={
@@ -1283,50 +1372,7 @@ export default function BlockEditor({
         )}
       </View>
 
-      {!isPreviewMode && (
-        <View
-          style={[
-            styles.toolbarCard,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.toolbarRow}
-          >
-            {toolbarIds.map((toolId) => {
-              const def = ALL_TOOLBAR_TOOLS.find((t) => t.id === toolId);
-              if (!def) return null;
-              const isPrimary = toolId === 'add_block';
-              const isDanger = toolId === 'delete';
-              return (
-                <TouchableOpacity
-                  key={toolId}
-                  style={[
-                    styles.toolBtn,
-                    { backgroundColor: theme.surfaceAlt },
-                    isPrimary && { backgroundColor: theme.accent },
-                    isDanger && { backgroundColor: '#450A0A' },
-                  ]}
-                  onPress={() => runTool(toolId)}
-                >
-                  <Text
-                    style={[
-                      styles.toolBtnText,
-                      { color: theme.text },
-                      isPrimary && { color: '#FFF', fontWeight: '800' },
-                      isDanger && { color: '#FCA5A5' },
-                    ]}
-                  >
-                    {isPrimary ? '+ Bloco' : def.icon}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
+
 
       <Modal
         visible={insertModalVisible}
@@ -2031,11 +2077,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   toolbarCard: {
-    marginTop: 10,
+    marginTop: 8,
     borderRadius: 12,
     borderWidth: 1,
-    paddingVertical: 8,
+    paddingVertical: 7,
     paddingHorizontal: 8,
+  },
+  dynamicToolbarCard: {
+    marginBottom: 8,
+    marginTop: 4,
+    elevation: 5,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  dynamicToolbarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    paddingBottom: 6,
   },
   toolbarRow: {
     flexDirection: 'row',
