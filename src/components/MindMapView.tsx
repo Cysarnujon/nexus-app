@@ -252,6 +252,10 @@ export default function MindMapView({
     () => activeDoc.nodes.find((n) => n.id === primaryNodeId) ?? null,
     [activeDoc.nodes, primaryNodeId]
   );
+  const [selectedNodeAnchor, setSelectedNodeAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [mapViewport, setMapViewport] = useState({ width: 0, height: 0 });
+  const [contextMoreVisible, setContextMoreVisible] = useState(false);
+  const [contextToolbarVisible, setContextToolbarVisible] = useState(false);
 
   useEffect(() => {
     if (!selectedNode?.id) return;
@@ -503,10 +507,20 @@ export default function MindMapView({
         x?: number;
         y?: number;
         positions?: { id: string; x: number; y: number }[];
+        screenX?: number;
+        screenY?: number;
       };
       if (msg.type === 'PREVIEW_NODE' && msg.id) {
         setPreviewNodeId(msg.id);
+      } else if (msg.type === 'DESELECT_NODE') {
+        setContextToolbarVisible(false);
+        setContextMoreVisible(false);
       } else if (msg.type === 'SELECT_NODE' && msg.id) {
+        setContextToolbarVisible(true);
+        if (Number.isFinite(msg.screenX) && Number.isFinite(msg.screenY)) {
+          setSelectedNodeAnchor({ x: msg.screenX as number, y: msg.screenY as number });
+        }
+        setContextMoreVisible(false);
         if (multiSelectMode) {
           setSelectedIds((prev) =>
             prev.includes(msg.id!)
@@ -1615,7 +1629,13 @@ export default function MindMapView({
       )}
 
       {viewMode === 'map' ? (
-        <View style={{ flex: 1 }}>
+        <View
+          style={{ flex: 1 }}
+          onLayout={(event) => setMapViewport({
+            width: event.nativeEvent.layout.width,
+            height: event.nativeEvent.layout.height,
+          })}
+        >
           <WebView
             ref={webViewRef}
             source={{ html: MINDMAP_SHELL_HTML }}
@@ -1626,6 +1646,34 @@ export default function MindMapView({
             onMessage={handleWebMessage}
           />
 
+          {!focusNodeId && selectedNode && contextToolbarVisible && (
+            <View
+              style={[
+                styles.contextToolbar,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                  left: Math.max(8, Math.min(Math.max(8, mapViewport.width - 292), (selectedNodeAnchor?.x ?? mapViewport.width / 2) - 142)),
+                  top: Math.max(8, Math.min(Math.max(8, mapViewport.height - 58), (selectedNodeAnchor?.y ?? mapViewport.height - 100) + 34)),
+                },
+              ]}
+            >
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.contextToolbarContent}>
+                <TouchableOpacity onPress={() => addChildNode(selectedNode.id)} style={[styles.contextTool, { backgroundColor: theme.accent }]}>
+                  <Text style={styles.contextToolPrimary}>＋ Filho</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={addSiblingNode} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.contextToolText, { color: theme.text }]}>＋ Irmão</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.contextToolText, { color: theme.text }]}>✎ Editar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setContextMoreVisible(true)} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.contextToolText, { color: theme.text }]}>••• Mais</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
+          )}
           <View style={styles.zoomFloat}>
             <TouchableOpacity
               onPress={() =>
@@ -1709,7 +1757,7 @@ export default function MindMapView({
           </View>
         </View>
       ) : (
-        !focusNodeId && selectedNode && (
+        !focusNodeId && selectedNode && contextMoreVisible && (
           <View
             style={[
               styles.bottomActionBar,
@@ -3256,6 +3304,42 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 8,
+  },
+  contextToolbar: {
+    position: 'absolute',
+    zIndex: 20,
+    elevation: 12,
+    width: 284,
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 5,
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.22,
+    shadowRadius: 9,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  contextToolbarContent: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  contextTool: {
+    minWidth: 58,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contextToolText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  contextToolPrimary: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '900',
   },
   actBtn: {
     paddingHorizontal: 11,

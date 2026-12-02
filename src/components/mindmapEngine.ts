@@ -1027,11 +1027,21 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
     }, { passive: false });
     svg.addEventListener('touchend', function() {
       clearLongPress();
+      if (mode === 'pan' && movedDist <= 7) send({ type: 'DESELECT_NODE' });
       if ((mode === 'dragNode' || mode === 'dragGroup') && activeNodeId && !longPressTriggered) {
         if (movedDist <= 7) {
           var now = Date.now();
           if (now - lastTapAt < 320) { window.focusNode(activeNodeId); lastTapAt = 0; }
-          else { send({ type: 'SELECT_NODE', id: activeNodeId }); lastTapAt = now; }
+          else {
+            var selectedForAnchor = curData.nodes.find(function(n) { return n.id === activeNodeId; });
+            send({
+              type: 'SELECT_NODE',
+              id: activeNodeId,
+              screenX: selectedForAnchor ? cam.x + selectedForAnchor.x * cam.scale : window.innerWidth / 2,
+              screenY: selectedForAnchor ? cam.y + selectedForAnchor.y * cam.scale : window.innerHeight / 2
+            });
+            lastTapAt = now;
+          }
         } else if (mode === 'dragGroup' && startGroupPositions.length > 1) {
           var movedPositions = startGroupPositions.map(function(position) {
             var member = curData.nodes.find(function(item) { return item.id === position.id; });
