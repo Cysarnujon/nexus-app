@@ -255,6 +255,7 @@ export default function MindMapView({
   const [selectedNodeAnchor, setSelectedNodeAnchor] = useState<{ x: number; y: number } | null>(null);
   const [mapViewport, setMapViewport] = useState({ width: 0, height: 0 });
   const [contextMoreVisible, setContextMoreVisible] = useState(false);
+  const [contextToolbarVisible, setContextToolbarVisible] = useState(false);
 
   useEffect(() => {
     if (!selectedNode?.id) return;
@@ -511,7 +512,11 @@ export default function MindMapView({
       };
       if (msg.type === 'PREVIEW_NODE' && msg.id) {
         setPreviewNodeId(msg.id);
+      } else if (msg.type === 'DESELECT_NODE') {
+        setContextToolbarVisible(false);
+        setContextMoreVisible(false);
       } else if (msg.type === 'SELECT_NODE' && msg.id) {
+        setContextToolbarVisible(true);
         if (Number.isFinite(msg.screenX) && Number.isFinite(msg.screenY)) {
           setSelectedNodeAnchor({ x: msg.screenX as number, y: msg.screenY as number });
         }
@@ -1641,7 +1646,7 @@ export default function MindMapView({
             onMessage={handleWebMessage}
           />
 
-          {!focusNodeId && selectedNode && (
+          {!focusNodeId && selectedNode && contextToolbarVisible && (
             <View
               style={[
                 styles.contextToolbar,
