@@ -10,6 +10,7 @@ on:
     branches:
       - feature/nexus-privacy-hub
       - integration/build-382-plus-mindmap
+      - feature/nexus-mindmap-complete-394
 
 jobs:
   build-android:
