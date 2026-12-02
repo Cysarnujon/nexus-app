@@ -323,6 +323,7 @@ export default function BlockEditor({
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [activeEditorTab, setActiveEditorTab] = useState('texto');
   const [activeEditorGroup, setActiveEditorGroup] = useState('transferencia');
+  const [toolbarViewModeSelects, setToolbarViewModeSelects] = useState(true);
   const [hasTextSelection, setHasTextSelection] = useState(false);
   const [sourceModalVisible, setSourceModalVisible] = useState(false);
   const [sourceDraft, setSourceDraft] = useState('');
@@ -847,115 +848,84 @@ export default function BlockEditor({
 
   const shouldShowToolbar = !isPreviewMode && isKeyboardVisible && Boolean(activeBlockId);
   const editorToolbar = shouldShowToolbar ? (
-<View
-          style={[
-            styles.toolbarCard,
-            styles.dynamicToolbarCard,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <ScrollView
-            horizontal
-            keyboardShouldPersistTaps="always"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.compactTabRow}
-          >
-            {UNIFIED_EDITOR_TABS.map((tab) => {
-              const selected = activeEditorTab === tab.id;
-              return (
-                <TouchableOpacity
-                  key={tab.id}
-                  style={[
-                    styles.compactEditorTab,
-                    { borderColor: selected ? theme.accent : theme.border, backgroundColor: selected ? theme.accent : theme.surfaceAlt },
-                  ]}
-                  onPress={() => {
-                    setActiveEditorTab(tab.id);
-                    setActiveEditorGroup(tab.groups[0]?.id ?? '');
-                  }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                >
-                  <Text style={[styles.compactEditorTabText, { color: selected ? '#FFFFFF' : theme.text }]}>{tab.label}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+    <View style={[styles.toolbarCard, styles.dynamicToolbarCard, { backgroundColor: '#141417', borderColor: '#3F3F46' }]}>
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.compactCommandRow}>
+        <TouchableOpacity style={styles.tecladoMasterButton} onPress={() => setFindModalVisible(true)}>
+          <Text style={styles.tecladoMasterText}>🔍 Buscar</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tecladoMasterButton} onPress={() => setFindModalVisible(true)}>
+          <Text style={styles.tecladoMasterText}>/</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tecladoMasterButton, { backgroundColor: '#2563EB' }]} onPress={() => setToolbarViewModeSelects((value) => !value)}>
+          <Text style={styles.tecladoMasterText}>{toolbarViewModeSelects ? '📦 Caixas' : '🔘 Botões'}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tecladoMasterButton, { backgroundColor: '#991B1B' }]} onPress={() => Keyboard.dismiss()}>
+          <Text style={styles.tecladoMasterText}>⌨⌄</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.tecladoMasterButton} onPress={handleUndo}><Text style={styles.tecladoMasterText}>↶</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.tecladoMasterButton} onPress={handleRedo}><Text style={styles.tecladoMasterText}>↷</Text></TouchableOpacity>
+      </ScrollView>
 
-          <ScrollView
-            horizontal
-            keyboardShouldPersistTaps="always"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.compactCommandRow}
-          >
-            {(() => {
-              const activeTab = UNIFIED_EDITOR_TABS.find((tab) => tab.id === activeEditorTab);
-              const actions = Array.from(new Set((activeTab?.groups ?? []).flatMap((group) => group.tools)));
-              const visibleActions = hasTextSelection
-                ? Array.from(new Set<ToolbarToolId>(['bold', 'italic', 'underline', 'strike', 'highlight', 'link', 'clear_fmt', ...actions.filter((item): item is ToolbarToolId => item !== 'appearance' && item !== 'toggle_preview' && item !== 'zen_mode' && item !== 'toolbar_config' && item !== 'source_mode')]))
-                : actions;
-              return visibleActions.map((toolId) => {
-                const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
-                const isAppearance = toolId === 'appearance';
-                const isPreviewToggle = toolId === 'toggle_preview';
-                const isZenModeAction = toolId === 'zen_mode';
-                const isToolbarConfigAction = toolId === 'toolbar_config';
-                const isSourceModeAction = toolId === 'source_mode';
-                if (!def && !isAppearance && !isPreviewToggle && !isZenModeAction && !isToolbarConfigAction && !isSourceModeAction) return null;
-                const actionLabel = def?.label ?? (isAppearance ? 'Preferências de fonte, tamanho e layout' : isPreviewToggle ? 'Alternar visualização' : isZenModeAction ? 'Modo foco' : isToolbarConfigAction ? 'Personalizar barra de ferramentas' : 'Editar código-fonte do documento');
-                const actionIcon = def?.icon ?? (isAppearance ? 'Aa' : isPreviewToggle ? '▣' : isZenModeAction ? '⛶' : isToolbarConfigAction ? '⚙' : '</>');
+      <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.compactTabRow}>
+        {UNIFIED_EDITOR_TABS.map((tab) => {
+          const selected = activeEditorTab === tab.id;
+          return (
+            <TouchableOpacity key={tab.id}
+              style={[styles.compactEditorTab, { borderColor: selected ? '#2563EB' : '#3F3F46', backgroundColor: selected ? '#2563EB' : '#18181B' }]}
+              onPress={() => { setActiveEditorTab(tab.id); setActiveEditorGroup(tab.groups[0]?.id ?? ''); }}
+              accessibilityRole="tab" accessibilityState={{ selected }}>
+              <Text style={[styles.compactEditorTabText, { color: '#FFFFFF' }]}>{tab.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {(() => {
+        const tab = UNIFIED_EDITOR_TABS.find((item) => item.id === activeEditorTab);
+        const group = tab?.groups.find((item) => item.id === activeEditorGroup) ?? tab?.groups[0];
+        const actions = group?.tools ?? [];
+        const quickTools: { label: string; tool: ToolbarToolId }[] = activeEditorTab === 'texto'
+          ? [{ label: 'N', tool: 'bold' }, { label: 'I', tool: 'italic' }, { label: 'S', tool: 'underline' }, { label: 'abc', tool: 'strike' }]
+          : [];
+        return (
+          <>
+            <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tecladoGroupRow}>
+              {tab?.groups.map((item) => {
+                const selected = item.id === group?.id;
                 return (
-                  <TouchableOpacity
-                    key={toolId}
-                    style={[styles.compactCommandBtn, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-                    onPressIn={() => activeTextInputRef.current?.focus()}
-                    onPress={() => {
-                      if (isAppearance) setAppearanceVisible(true);
-                      else if (isPreviewToggle) setIsPreviewMode((value) => !value);
-                      else if (isZenModeAction) onToggleZenMode();
-                      else if (isToolbarConfigAction) setToolbarConfigVisible(true);
-                      else if (isSourceModeAction) openSourceMode();
-                      else runTool(toolId as ToolbarToolId);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={actionLabel}
-                  >
-                    <Text style={[styles.compactCommandText, { color: theme.text }]}>{actionIcon}</Text>
+                  <TouchableOpacity key={item.id}
+                    style={[styles.tecladoGroupButton, { backgroundColor: selected ? '#27272A' : '#1C1C1F', borderColor: selected ? '#71717A' : '#3F3F46' }]}
+                    onPress={() => setActiveEditorGroup(item.id)}>
+                    <Text style={styles.tecladoGroupText}>{item.label}{toolbarViewModeSelects ? ' ▾' : ''}</Text>
                   </TouchableOpacity>
                 );
-              });
-            })()}
-            {hasTextSelection && (
-              <Text style={{ color: theme.textDim, fontSize: 9, alignSelf: 'center', paddingHorizontal: 3 }}>Seleção</Text>
-            )}
-            <TouchableOpacity
-              style={[styles.compactCommandBtn, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-              onPress={handleUndo}
-              accessibilityRole="button"
-              accessibilityLabel="Desfazer"
-            >
-              <Text style={[styles.compactCommandText, { color: theme.text }]}>↶</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.compactCommandBtn, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-              onPress={handleRedo}
-              accessibilityRole="button"
-              accessibilityLabel="Refazer"
-            >
-              <Text style={[styles.compactCommandText, { color: theme.text }]}>↷</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.compactCommandBtn, { backgroundColor: theme.surfaceAlt, borderColor: theme.border }]}
-              onPress={() => Keyboard.dismiss()}
-              accessibilityRole="button"
-              accessibilityLabel="Fechar teclado"
-            >
-              <Text style={[styles.compactCommandText, { color: theme.text }]}>⌄</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
+              })}
+            </ScrollView>
+            <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.compactCommandRow}>
+              {quickTools.map((item) => (
+                <TouchableOpacity key={item.tool} style={styles.tecladoActionButton} onPress={() => runTool(item.tool)}>
+                  <Text style={styles.tecladoActionText}>{item.label}</Text>
+                </TouchableOpacity>
+              ))}
+              {actions.map((toolId) => {
+                const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
+                if (!def) return null;
+                return (
+                  <TouchableOpacity key={toolId} style={styles.tecladoActionButton}
+                    onPressIn={() => activeTextInputRef.current?.focus()}
+                    onPress={() => runTool(toolId)}>
+                    <Text style={styles.tecladoActionText}>{def.icon} {def.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+              <TouchableOpacity style={styles.tecladoActionButton} onPress={handleUndo}><Text style={styles.tecladoActionText}>↶ Desfazer</Text></TouchableOpacity>
+              <TouchableOpacity style={styles.tecladoActionButton} onPress={handleRedo}><Text style={styles.tecladoActionText}>↷ Refazer</Text></TouchableOpacity>
+            </ScrollView>
+          </>
+        );
+      })()}
+    </View>
   ) : null;
-
   useEffect(() => {
     onKeyboardToolbarChange?.(editorToolbar);
   }, [shouldShowToolbar, activeBlockId, activeEditorTab, hasTextSelection, blocks, undoStack, redoStack, theme, prefs, onKeyboardToolbarChange]);
@@ -2317,6 +2287,13 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
   },
+  tecladoMasterButton: { backgroundColor: '#27272A', borderRadius: 6, paddingHorizontal: 10, paddingVertical: 7, marginRight: 4 },
+  tecladoMasterText: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
+  tecladoGroupRow: { paddingHorizontal: 6, paddingVertical: 5, alignItems: 'center' },
+  tecladoGroupButton: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 7, marginRight: 5 },
+  tecladoGroupText: { color: '#E4E4E7', fontSize: 10.5, fontWeight: '600' },
+  tecladoActionButton: { backgroundColor: '#27272A', borderColor: '#3F3F46', borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 7, marginRight: 5 },
+  tecladoActionText: { color: '#FFFFFF', fontSize: 11, fontWeight: '500' },
   compactTabRow: {
     flexDirection: 'row',
     alignItems: 'center',
