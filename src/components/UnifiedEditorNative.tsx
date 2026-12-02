@@ -3,6 +3,7 @@ import {
   Modal,
   Platform,
   StatusBar,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -96,7 +97,12 @@ export default function UnifiedEditorNative({
           </TouchableOpacity>
         </View>
 
-        <View style={styles.editorArea}>
+        <ScrollView
+          style={styles.editorArea}
+          contentContainerStyle={styles.editorContent}
+          keyboardShouldPersistTaps="always"
+          nestedScrollEnabled
+        >
           <BlockEditor
             noteId={noteId}
             rawContent={rawContent}
@@ -111,7 +117,7 @@ export default function UnifiedEditorNative({
             onChangeSerialized={onChangeSerialized}
             onPressInternalLink={onPressInternalLink}
           />
-        </View>
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -135,5 +141,6 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 10, marginTop: 2 },
   closeButton: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 9 },
   closeText: { fontSize: 12, fontWeight: '700' },
-  editorArea: { flex: 1, padding: 12 },
+  editorArea: { flex: 1 },
+  editorContent: { padding: 12, paddingBottom: 28, flexGrow: 1 },
 });
