@@ -947,13 +947,9 @@ export default function BlockEditor({
                     key={toolId}
                     style={[styles.toolBtn, { backgroundColor: theme.surfaceAlt }]}
                     onPressIn={() => activeTextInputRef.current?.focus()}
-                    onPress={() => {
-                      if (isAppearance) setAppearanceVisible(true);
-                      else if (isPreviewToggle) setIsPreviewMode((value) => !value);
-                      else runTool(toolId as ToolbarToolId);
-                    }}
+                    onPress={() => runTool(toolId)}
                     accessibilityRole="button"
-                    accessibilityLabel={actionLabel}
+                    accessibilityLabel={def.label}
                   >
                     <Text style={[styles.toolBtnText, { color: theme.text }]}>{def.icon}</Text>
                   </TouchableOpacity>
@@ -1671,12 +1667,12 @@ export default function BlockEditor({
               style={[styles.sourceEditorInput, { color: theme.text, backgroundColor: theme.bg, borderColor: theme.border }]}
               textAlignVertical="top"
             />
-            <View style={styles.modalActions}>
-              <TouchableOpacity onPress={() => setSourceModalVisible(false)} style={styles.modalCancel}>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 4 }}>
+              <TouchableOpacity onPress={() => setSourceModalVisible(false)} style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 }}>
                 <Text style={{ color: theme.textDim, fontWeight: '600' }}>Cancelar</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={applySourceMode} style={[styles.modalConfirm, { backgroundColor: theme.accent }]}>
-                <Text style={styles.modalConfirmText}>Validar e aplicar</Text>
+              <TouchableOpacity onPress={applySourceMode} style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8, backgroundColor: theme.accent }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Validar e aplicar</Text>
               </TouchableOpacity>
             </View>
           </View>
