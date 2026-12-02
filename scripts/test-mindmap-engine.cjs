@@ -25,6 +25,7 @@ const {
   computeAutoLayout,
   optimizeMindMapLayout,
   toggleMindMapGroupCollapsed,
+  createTemplateDoc,
 } = engineModule.exports;
 
 function node(id, parentId, x = 0, y = 0, extra = {}) {
@@ -77,6 +78,7 @@ test('all supported layouts produce finite coordinates without dropping topics',
   const layouts = [
     'radial', 'orbit', 'spiral', 'balanced',
     'tree_right', 'org_down', 'timeline', 'fishbone', 'manual',
+    'tree_left', 'org_right', 'grid', 'concentric',
   ];
   for (const layout of layouts) {
     const result = computeAutoLayout(nodes, layout);
@@ -119,4 +121,12 @@ test('group collapse is a no-op for missing groups and empty groups', () => {
   const groups = [{ id: 'empty', name: 'Vazio', color: '#000000' }];
   assert.equal(toggleMindMapGroupCollapsed(nodes, groups, 'missing').nodes, nodes);
   assert.equal(toggleMindMapGroupCollapsed(nodes, groups, 'empty').groups, groups);
+});
+
+
+test('blank template starts with no nodes and uses a white paper theme', () => {
+  const doc = createTemplateDoc('blank');
+  assert.equal(doc.nodes.length, 0);
+  assert.equal(doc.theme, 'paper');
+  assert.equal(doc.layout, 'manual');
 });

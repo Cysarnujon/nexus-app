@@ -9,7 +9,11 @@ export type MapLayoutMode =
   | 'fishbone'
   | 'spiral'
   | 'orbit'
-  | 'manual';
+  | 'manual'
+  | 'tree_left'
+  | 'org_right'
+  | 'grid'
+  | 'concentric';
 
 export type MapThemeKey =
   | 'obsidian'
@@ -29,7 +33,8 @@ export type NodeShape =
   | 'cloud'
   | 'star'
   | 'heart'
-  | 'underline';
+  | 'underline'
+  | 'rectangle';
 
 export type LineStyle =
   | 'curved'
@@ -243,6 +248,10 @@ export const LAYOUT_MODES: { key: MapLayoutMode; label: string }[] = [
   { key: 'timeline', label: 'Linha do tempo' },
   { key: 'fishbone', label: 'Espinha de peixe' },
   { key: 'manual', label: 'Manual Livre' },
+  { key: 'tree_left', label: 'Árvore Esquerda' },
+  { key: 'org_right', label: 'Organograma Horizontal' },
+  { key: 'grid', label: 'Grade Hierárquica' },
+  { key: 'concentric', label: 'Círculos Concêntricos' },
 ];
 
 export const COLOR_SWATCHES = [
@@ -338,6 +347,19 @@ export function canReparentMindMapNode(nodes: MindMapNode[], nodeId: string, nex
   if (!node || node.parentId === null || nodeId === nextParentId) return false;
   if (!nodes.some((item) => item.id === nextParentId)) return false;
   return !getDescendantNodeIds(nodes, nodeId).has(nextParentId);
+}
+
+function depthOfNode(node: MindMapNode, nodes: MindMapNode[]): number {
+  const byId = new Map(nodes.map((item) => [item.id, item]));
+  let depth = 0;
+  let current: MindMapNode | undefined = node;
+  const seen = new Set<string>();
+  while (current?.parentId && !seen.has(current.id)) {
+    seen.add(current.id);
+    current = byId.get(current.parentId);
+    if (current) depth += 1;
+  }
+  return depth;
 }
 
 export function computeAutoLayout(
@@ -530,6 +552,68 @@ export function computeAutoLayout(
         placeBranch(child, 1, index % 2 === 0 ? -1 : 1);
       }
     });
+  } else if (layout === 'tree_left' || layout === 'org_right' || layout === 'grid' || layout === 'concentric') {
+    const visibleNodes = nodes.filter((node) => visibleSet.has(node.id));
+    if (layout === 'concentric') {
+      const byDepth = new Map<string, number>();
+      const depthOf = (node: MindMapNode, seen = new Set<string>()): number => {
+        if (!node.parentId || seen.has(node.id)) return 0;
+        seen.add(node.id);
+        const parent = nodes.find((item) => item.id === node.parentId);
+        return parent ? depthOf(parent, seen) + 1 : 0;
+      };
+      visibleNodes.forEach((node) => byDepth.set(node.id, depthOf(node)));
+      const levels = Math.max(1, ...Array.from(byDepth.values()));
+      for (let depth = 1; depth <= levels; depth += 1) {
+        const ring = visibleNodes.filter((node) => byDepth.get(node.id) === depth);
+        ring.forEach((node, index) => {
+          const angle = (Math.PI * 2 * index) / Math.max(1, ring.length) - Math.PI / 2;
+          const radius = 170 + depth * 135;
+          node.x = Math.round(Math.cos(angle) * radius);
+          node.y = Math.round(Math.sin(angle) * radius);
+        });
+      }
+    } else if (layout === 'grid') {
+      const levels = new Map<number, MindMapNode[]>();
+      visibleNodes.forEach((node) => {
+        const depth = depthOfNode(node, nodes);
+        const items = levels.get(depth) ?? [];
+        items.push(node);
+        levels.set(depth, items);
+      });
+      levels.forEach((items, depth) => items.forEach((node, index) => {
+        node.x = (index - (items.length - 1) / 2) * 190;
+        node.y = depth * 150;
+      }));
+    } else {
+      const horizontal = layout === 'org_right';
+      const stepPrimary = horizontal ? 230 : 190;
+      const stepSecondary = horizontal ? 145 : 125;
+      const visited = new Set<string>();
+      const place = (node: MindMapNode, depth: number, offset: number): number => {
+        if (visited.has(node.id)) return stepSecondary;
+        visited.add(node.id);
+        const children = childrenMap.get(node.id) ?? [];
+        if (!children.length) {
+          node.x = horizontal ? depth * stepPrimary : offset;
+          node.y = horizontal ? offset : depth * stepPrimary;
+          return stepSecondary;
+        }
+        let cursor = offset;
+        const positions: number[] = [];
+        children.forEach((child) => {
+          const span = place(child, depth + 1, cursor);
+          positions.push(horizontal ? child.y : child.x);
+          cursor += span;
+        });
+        const middle = (positions[0] + positions[positions.length - 1]) / 2;
+        node.x = horizontal ? depth * stepPrimary : middle;
+        node.y = horizontal ? middle : depth * stepPrimary;
+        return cursor - offset;
+      };
+      place(root, 0, -((getWeight(root.id) * stepSecondary) / 2));
+      if (layout === 'tree_left') nodes.forEach((node) => { if (node.id !== root.id) node.x *= -1; });
+    }
   } else if (layout === 'spiral' || layout === 'orbit') {
     const visited = new Set<string>([root.id]);
     const placePolar = (node: MindMapNode, depth: number, startAngle: number, span: number) => {
@@ -620,15 +704,17 @@ export function optimizeMindMapLayout(
 
 export function createTemplateDoc(
   templateId: 'blank' | 'study' | 'project' | 'brainstorm' | 'org' | 'business' | 'personal' | 'course' | 'decision',
-  themeKey: MapThemeKey = 'obsidian'
+  themeKey: MapThemeKey = 'paper'
 ): MindMapDoc {
   const th = MAP_THEMES[themeKey];
   const rootId = makeId('mm');
   let nodes: MindMapNode[] = [];
-  let layout: MapLayoutMode = 'radial';
-  let title = 'Novo Mapa Mental';
+  let layout: MapLayoutMode = templateId === 'blank' ? 'manual' : 'radial';
+  let title = templateId === 'blank' ? 'Mapa em Branco' : 'Novo Mapa Mental';
 
-  if (templateId === 'study') {
+  if (templateId === 'blank') {
+    nodes = [];
+  } else if (templateId === 'study') {
     title = 'Plano de Estudos';
     layout = 'balanced';
     const b1 = makeId('mm');

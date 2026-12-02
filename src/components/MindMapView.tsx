@@ -186,7 +186,7 @@ export default function MindMapView({
     } catch {
       // fallback
     }
-    return [createTemplateDoc('brainstorm', 'obsidian')];
+    return [createTemplateDoc('blank', 'paper')];
   });
 
   const [activeDocId, setActiveDocId] = useState<string>(() => docs[0].id);
@@ -200,13 +200,15 @@ export default function MindMapView({
   const undoStack = undoHistory[activeDocId] ?? [];
   const redoStack = redoHistory[activeDocId] ?? [];
 
-  const [selectedIds, setSelectedIds] = useState<string[]>(() => [
-    docs[0].nodes[0]?.id ?? '',
-  ]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => docs[0].nodes[0]?.id ? [docs[0].nodes[0].id] : []);
   const [selectedNodeAnchor, setSelectedNodeAnchor] = useState<{ x: number; y: number } | null>(null);
   const [mapViewport, setMapViewport] = useState({ width: 0, height: 0 });
   const [contextToolbarVisible, setContextToolbarVisible] = useState(false);
   const [contextMoreVisible, setContextMoreVisible] = useState(false);
+  const [addNodeMenuVisible, setAddNodeMenuVisible] = useState(false);
+  const [bottomDockVisible, setBottomDockVisible] = useState(true);
+  const [pendingDockTool, setPendingDockTool] = useState<{ title: string; shape?: MindMapNode['shape'] } | null>(null);
+  const pendingDockToolRef = useRef<{ title: string; shape?: MindMapNode['shape'] } | null>(null);
   const [nodeStylePanelMode, setNodeStylePanelMode] = useState<'color' | 'shape' | null>(null);
   const [styleApplyToBranch, setStyleApplyToBranch] = useState(false);
   const [customNodeColor, setCustomNodeColor] = useState('#4F46E5');
@@ -452,7 +454,7 @@ export default function MindMapView({
     const newDoc = cloneSavedTemplate(template);
     persistDocs([newDoc, ...docs]);
     setActiveDocId(newDoc.id);
-    setSelectedIds([newDoc.nodes[0]?.id ?? '']);
+    setSelectedIds(newDoc.nodes[0]?.id ? [newDoc.nodes[0].id] : []);
     setMapsModalVisible(false);
   };
 
@@ -547,11 +549,20 @@ export default function MindMapView({
         x?: number;
         y?: number;
         positions?: { id: string; x: number; y: number }[];
+        type?: string;
         screenX?: number;
         screenY?: number;
       };
       if (msg.type === 'PREVIEW_NODE' && msg.id) {
         setPreviewNodeId(msg.id);
+      } else if (msg.type === 'EDIT_NODE' && msg.id) {
+        const target = activeDoc.nodes.find((node) => node.id === msg.id);
+        if (target) { setSelectedIds([target.id]); openEditModal(target); }
+      } else if (msg.type === 'CANVAS_TAP' && pendingDockToolRef.current && typeof msg.x === 'number' && typeof msg.y === 'number') {
+        const tool = pendingDockToolRef.current;
+        pendingDockToolRef.current = null;
+        setPendingDockTool(null);
+        addDockToolNode(tool, { x: msg.x, y: msg.y });
       } else if (msg.type === 'SELECT_NODE' && msg.id) {
         if (typeof msg.screenX === 'number' && Number.isFinite(msg.screenX) && typeof msg.screenY === 'number' && Number.isFinite(msg.screenY)) {
           setSelectedNodeAnchor({ x: msg.screenX!, y: msg.screenY! });
@@ -602,6 +613,36 @@ export default function MindMapView({
     } catch {
       // ignore
     }
+  };
+
+  const addRootNode = (title = 'Ideia principal') => {
+    if (activeDoc.nodes.length) return;
+    const root: MindMapNode = {
+      id: makeId('mm'), parentId: null, title, shape: 'rounded',
+      fillColor: MAP_THEMES[activeDoc.theme].rootFill, textColor: '#FFFFFF',
+      bold: true, fontSize: 15, x: 0, y: 0,
+    };
+    commitActiveDoc({ ...activeDoc, nodes: [root], layout: activeDoc.layout === 'manual' ? 'radial' : activeDoc.layout }, true);
+    setSelectedIds([root.id]);
+    setContextToolbarVisible(true);
+  };
+
+  const addDockToolNode = (tool: { title: string; shape?: MindMapNode['shape'] }, position?: { x: number; y: number }) => {
+    if (!activeDoc.nodes.length) {
+      addRootNode(tool.title);
+      return;
+    }
+    const parent = selectedNode ?? activeDoc.nodes.find((node) => node.parentId === null) ?? activeDoc.nodes[0];
+    const siblings = activeDoc.nodes.filter((node) => node.parentId === parent.id).length;
+    const node: MindMapNode = {
+      id: makeId('mm'), parentId: parent.id, title: tool.title,
+      shape: tool.shape ?? 'rounded', fillColor: MAP_THEMES[activeDoc.theme].branchColors[siblings % MAP_THEMES[activeDoc.theme].branchColors.length],
+      textColor: '#FFFFFF', x: position?.x ?? parent.x + 190, y: position?.y ?? parent.y + siblings * 76,
+    };
+    const nodes = position ? [...activeDoc.nodes, node] : computeAutoLayout([...activeDoc.nodes, node], activeDoc.layout);
+    commitActiveDoc({ ...activeDoc, nodes }, true);
+    setSelectedIds([node.id]);
+    setContextToolbarVisible(true);
   };
 
   const addChildNode = (parentId: string) => {
@@ -1726,43 +1767,98 @@ export default function MindMapView({
           />
 
           {contextToolbarVisible && selectedNode && !focusNodeId && presentationIndex === null && mapViewport.width > 0 && (
-            <View
-              style={{
-                position: 'absolute',
-                left: Math.max(8, Math.min(mapViewport.width - Math.min(352, mapViewport.width - 16) - 8, (selectedNodeAnchor?.x ?? mapViewport.width / 2) - Math.min(352, mapViewport.width - 16) / 2)),
-                top: Math.max(8, Math.min(mapViewport.height - 58, (selectedNodeAnchor?.y ?? 90) - 76)),
-                width: Math.min(352, mapViewport.width - 16),
-                minHeight: 46,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: theme.border,
-                backgroundColor: theme.surface,
-                paddingHorizontal: 5,
-                paddingVertical: 5,
-                flexDirection: 'row',
-                alignItems: 'center',
-                elevation: 12,
-                shadowColor: '#000',
-                shadowOpacity: 0.28,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: 4 },
-                zIndex: 30,
-              }}
-            >
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 4 }}>
-                <TouchableOpacity onPress={() => addChildNode(selectedNode.id)} style={[styles.actBtn, { backgroundColor: theme.accent }]}><Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>＋ Filho</Text></TouchableOpacity>
-                <TouchableOpacity onPress={addSiblingNode} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>＋ Irmão</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>✎ Editar</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => { setStyleApplyToBranch(false); setNodeStylePanelMode('color'); }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>🎨 Cor</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => { setStyleApplyToBranch(false); setNodeStylePanelMode('shape'); }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>◇ Forma</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>▧ Mídia</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => { setMultiSelectMode(true); Alert.alert('Criar conexão', 'Selecione outro tópico para criar uma ligação entre eles.'); }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>↗ Conectar</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 11, fontWeight: '700' }}>▤ Notas</Text></TouchableOpacity>
-                <TouchableOpacity onPress={() => setContextMoreVisible((value) => !value)} style={[styles.actBtn, { backgroundColor: contextMoreVisible ? theme.accent : theme.surfaceAlt }]}><Text style={{ color: contextMoreVisible ? '#FFF' : theme.text, fontSize: 11, fontWeight: '800' }}>••• Mais</Text></TouchableOpacity>
-              </ScrollView>
+            <View style={{
+              position: 'absolute',
+              left: Math.max(8, Math.min(mapViewport.width - Math.min(344, mapViewport.width - 16) - 8, (selectedNodeAnchor?.x ?? mapViewport.width / 2) - Math.min(344, mapViewport.width - 16) / 2)),
+              top: Math.max(8, Math.min(mapViewport.height - 218, (selectedNodeAnchor?.y ?? 110) - 228)),
+              width: Math.min(344, mapViewport.width - 16),
+              borderRadius: 15, borderWidth: 1, borderColor: theme.border,
+              backgroundColor: theme.surface, padding: 7, elevation: 14,
+              shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10,
+              zIndex: 35,
+            }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5 }}>
+                {[
+                  { label: 'Texto', icon: 'T', action: () => openEditModal(selectedNode) },
+                  { label: 'Imagem', icon: '▧', action: () => openEditModal(selectedNode) },
+                  { label: 'Conectar', icon: '↗', action: () => { setMultiSelectMode(true); Alert.alert('Conectar nós', 'Ative a seleção do segundo nó e use Conectar para criar a ligação.'); } },
+                  { label: 'Notas', icon: '▤', action: () => openEditModal(selectedNode) },
+                  { label: 'More', icon: '＋', action: () => setContextMoreVisible(true) },
+                  { label: 'Copiar', icon: '⧉', action: copySelectedBranch },
+                  { label: 'Cortar', icon: '✂', action: () => { copySelectedBranch(); deleteSelectedNodes(); } },
+                  { label: 'Colar', icon: '▣', action: pasteCopiedBranch },
+                  { label: 'Excluir', icon: '⌫', action: deleteSelectedNodes },
+                  { label: 'Filho', icon: '+', action: () => addChildNode(selectedNode.id) },
+                  { label: 'Irmão', icon: '＋', action: addSiblingNode },
+                  { label: 'Direção', icon: '↔', action: () => setLayoutModalVisible(true) },
+                  { label: 'Match', icon: '✓', action: applyStyleToSelection },
+                  { label: 'Tamanho', icon: '↕', action: () => openEditModal(selectedNode) },
+                  { label: 'Grupo', icon: '▦', action: () => setArrangeModalVisible(true) },
+                  { label: 'Cor', icon: '◉', action: () => { setStyleApplyToBranch(false); setNodeStylePanelMode('color'); } },
+                  { label: 'Forma', icon: '◇', action: () => { setStyleApplyToBranch(false); setNodeStylePanelMode('shape'); } },
+                  { label: 'Esquema', icon: '⌘', action: () => setLayoutModalVisible(true) },
+                ].map((item) => (
+                  <TouchableOpacity key={item.label} onPress={item.action} style={{ width: '18.5%', minHeight: 43, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: item.label === 'More' ? (contextMoreVisible ? theme.accent : theme.surfaceAlt) : theme.surfaceAlt, borderWidth: 1, borderColor: theme.border }}>
+                    <Text style={{ color: item.label === 'More' && contextMoreVisible ? '#FFF' : theme.text, fontWeight: '800', fontSize: 16 }}>{item.icon}</Text>
+                    <Text numberOfLines={1} style={{ color: item.label === 'More' && contextMoreVisible ? '#FFF' : theme.text, fontSize: 9, fontWeight: '700' }}>{item.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
           )}
 
+          <Modal visible={contextMoreVisible && !!selectedNode} transparent animationType="slide" onRequestClose={() => setContextMoreVisible(false)}>
+            <View style={styles.modalBackdrop}>
+              <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border, maxHeight: '88%' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={[styles.modalTitle, { color: theme.text }]}>＋ More — adicionar ao nó</Text>
+                  <TouchableOpacity onPress={() => setContextMoreVisible(false)}><Text style={{ color: theme.text, fontWeight: '800', padding: 8 }}>✕</Text></TouchableOpacity>
+                </View>
+                <ScrollView>
+                  {[
+                    { title: 'Básico', items: ['Texto', 'Imagem', 'Hiperlink', 'Caixa de verificação', 'Botão de rádio', 'Caixa de grupo', 'Lista'] },
+                    { title: 'Avançado', items: ['Áudio', 'Gravar áudio', 'Vídeo', 'Evento de calendário', 'Tabela', 'Anexo', 'Desenho à mão', 'Gráfico de pizza', 'Gráfico de barras', 'Gráfico de linhas', 'Localização', 'Mapa de links'] },
+                    { title: 'Outros', items: ['Sequenciamento'] },
+                  ].map((group) => (
+                    <View key={group.title} style={{ marginBottom: 14 }}>
+                      <Text style={[styles.fieldLbl, { color: theme.textDim, marginTop: 8 }]}>{group.title.toUpperCase()}</Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                        {group.items.map((item) => (
+                          <TouchableOpacity key={item} onPress={() => {
+                            setContextMoreVisible(false);
+                            if (item === 'Localização') {
+                              Linking.openURL('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(selectedNode.title)).catch(() => Alert.alert('Localização', 'Não foi possível abrir o aplicativo de mapas.'));
+                            } else if (item === 'Sequenciamento') {
+                              setLayoutModalVisible(true);
+                            } else if (item === 'Caixa de grupo') {
+                              setArrangeModalVisible(true);
+                            } else {
+                              openEditModal(selectedNode);
+                            }
+                          }} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border }]}>
+                            <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>{item}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  ))}
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+
+          {activeDoc.nodes.length === 0 && (
+            <View pointerEvents="box-none" style={{ position: 'absolute', left: 18, right: 18, top: '42%', alignItems: 'center' }}>
+              <Text style={{ color: '#334155', fontSize: 17, fontWeight: '800', marginBottom: 8 }}>Seu mapa está em branco</Text>
+              <Text style={{ color: '#64748B', fontSize: 12, marginBottom: 14 }}>Adicione o primeiro tópico para começar a construir.</Text>
+              <TouchableOpacity onPress={() => addRootNode()} style={{ backgroundColor: '#2563EB', paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12 }}><Text style={{ color: '#FFFFFF', fontWeight: '800' }}>＋ Criar primeiro nó</Text></TouchableOpacity>
+            </View>
+          )}
+          {pendingDockTool && (
+            <View style={{ position: 'absolute', top: 10, left: 12, right: 12, padding: 10, borderRadius: 10, backgroundColor: theme.accent, zIndex: 45 }}>
+              <Text style={{ color: '#FFFFFF', textAlign: 'center', fontWeight: '800' }}>Toque no mapa para posicionar: {pendingDockTool.title}</Text>
+            </View>
+          )}
           <View style={styles.zoomFloat}>
             <TouchableOpacity
               onPress={() =>
@@ -1845,108 +1941,44 @@ export default function MindMapView({
             </TouchableOpacity>
           </View>
         </View>
-      ) : (
-        !focusNodeId && selectedNode && (!contextToolbarVisible || contextMoreVisible) && (
-          <View
-            style={[
-              styles.bottomActionBar,
-              { backgroundColor: theme.surface, borderTopColor: theme.border },
-            ]}
-          >
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 6, alignItems: 'center' }}
-            >
-              <TouchableOpacity
-                onPress={() => addChildNode(selectedNode.id)}
-                style={[styles.actBtn, { backgroundColor: theme.accent }]}
-              >
-                <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '800' }}>
-                  + Filho
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={addSiblingNode}
-                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
-              >
-                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-                  + Irmão
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={copySelectedBranch} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>⎘ Copiar ramo</Text></TouchableOpacity>
-              <TouchableOpacity onPress={pasteCopiedBranch} disabled={!nodeClipboard} style={[styles.actBtn, { backgroundColor: nodeClipboard ? theme.accent : theme.surfaceAlt, opacity: nodeClipboard ? 1 : 0.45 }]}><Text style={{ color: nodeClipboard ? '#FFF' : theme.text, fontSize: 12, fontWeight: '700' }}>＋ Colar ramo</Text></TouchableOpacity>
-              <TouchableOpacity onPress={createBranchSummary} style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}><Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>☷ Síntese do ramo</Text></TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => toggleNodeFavorite(selectedNode.id)}
-                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
-              >
-                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-                  {(activeDoc.nodeFavorites ?? []).includes(selectedNode.id) ? '★ Favorito' : '☆ Favoritar'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={focusSelectedNode}
-                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
-              >
-                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-                  ⌖ Centralizar
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => openEditModal(selectedNode)}
-                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
-              >
-                <Text style={{ color: '#000000', fontSize: 12, fontWeight: '700' }}>
-                  ✏️ Editar Nó
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  const nextNodes = activeDoc.nodes.map((n) =>
-                    n.id === selectedNode.id
-                      ? { ...n, collapsed: !n.collapsed }
-                      : n
-                  );
-                  const laid = computeAutoLayout(nextNodes, activeDoc.layout);
-                  commitActiveDoc({ ...activeDoc, nodes: laid }, false);
-                }}
-                style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
-              >
-                <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-                  {selectedNode.collapsed ? '▸ Expandir' : '▾ Recolher'}
-                </Text>
-              </TouchableOpacity>
-              {selectedNode.parentId !== null && (
-                <>
-                  <TouchableOpacity
-                    onPress={() => setReattachModalVisible(true)}
-                    style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
-                  >
-                    <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-                      🔀 Mover
-                    </Text>                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={duplicateSelectedNode}
-                    style={[styles.actBtn, { backgroundColor: theme.surfaceAlt }]}
-                  >
-                    <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-                      ⎘ Duplicar
-                    </Text>                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={deleteSelectedNodes}
-                    style={[styles.actBtn, { backgroundColor: '#450A0A' }]}
-                  >
-                    <Text style={{ color: '#FCA5A5', fontSize: 12, fontWeight: '700' }}>
-                      🗑
-                    </Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </ScrollView>
+      ) : null}
+      {!focusNodeId && presentationIndex === null && viewMode === 'map' && (
+        <View style={{ backgroundColor: theme.surface, borderTopWidth: 1, borderTopColor: theme.border }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 5, justifyContent: 'space-between' }}>
+            <Text style={{ color: theme.text, fontSize: 10, fontWeight: '900', letterSpacing: 0.8 }}>FERRAMENTAS DO MAPA</Text>
+            <TouchableOpacity onPress={() => setBottomDockVisible((visible) => !visible)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: theme.surfaceAlt }}>
+              <Text style={{ color: theme.text, fontSize: 11, fontWeight: '800' }}>{bottomDockVisible ? 'Ocultar ▾' : 'Mostrar ▴'}</Text>
+            </TouchableOpacity>
           </View>
-        )
-      )}
+          {bottomDockVisible && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 8, gap: 7, alignItems: 'center' }}>
+              {[
+                { title: 'Tópico', shape: 'rounded' as const, icon: '＋' },
+                { title: 'Texto', shape: 'underline' as const, icon: 'T' },
+                { title: 'Retângulo', shape: 'rectangle' as const, icon: '▭' },
+                { title: 'Elipse', shape: 'ellipse' as const, icon: '⬭' },
+                { title: 'Losango', shape: 'diamond' as const, icon: '◆' },
+                { title: 'Nuvem', shape: 'cloud' as const, icon: '☁' },
+                { title: 'Checklist', shape: 'rounded' as const, icon: '☑' },
+                { title: 'Grupo', shape: 'rounded' as const, icon: '▦' },
+                { title: 'Conexão', shape: 'rounded' as const, icon: '↗' },
+                { title: 'Imagem', shape: 'rounded' as const, icon: '▧' },
+                { title: 'Mídia', shape: 'rounded' as const, icon: '▶' },
+              ].map((tool) => (
+                <TouchableOpacity key={tool.title} delayLongPress={350} onLongPress={() => { pendingDockToolRef.current = { title: tool.title, shape: tool.shape }; setPendingDockTool({ title: tool.title, shape: tool.shape }); }} onPress={() => {
+                  if (pendingDockToolRef.current) return;
+                  if (tool.title === 'Conexão' && selectedIds.length === 2) { createFreeConnection(); return; }
+                  if ((tool.title === 'Imagem' || tool.title === 'Mídia' || tool.title === 'Checklist') && selectedNode) { openEditModal(selectedNode); return; }
+                  addDockToolNode({ title: tool.title, shape: tool.shape });
+                }} style={{ width: 62, height: 55, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: theme.surfaceAlt, borderWidth: 1, borderColor: theme.border }}>
+                  <Text style={{ color: theme.text, fontSize: 18, fontWeight: '800' }}>{tool.icon}</Text>
+                  <Text numberOfLines={1} style={{ color: theme.text, fontSize: 9, fontWeight: '700' }}>{tool.title}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}}
 
       {/* MODAL: Estilo rápido do tópico e do ramo */}
       <Modal visible={nodeStylePanelMode !== null && !!selectedNode} transparent animationType="fade" onRequestClose={() => setNodeStylePanelMode(null)}>
@@ -2760,10 +2792,10 @@ export default function MindMapView({
                 <TouchableOpacity
                   key={tpl.k}
                   onPress={() => {
-                    const newDoc = createTemplateDoc(tpl.k, activeDoc.theme);
+                    const newDoc = createTemplateDoc(tpl.k, tpl.k === 'blank' ? 'paper' : activeDoc.theme);
                     persistDocs([newDoc, ...docs]);
                     setActiveDocId(newDoc.id);
-                    setSelectedIds([newDoc.nodes[0].id]);
+                    setSelectedIds(newDoc.nodes[0]?.id ? [newDoc.nodes[0].id] : []);
                     setMapsModalVisible(false);
                   }}
                   style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt }]}
