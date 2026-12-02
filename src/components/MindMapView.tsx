@@ -207,6 +207,7 @@ export default function MindMapView({
   const [contextMoreVisible, setContextMoreVisible] = useState(false);
   const [addNodeMenuVisible, setAddNodeMenuVisible] = useState(false);
   const [bottomDockVisible, setBottomDockVisible] = useState(true);
+  const [connectionMode, setConnectionMode] = useState(false);
   const [pendingDockTool, setPendingDockTool] = useState<{ title: string; shape?: MindMapNode['shape'] } | null>(null);
   const pendingDockToolRef = useRef<{ title: string; shape?: MindMapNode['shape'] } | null>(null);
   const [nodeStylePanelMode, setNodeStylePanelMode] = useState<'color' | 'shape' | null>(null);
@@ -549,7 +550,6 @@ export default function MindMapView({
         x?: number;
         y?: number;
         positions?: { id: string; x: number; y: number }[];
-        type?: string;
         screenX?: number;
         screenY?: number;
       };
@@ -564,6 +564,31 @@ export default function MindMapView({
         setPendingDockTool(null);
         addDockToolNode(tool, { x: msg.x, y: msg.y });
       } else if (msg.type === 'SELECT_NODE' && msg.id) {
+        if (connectionMode && selectedIds.length === 1 && selectedIds[0] !== msg.id) {
+          const sourceNodeId = selectedIds[0];
+          const targetNodeId = msg.id;
+          const existing = (activeDoc.connections ?? []).some((item) =>
+            (item.sourceNodeId === sourceNodeId && item.targetNodeId === targetNodeId) ||
+            (item.sourceNodeId === targetNodeId && item.targetNodeId === sourceNodeId)
+          );
+          if (existing) {
+            Alert.alert('Ligação existente', 'Esses dois nós já estão conectados.');
+            setConnectionMode(false);
+            setMultiSelectMode(false);
+            return;
+          }
+          const connection: MindMapConnection = {
+            id: makeId('link'), sourceNodeId, targetNodeId, label: 'Relação',
+            color: MAP_THEMES[activeDoc.theme].lineColor, style: 'dashed', route: 'curved', width: 2,
+          };
+          commitActiveDoc({ ...activeDoc, connections: [...(activeDoc.connections ?? []), connection] }, true);
+          setSelectedIds([sourceNodeId, targetNodeId]);
+          setConnectionMode(false);
+          setMultiSelectMode(false);
+          setDraftConnection(connection);
+          setConnectionModalVisible(true);
+          return;
+        }
         if (typeof msg.screenX === 'number' && Number.isFinite(msg.screenX) && typeof msg.screenY === 'number' && Number.isFinite(msg.screenY)) {
           setSelectedNodeAnchor({ x: msg.screenX!, y: msg.screenY! });
         }
@@ -1779,9 +1804,10 @@ export default function MindMapView({
             }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 5 }}>
                 {[
+                  { label: '+', icon: '＋', action: () => setAddNodeMenuVisible(true) },
                   { label: 'Texto', icon: 'T', action: () => openEditModal(selectedNode) },
                   { label: 'Imagem', icon: '▧', action: () => openEditModal(selectedNode) },
-                  { label: 'Conectar', icon: '↗', action: () => { setMultiSelectMode(true); Alert.alert('Conectar nós', 'Ative a seleção do segundo nó e use Conectar para criar a ligação.'); } },
+                  { label: 'Conectar', icon: '↗', action: () => { setConnectionMode(true); setMultiSelectMode(true); Alert.alert('Conectar nós', 'Agora toque no segundo nó. A ligação será criada e aberta para personalização.'); } },
                   { label: 'Notas', icon: '▤', action: () => openEditModal(selectedNode) },
                   { label: 'More', icon: '＋', action: () => setContextMoreVisible(true) },
                   { label: 'Copiar', icon: '⧉', action: copySelectedBranch },
@@ -1806,6 +1832,25 @@ export default function MindMapView({
               </View>
             </View>
           )}
+
+          <Modal visible={addNodeMenuVisible && !!selectedNode} transparent animationType="fade" onRequestClose={() => setAddNodeMenuVisible(false)}>
+            <View style={styles.modalBackdrop}>
+              <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>＋ Adicionar ao mapa</Text>
+                {[
+                  { label: 'Nó filho', action: () => addChildNode(selectedNode.id) },
+                  { label: 'Nó irmão', action: addSiblingNode },
+                  { label: 'Nó flutuante', action: () => addDockToolNode({ title: 'Nó flutuante', shape: 'rounded' }, { x: selectedNode.x + 230, y: selectedNode.y + 130 }) },
+                  { label: 'Conteúdo e mídia (More)', action: () => setContextMoreVisible(true) },
+                ].map((item) => (
+                  <TouchableOpacity key={item.label} onPress={() => { setAddNodeMenuVisible(false); item.action(); }} style={[styles.menuBtn, { backgroundColor: theme.surfaceAlt }]}>
+                    <Text style={{ color: theme.text, fontWeight: '700' }}>{item.label}</Text>
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity onPress={() => setAddNodeMenuVisible(false)} style={{ alignItems: 'center', padding: 8 }}><Text style={{ color: theme.textDim }}>Fechar</Text></TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
 
           <Modal visible={contextMoreVisible && !!selectedNode} transparent animationType="slide" onRequestClose={() => setContextMoreVisible(false)}>
             <View style={styles.modalBackdrop}>
@@ -1978,7 +2023,7 @@ export default function MindMapView({
             </ScrollView>
           )}
         </View>
-      )}}
+      )}
 
       {/* MODAL: Estilo rápido do tópico e do ramo */}
       <Modal visible={nodeStylePanelMode !== null && !!selectedNode} transparent animationType="fade" onRequestClose={() => setNodeStylePanelMode(null)}>
