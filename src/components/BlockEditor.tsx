@@ -46,6 +46,7 @@ interface BlockEditorProps {
   onToggleZenMode: () => void;
   onChangeSerialized: (serialized: string) => void;
   onPressInternalLink: (title: string) => void;
+  onKeyboardToolbarChange?: (toolbar: React.ReactNode | null) => void;
 }
 
 const CALLOUT_STYLES: Record<
@@ -87,7 +88,7 @@ const VALID_EDITOR_BLOCK_TYPES = new Set<BlockType>([
   'audio', 'file',
 ]);
 
-type UnifiedToolbarAction = ToolbarToolId | 'appearance' | 'toggle_preview';
+type UnifiedToolbarAction = ToolbarToolId | 'appearance' | 'toggle_preview' | 'zen_mode' | 'toolbar_config';
 
 const UNIFIED_EDITOR_TABS: {
   id: string;
@@ -99,7 +100,7 @@ const UNIFIED_EDITOR_TABS: {
     label: 'Texto',
     groups: [
       { id: 'transferencia', label: 'Transferência', tools: [] },
-      { id: 'fonte', label: 'Fonte', tools: ['appearance'] },
+      { id: 'fonte', label: 'Fonte', tools: ['appearance', 'bold', 'italic', 'underline', 'strike', 'inline_code'] },
       { id: 'tamanho', label: 'Tamanho', tools: ['appearance'] },
       { id: 'texto-plus', label: 'Texto+', tools: ['sup', 'sub', 'clear_fmt'] },
       { id: 'cores', label: 'Cores', tools: ['color', 'highlight'] },
@@ -147,7 +148,7 @@ const UNIFIED_EDITOR_TABS: {
     label: 'Página',
     groups: [
       { id: 'arquivo', label: 'Arquivo & Exportar', tools: [] },
-      { id: 'design', label: 'Design', tools: ['color', 'appearance'] },
+      { id: 'design', label: 'Design', tools: ['color', 'appearance', 'zen_mode', 'toolbar_config'] },
       { id: 'layout', label: 'Layout', tools: ['appearance', 'align', 'indent_inc', 'indent_dec'] },
     ],
   },
@@ -310,6 +311,7 @@ export default function BlockEditor({
   onToggleZenMode,
   onChangeSerialized,
   onPressInternalLink,
+  onKeyboardToolbarChange,
 }: BlockEditorProps) {
   const [blocks, setBlocks] = useState<EditorBlock[]>(() =>
     parseContentToBlocks(rawContent)
@@ -843,85 +845,9 @@ export default function BlockEditor({
       ? 'monospace'
       : undefined;
 
-  let listCounter = 0;
-
-  return (
-    <View style={styles.wrapper}>
-      <View style={styles.editorTopBar}>
-        <View
-          style={[
-            styles.topLeftGroup,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <TouchableOpacity
-            style={[
-              styles.modePill,
-              !isPreviewMode && { backgroundColor: theme.accent },
-            ]}
-            onPress={() => setIsPreviewMode(false)}
-          >
-            <Text
-              style={[
-                styles.modePillText,
-                { color: !isPreviewMode ? '#FFF' : theme.textDim },
-              ]}
-            >
-              ✏️ Blocos
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.modePill,
-              isPreviewMode && { backgroundColor: theme.accent },
-            ]}
-            onPress={() => setIsPreviewMode(true)}
-          >
-            <Text
-              style={[
-                styles.modePillText,
-                { color: isPreviewMode ? '#FFF' : theme.textDim },
-              ]}
-            >
-              👁 Leitura
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.topRightGroup}>
-          <Text style={[styles.statsText, { color: theme.textDim }]}>
-            {stats.words}p • {stats.chars}c
-          </Text>
-          <TouchableOpacity
-            style={[styles.iconMiniBtn, { backgroundColor: theme.surfaceAlt }]}
-            onPress={() => setAppearanceVisible(true)}
-          >
-            <Text style={{ color: theme.text, fontSize: 12, fontWeight: '700' }}>
-              Aa
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.iconMiniBtn,
-              {
-                backgroundColor: isZenMode ? theme.accent : theme.surfaceAlt,
-              },
-            ]}
-            onPress={onToggleZenMode}
-          >
-            <Text style={{ fontSize: 12 }}>{isZenMode ? '⤢' : '🧘'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.iconMiniBtn, { backgroundColor: theme.surfaceAlt }]}
-            onPress={() => setToolbarConfigVisible(true)}
-          >
-            <Text style={{ fontSize: 12 }}>🔧</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {!isPreviewMode && isKeyboardVisible && activeBlockId && (
-        <View
+  const shouldShowToolbar = !isPreviewMode && isKeyboardVisible && Boolean(activeBlockId);
+  const editorToolbar = shouldShowToolbar ? (
+<View
           style={[
             styles.toolbarCard,
             styles.dynamicToolbarCard,
@@ -966,15 +892,17 @@ export default function BlockEditor({
               const activeTab = UNIFIED_EDITOR_TABS.find((tab) => tab.id === activeEditorTab);
               const actions = Array.from(new Set((activeTab?.groups ?? []).flatMap((group) => group.tools)));
               const visibleActions = hasTextSelection
-                ? Array.from(new Set<ToolbarToolId>(['bold', 'italic', 'underline', 'strike', 'highlight', 'link', 'clear_fmt', ...actions.filter((item): item is ToolbarToolId => item !== 'appearance' && item !== 'toggle_preview')]))
+                ? Array.from(new Set<ToolbarToolId>(['bold', 'italic', 'underline', 'strike', 'highlight', 'link', 'clear_fmt', ...actions.filter((item): item is ToolbarToolId => item !== 'appearance' && item !== 'toggle_preview' && item !== 'zen_mode' && item !== 'toolbar_config')]))
                 : actions;
               return visibleActions.map((toolId) => {
                 const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
                 const isAppearance = toolId === 'appearance';
                 const isPreviewToggle = toolId === 'toggle_preview';
-                if (!def && !isAppearance && !isPreviewToggle) return null;
-                const actionLabel = def?.label ?? (isAppearance ? 'Preferências de fonte, tamanho e layout' : 'Alternar visualização');
-                const actionIcon = def?.icon ?? (isAppearance ? 'Aa' : '▣');
+                const isZenModeAction = toolId === 'zen_mode';
+                const isToolbarConfigAction = toolId === 'toolbar_config';
+                if (!def && !isAppearance && !isPreviewToggle && !isZenModeAction && !isToolbarConfigAction) return null;
+                const actionLabel = def?.label ?? (isAppearance ? 'Preferências de fonte, tamanho e layout' : isPreviewToggle ? 'Alternar visualização' : isZenModeAction ? 'Modo foco' : 'Personalizar barra de ferramentas');
+                const actionIcon = def?.icon ?? (isAppearance ? 'Aa' : isPreviewToggle ? '▣' : isZenModeAction ? '⛶' : '⚙');
                 return (
                   <TouchableOpacity
                     key={toolId}
@@ -983,6 +911,8 @@ export default function BlockEditor({
                     onPress={() => {
                       if (isAppearance) setAppearanceVisible(true);
                       else if (isPreviewToggle) setIsPreviewMode((value) => !value);
+                      else if (isZenModeAction) onToggleZenMode();
+                      else if (isToolbarConfigAction) setToolbarConfigVisible(true);
                       else runTool(toolId as ToolbarToolId);
                     }}
                     accessibilityRole="button"
@@ -1022,8 +952,18 @@ export default function BlockEditor({
             </TouchableOpacity>
           </ScrollView>
         </View>
-      )}
+  ) : null;
 
+  useEffect(() => {
+    onKeyboardToolbarChange?.(editorToolbar);
+  }, [shouldShowToolbar, activeEditorTab, hasTextSelection, blocks, undoStack, redoStack, theme, prefs, onKeyboardToolbarChange]);
+
+  useEffect(() => () => onKeyboardToolbarChange?.(null), [onKeyboardToolbarChange]);
+
+  let listCounter = 0;
+
+  return (
+    <View style={styles.wrapper}>
       <View
         style={[
           styles.blocksContainer,
