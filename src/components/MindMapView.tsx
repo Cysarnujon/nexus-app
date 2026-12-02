@@ -1668,6 +1668,24 @@ export default function MindMapView({
                 <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
                   <Text style={[styles.contextToolText, { color: theme.text }]}>✎ Editar</Text>
                 </TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.contextToolText, { color: theme.text }]}>🎨 Cor</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.contextToolText, { color: theme.text }]}>⬡ Forma</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.contextToolText, { color: theme.text }]}>🖼 Imagem</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => {
+                  setMultiSelectMode(true);
+                  Alert.alert('Criar conexão', 'Selecione também outro nó. Depois use a opção de conexão no menu Mais.');
+                }} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.contextToolText, { color: theme.text }]}>↗ Conectar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => openEditModal(selectedNode)} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
+                  <Text style={[styles.contextToolText, { color: theme.text }]}>📝 Notas</Text>
+                </TouchableOpacity>
                 <TouchableOpacity onPress={() => setContextMoreVisible(true)} style={[styles.contextTool, { backgroundColor: theme.surfaceAlt }]}>
                   <Text style={[styles.contextToolText, { color: theme.text }]}>••• Mais</Text>
                 </TouchableOpacity>
@@ -3309,7 +3327,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 20,
     elevation: 12,
-    width: 284,
+    width: 330,
     height: 48,
     borderWidth: 1,
     borderRadius: 14,
