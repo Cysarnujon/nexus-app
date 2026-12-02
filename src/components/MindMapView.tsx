@@ -404,8 +404,9 @@ export default function MindMapView({
     commitActiveDoc({ ...activeDoc, nodes, nodeGroups }, true);
   };
   const toggleNodeGroupCollapsed = (groupId: string) => {
-    const result = toggleMindMapGroupCollapsed(activeDoc.nodes, activeDoc.nodeGroups ?? [], groupId);
-    if (result.nodes === activeDoc.nodes && result.groups === (activeDoc.nodeGroups ?? [])) return;
+    const groups = activeDoc.nodeGroups ?? [];
+    const result = toggleMindMapGroupCollapsed(activeDoc.nodes, groups, groupId);
+    if (result.nodes === activeDoc.nodes && result.groups === groups) return;
     commitActiveDoc({ ...activeDoc, nodes: result.nodes, nodeGroups: result.groups }, true);
   };
   const moveNodeGroup = (groupId: string, dx: number, dy: number) => {
