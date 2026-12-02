@@ -96,7 +96,7 @@ const UNIFIED_EDITOR_TABS: {
   groups: { id: string; label: string; tools: UnifiedToolbarAction[] }[];
 }[] = [
   { id: 'texto', label: 'Texto', groups: [
-    { id: 'transferencia', label: 'Transferência', tools: ['undo', 'redo'] },
+    { id: 'transferencia', label: 'Transferência', tools: [] },
     { id: 'fonte', label: 'Fonte', tools: ['appearance', 'bold', 'italic', 'underline', 'strike', 'inline_code'] },
     { id: 'tamanho', label: 'Tam (pt)', tools: ['appearance'] },
     { id: 'texto-plus', label: 'Texto+', tools: ['sup', 'sub', 'clear_fmt'] },
@@ -827,8 +827,6 @@ export default function BlockEditor({
         <TouchableOpacity style={[styles.tecladoMasterButton, { backgroundColor: '#991B1B' }]} onPress={() => Keyboard.dismiss()}>
           <Text style={styles.tecladoMasterText}>⌨⌄</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.tecladoMasterButton} onPress={handleUndo}><Text style={styles.tecladoMasterText}>↶</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.tecladoMasterButton} onPress={handleRedo}><Text style={styles.tecladoMasterText}>↷</Text></TouchableOpacity>
       </ScrollView>
 
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.compactTabRow}>
@@ -897,8 +895,6 @@ export default function BlockEditor({
                   </TouchableOpacity>
                 );
               })}
-              <TouchableOpacity style={styles.tecladoActionButton} onPress={handleUndo}><Text style={styles.tecladoActionText}>↶ Desfazer</Text></TouchableOpacity>
-              <TouchableOpacity style={styles.tecladoActionButton} onPress={handleRedo}><Text style={styles.tecladoActionText}>↷ Refazer</Text></TouchableOpacity>
             </ScrollView>
           </>
         );
