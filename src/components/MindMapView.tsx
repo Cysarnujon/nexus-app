@@ -681,7 +681,7 @@ export default function MindMapView({
     const chosen = new Set(selectedIds.length ? selectedIds : selectedNode ? [selectedNode.id] : []);
     const roots = activeDoc.nodes.filter((node) => {
       if (!chosen.has(node.id) || node.parentId === null) return false;
-      let parentId = node.parentId;
+      let parentId: string | null = node.parentId;
       while (parentId) {
         if (chosen.has(parentId)) return false;
         parentId = activeDoc.nodes.find((candidate) => candidate.id === parentId)?.parentId ?? null;
