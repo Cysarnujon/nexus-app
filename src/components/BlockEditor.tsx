@@ -956,7 +956,7 @@ export default function BlockEditor({
 
   useEffect(() => {
     onKeyboardToolbarChange?.(editorToolbar);
-  }, [shouldShowToolbar, activeEditorTab, hasTextSelection, blocks, undoStack, redoStack, theme, prefs, onKeyboardToolbarChange]);
+  }, [shouldShowToolbar, activeBlockId, activeEditorTab, hasTextSelection, blocks, undoStack, redoStack, theme, prefs, onToggleZenMode, onKeyboardToolbarChange]);
 
   useEffect(() => () => onKeyboardToolbarChange?.(null), [onKeyboardToolbarChange]);
 
