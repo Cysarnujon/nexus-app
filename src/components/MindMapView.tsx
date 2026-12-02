@@ -1838,7 +1838,7 @@ export default function MindMapView({
               <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <Text style={[styles.modalTitle, { color: theme.text }]}>＋ Adicionar ao mapa</Text>
                 {[
-                  { label: 'Nó filho', action: () => addChildNode(selectedNode.id) },
+                  { label: 'Nó filho', action: () => addChildNode(selectedNode!.id) },
                   { label: 'Nó irmão', action: addSiblingNode },
                   { label: 'Nó flutuante', action: () => addDockToolNode({ title: 'Nó flutuante', shape: 'rounded' }, { x: selectedNode!.x + 230, y: selectedNode!.y + 130 }) },
                   { label: 'Conteúdo e mídia (More)', action: () => setContextMoreVisible(true) },
