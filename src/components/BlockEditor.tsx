@@ -794,7 +794,13 @@ export default function BlockEditor({
             <Text style={{ color: theme.textDim, fontSize: 10, fontWeight: '700', letterSpacing: 0.6 }}>
               FORMATAÇÃO DO TEXTO
             </Text>
-            <TouchableOpacity onPress={() => setInsertModalVisible(true)}>
+            <TouchableOpacity
+              onPress={() => {
+                setInsertMode('add');
+                setBlockSearch('');
+                setInsertModalVisible(true);
+              }}
+            >
               <Text style={{ color: theme.accent, fontSize: 11, fontWeight: '700' }}>＋ Inserir</Text>
             </TouchableOpacity>
           </View>
@@ -804,23 +810,28 @@ export default function BlockEditor({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.toolbarRow}
           >
-            {toolbarIds.filter((toolId) => toolId !== 'delete').map((toolId) => {
+            {toolbarIds.map((toolId) => {
               const def = ALL_TOOLBAR_TOOLS.find((tool) => tool.id === toolId);
               if (!def) return null;
               const isPrimary = toolId === 'add_block';
+              const isDanger = toolId === 'delete';
               return (
                 <TouchableOpacity
                   key={toolId}
                   style={[
                     styles.toolBtn,
                     { backgroundColor: isPrimary ? theme.accent : theme.surfaceAlt },
+                    isDanger && { backgroundColor: '#450A0A' },
                   ]}
                   onPressIn={() => activeTextInputRef.current?.focus()}
                   onPress={() => runTool(toolId)}
                   accessibilityRole="button"
                   accessibilityLabel={def.label}
                 >
-                  <Text style={[styles.toolBtnText, { color: isPrimary ? '#FFFFFF' : theme.text }]}>
+                  <Text style={[
+                    styles.toolBtnText,
+                    { color: isPrimary ? '#FFFFFF' : isDanger ? '#FCA5A5' : theme.text },
+                  ]}>
                     {isPrimary ? '+ Bloco' : def.icon}
                   </Text>
                 </TouchableOpacity>
