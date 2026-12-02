@@ -6,6 +6,9 @@ concurrency:
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/nexus-mindmap-complete-394
   push:
     branches:
       - feature/nexus-privacy-hub
