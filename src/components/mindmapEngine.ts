@@ -91,6 +91,8 @@ export interface MindMapConnection {
   color?: string;
   style?: 'solid' | 'dashed';
   arrow?: boolean;
+  width?: number;
+  route?: 'curved' | 'straight' | 'angular';
 }
 
 export interface MindMapNodeGroup {
@@ -850,8 +852,12 @@ export const MINDMAP_SHELL_HTML = `<!DOCTYPE html>
         var source = nodeMap[connection.sourceNodeId], target = nodeMap[connection.targetNodeId];
         if (!source || !target || source.id === target.id) return;
         var mx = (source.x + target.x) / 2, my = (source.y + target.y) / 2;
-        var d = 'M ' + source.x + ',' + source.y + ' Q ' + (mx + 18) + ',' + (my - 18) + ' ' + target.x + ',' + target.y;
-        var attrs = { d: d, fill: 'none', stroke: connection.color || data.theme.lineColor, 'stroke-width': '2', opacity: '0.9', 'stroke-linecap': 'round' };
+        var d = connection.route === 'straight'
+          ? 'M ' + source.x + ',' + source.y + ' L ' + target.x + ',' + target.y
+          : connection.route === 'angular'
+            ? 'M ' + source.x + ',' + source.y + ' L ' + mx + ',' + source.y + ' L ' + mx + ',' + target.y + ' L ' + target.x + ',' + target.y
+            : 'M ' + source.x + ',' + source.y + ' Q ' + (mx + 18) + ',' + (my - 18) + ' ' + target.x + ',' + target.y;
+        var attrs = { d: d, fill: 'none', stroke: connection.color || data.theme.lineColor, 'stroke-width': String(Math.max(1, Math.min(6, Number(connection.width) || 2))), opacity: '0.9', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
         if (connection.style !== 'solid') attrs['stroke-dasharray'] = '6 5';
         edgesLayer.appendChild(createSvgEl('path', attrs));
         if (connection.arrow) {

@@ -1924,6 +1924,14 @@ export default function MindMapView({
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalBox, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>Personalizar ligação</Text>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>TRAÇADO</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>
+              {([{ key: 'curved', label: 'Curva' }, { key: 'straight', label: 'Reta' }, { key: 'angular', label: 'Angular' }] as const).map((option) => <TouchableOpacity key={option.key} onPress={() => setDraftConnection((current) => current ? { ...current, route: option.key } : null)} style={[styles.actBtn, { backgroundColor: (draftConnection?.route ?? 'curved') === option.key ? theme.accent : theme.surfaceAlt }]}><Text style={{ color: (draftConnection?.route ?? 'curved') === option.key ? '#FFF' : theme.text, fontSize: 12, fontWeight: '700' }}>{option.label}</Text></TouchableOpacity>)}
+            </View>
+            <Text style={[styles.fieldLbl, { color: theme.textDim }]}>ESPESSURA</Text>
+            <View style={{ flexDirection: 'row', gap: 7, marginBottom: 12 }}>
+              {[1, 2, 3, 4, 5].map((width) => <TouchableOpacity key={width} onPress={() => setDraftConnection((current) => current ? { ...current, width } : null)} style={[styles.actBtn, { backgroundColor: (draftConnection?.width ?? 2) === width ? theme.accent : theme.surfaceAlt }]}><Text style={{ color: (draftConnection?.width ?? 2) === width ? '#FFF' : theme.text, fontSize: 12, fontWeight: '700' }}>{width}px</Text></TouchableOpacity>)}
+            </View>
             <Text style={[styles.fieldLbl, { color: theme.textDim }]}>RÓTULO</Text>
             <TextInput
               style={[styles.input, { backgroundColor: theme.bg, borderColor: theme.border, color: theme.text }]}
