@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - feature/nexus-mindmap-complete-394
+      - feature/unified-editor-native-parallel
   push:
     branches:
       - feature/nexus-privacy-hub
@@ -17,6 +18,7 @@ on:
       - feature/spaces-dynamic-editor-toolbar
       - feature/unified-editor-sqlite-storage
       - feature/unified-editor-native-parallel
+      - feature/unified-editor-spaces-integration
 
 jobs:
   build-android:
