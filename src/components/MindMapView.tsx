@@ -1653,7 +1653,12 @@ export default function MindMapView({
                 {
                   backgroundColor: theme.surface,
                   borderColor: theme.border,
-                  left: Math.max(8, Math.min(Math.max(8, mapViewport.width - 292), (selectedNodeAnchor?.x ?? mapViewport.width / 2) - 142)),
+                  width: Math.max(0, Math.min(330, mapViewport.width - 16)),
+                  left: (() => {
+                    const toolbarWidth = Math.max(0, Math.min(330, mapViewport.width - 16));
+                    const anchorX = selectedNodeAnchor?.x ?? mapViewport.width / 2;
+                    return Math.max(8, Math.min(Math.max(8, mapViewport.width - toolbarWidth - 8), anchorX - toolbarWidth / 2));
+                  })(),
                   top: Math.max(8, Math.min(Math.max(8, mapViewport.height - 58), (selectedNodeAnchor?.y ?? mapViewport.height - 100) + 34)),
                 },
               ]}
