@@ -10,7 +10,8 @@
       "package": "com.nexus.secondbrain",
       "backgroundColor": "#FFFFFF",
       "usesCleartextTraffic": true,
-      "versionCode": 2
+      "versionCode": 2,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
       [
