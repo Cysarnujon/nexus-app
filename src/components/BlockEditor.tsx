@@ -78,6 +78,14 @@ const MEDIA_TYPES = new Set<BlockType>([
   'audio',
   'file',
 ]);
+const VALID_EDITOR_BLOCK_TYPES = new Set<BlockType>([
+  'paragraph', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'subtitle', 'caption',
+  'small', 'preformatted', 'bullet', 'numbered', 'todo', 'steps', 'definition',
+  'toggle', 'toggle_h1', 'toggle_h2', 'quote', 'callout', 'code', 'math',
+  'footnote', 'divider', 'pagebreak', 'table', 'kanban', 'chart', 'tabs',
+  'timeline', 'toc', 'button', 'bookmark', 'image', 'gallery', 'video',
+  'audio', 'file',
+]);
 
 const UNIFIED_EDITOR_TABS: { id: string; label: string; tools: ToolbarToolId[] }[] = [
   { id: 'texto', label: 'Texto', tools: ['bold', 'italic', 'underline', 'strike', 'highlight', 'inline_code', 'sup', 'sub', 'clear_fmt', 'color', 'align', 'indent_inc', 'indent_dec'] },
@@ -586,16 +594,30 @@ export default function BlockEditor({
       if (
         parsed?.v !== 3 ||
         !Array.isArray(parsed.blocks) ||
+        parsed.blocks.length === 0 ||
         !parsed.blocks.every((block: any) =>
           block &&
           typeof block.id === 'string' &&
-          typeof block.type === 'string' &&
+          block.id.trim().length > 0 &&
+          VALID_EDITOR_BLOCK_TYPES.has(block.type) &&
           typeof block.text === 'string'
-        )
+        ) ||
+        new Set(parsed.blocks.map((block: any) => block.id)).size !== parsed.blocks.length
       ) {
         throw new Error('Formato de documento inválido.');
       }
-      commitBlocks(parsed.blocks as EditorBlock[], true);
+
+      const safeBlocks = parsed.blocks.map((block: any) => {
+        const safe = createBlock(block.type as BlockType, block.text);
+        return {
+          ...safe,
+          ...block,
+          id: block.id,
+          type: block.type,
+          text: block.text,
+        } as EditorBlock;
+      });
+      commitBlocks(safeBlocks, true);
       setSourceModalVisible(false);
       Alert.alert('Fonte aplicada', 'O conteúdo foi validado e atualizado.');
     } catch {
@@ -1458,10 +1480,13 @@ export default function BlockEditor({
                       if (activeBlock?.id === block.id) activeTextInputRef.current = node;
                     }}
                     value={block.text}
-                    onFocus={() => setActiveBlockId(block.id)}
+                    onFocus={() => {
+                      setActiveBlockId(block.id);
+                      setHasTextSelection(false);
+                    }}
                     onSelectionChange={(event) => {
                       selectionByBlockRef.current[block.id] = event.nativeEvent.selection;
-                      if (activeBlock?.id === block.id) {
+                      if (activeBlockId === block.id) {
                         setHasTextSelection(event.nativeEvent.selection.end > event.nativeEvent.selection.start);
                       }
                     }}
