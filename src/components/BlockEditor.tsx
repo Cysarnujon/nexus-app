@@ -229,7 +229,7 @@ export default function BlockEditor({
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const selectionByBlockRef = useRef<Record<string, { start: number; end: number }>>({});
-  const activeTextInputRef = useRef<TextInput | null>(null);
+  const activeTextInputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
 
   const [insertModalVisible, setInsertModalVisible] = useState(false);
   const [insertMode, setInsertMode] = useState<'add' | 'convert'>('add');
