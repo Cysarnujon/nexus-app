@@ -1,6 +1,8 @@
 name: Build Nexus APK
 
 on:
+  push:
+    branches: [ main, master, codex/nexus-google-login-phase1, feature/nexus-flowchart-editor ]
   workflow_dispatch:
 
 jobs:
