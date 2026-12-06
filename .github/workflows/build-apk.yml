@@ -1,6 +1,8 @@
 name: Build Nexus APK
 
 on:
+  pull_request:
+    branches: [ codex/nexus-google-login-phase1 ]
   workflow_dispatch:
 
 jobs:
@@ -29,6 +31,12 @@ jobs:
         run: |
           npm install
           npx expo install --fix
+
+      - name: Test Flow diagram model
+        run: npm run test:flow
+
+      - name: TypeScript validation
+        run: npx tsc --noEmit
 
       - name: Generate Android project (Expo Prebuild)
         run: npx expo prebuild --platform android --no-install
