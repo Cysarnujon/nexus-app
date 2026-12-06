@@ -13,7 +13,7 @@ import * as Sharing from 'expo-sharing';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { getAppMeta, setAppMeta } from '../database/db';
 import { normalizeDocument } from '../flow/flowDiagramModel';
-import { FlowDocument } from '../flow/flowDiagramModel';
+import type { FlowDocument } from '../flow/flowDiagramModel';
 import { FLOW_DIAGRAM_HTML } from './FlowDiagramDocument';
 
 const STORAGE_KEY = 'flow_diagrams_v1';
@@ -161,8 +161,6 @@ export default function FlowDiagramEditor() {
         onMessage={handleMessage}
         style={styles.webview}
         containerStyle={styles.webview}
-        allowFileAccess={false}
-        allowingReadAccessToURL={undefined}
       />
       {saving && (
         <View pointerEvents="none" style={styles.saving}>
