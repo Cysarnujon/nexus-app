@@ -10,7 +10,7 @@ import {
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { WebView } from 'react-native-webview';
+import { WebView as NativeWebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import { getAppMeta, setAppMeta } from '../database/db';
 import { normalizeDocument } from '../flow/flowDiagramModel';
@@ -18,6 +18,7 @@ import type { FlowDocument } from '../flow/flowDiagramModel';
 import { FLOW_DIAGRAM_HTML } from './FlowDiagramDocument';
 
 const STORAGE_KEY = 'flow_diagrams_v1';
+const WebView: any = NativeWebView;
 
 interface FlowWorkspace {
   schemaVersion: 1;
@@ -58,7 +59,7 @@ function safeFileName(value: string): string {
 }
 
 export default function FlowDiagramEditor() {
-  const webRef = useRef<WebView | null>(null);
+  const webRef = useRef<any>(null);
   const [workspace, setWorkspace] = useState<FlowWorkspace>(readWorkspace);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -176,7 +177,11 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
   webview: { flex: 1, backgroundColor: '#FFFFFF' },
   loading: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     zIndex: 2,
     alignItems: 'center',
     justifyContent: 'center',
