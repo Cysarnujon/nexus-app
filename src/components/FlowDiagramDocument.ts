@@ -24,6 +24,7 @@ function clone(v){return JSON.parse(JSON.stringify(v))}
 function snap(){undoStack.push(JSON.stringify(workspace));if(undoStack.length>50)undoStack.shift();redoStack=[]}
 function status(v){$('status').textContent=v}
 function sendSave(){clearTimeout(saveTimer);saveTimer=setTimeout(function(){var d=active();if(!d)return;d.updatedAt=Date.now();post('save',workspace);status('Salvo ✓')},220)}
+window.addEventListener('pagehide',function(){clearTimeout(saveTimer);if(active())post('save',workspace)});
 function post(type,payload){try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({type:type,payload:payload}))}catch(e){status('Erro ao comunicar')}}
 function safe(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function makeSvg(name){return document.createElementNS('http://www.w3.org/2000/svg',name)}
