@@ -10,7 +10,8 @@ import {
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { WebView, WebViewMessageEvent } from 'react-native-webview';
+import { WebView } from 'react-native-webview';
+import type { WebViewMessageEvent } from 'react-native-webview';
 import { getAppMeta, setAppMeta } from '../database/db';
 import { normalizeDocument } from '../flow/flowDiagramModel';
 import type { FlowDocument } from '../flow/flowDiagramModel';
@@ -57,7 +58,7 @@ function safeFileName(value: string): string {
 }
 
 export default function FlowDiagramEditor() {
-  const webRef = useRef<WebView>(null);
+  const webRef = useRef<WebView | null>(null);
   const [workspace, setWorkspace] = useState<FlowWorkspace>(readWorkspace);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
