@@ -27,6 +27,7 @@ import { ProductivityToolDef } from '../data/productivityCatalog';
 import MilanoteBoardView from './MilanoteBoardView';
 import MindMapView from './MindMapView';
 import FiveSAuditTool from './FiveSAuditTool';
+import FlowDiagramEditor from './FlowDiagramEditor';
 
 interface ToolRunnerProps {
   tool: ProductivityToolDef;
@@ -1180,6 +1181,10 @@ export default function ProductivityToolRunner({
         onExportToSpaces={onExportToSpaces}
       />
     );
+  }
+
+  if (tool.kind === 'flow_editor') {
+    return <FlowDiagramEditor />;
   }
 
   return (
