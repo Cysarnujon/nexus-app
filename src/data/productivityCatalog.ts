@@ -12,6 +12,7 @@ export type ProductivityToolKind =
   | 'tasks_link'
   | 'spaces_link'
   | 'framework'
+  | 'flow_editor'
   | 'audit5s'
   | 'office_link'
   | 'memento_link';
@@ -238,17 +239,25 @@ export const PRODUCTIVITY_CATEGORIES: ProductivityCategoryDef[] = [
         ],
       },
       {
-        id: 'fluxograma',
-        title: 'Fluxograma / Tartaruga',
+        id: 'fluxograma_editor',
+        title: 'Fluxograma',
         icon: '🔀',
+        color: '#111827',
+        subtitle: 'Editor gráfico de processos e decisões',
+        kind: 'flow_editor',
+      },
+      {
+        id: 'fluxograma',
+        title: 'Diagrama de Tartaruga',
+        icon: '🐢',
         color: '#6366F1',
-        subtitle: 'Entradas, processo e saídas',
+        subtitle: 'Entradas, métodos, responsáveis e saídas',
         kind: 'framework',
         sections: [
           { key: 'in', title: 'Entradas (Recursos / Insumos)', color: '#3B82F6', hint: 'O que entra no processo...' },
-          { key: 'how', title: 'Como (Métodos e Passos)', color: '#8B5CF6', hint: 'Passo 1 -> Passo 2 -> Passo 3...' },
-          { key: 'who', title: 'Com Quem (Pessoas / Ferramentas)', color: '#F59E0B', hint: 'Equipamentos e apps...' },
-          { key: 'out', title: 'Saídas (Entrega / Indicador)', color: '#10B981', hint: 'Resultado final esperado...' },
+          { key: 'how', title: 'Como (Métodos e Passos)', color: '#8B5CF6', hint: 'Métodos, critérios e etapas...' },
+          { key: 'who', title: 'Com Quem (Pessoas / Ferramentas)', color: '#F59E0B', hint: 'Responsáveis, equipamentos e apps...' },
+          { key: 'out', title: 'Saídas (Entrega / Indicador)', color: '#10B981', hint: 'Resultado final e indicadores...' },
         ],
       },
     ],
