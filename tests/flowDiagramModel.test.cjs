@@ -35,6 +35,7 @@ test('adds valid edges and rejects missing or identical endpoints', () => {
   doc = model.addNode(doc, { id: 'b' });
   doc = model.addEdge(doc, { id: 'e1', from: 'a', to: 'b', label: 'Sim' });
   assert.equal(doc.edges[0].label, 'Sim');
+  assert.equal(doc.edges[0].routing, 'curve');
   assert.throws(() => model.addEdge(doc, { id: 'e2', from: 'a', to: 'missing' }), /endpoints/);
   assert.throws(() => model.addEdge(doc, { id: 'e3', from: 'a', to: 'a' }), /endpoints/);
 });
@@ -266,4 +267,26 @@ test('area selection disables touch panning and pointer cancellation cleans up g
   assert.ok(source.includes('.board.area-select-mode{touch-action:none}'));
   assert.ok(source.includes("window.addEventListener('pointercancel'"));
   assert.ok(source.includes("$('board').classList.toggle('area-select-mode',areaSelectMode)"));
+});
+
+
+test('normalizes configurable connector anchors and routing styles', () => {
+  const configured = model.normalizeDocument({ id: 'routes', nodes: [{ id: 'a' }, { id: 'b' }], edges: [
+    { id: 'e1', from: 'a', to: 'b', fromPort: 'left', toPort: 'right', routing: 'orthogonal' },
+    { id: 'e2', from: 'a', to: 'b', fromPort: 'invalid', toPort: 'bad', routing: 'invalid' },
+  ] });
+  assert.deepEqual([configured.edges[0].fromPort, configured.edges[0].toPort, configured.edges[0].routing], ['left', 'right', 'orthogonal']);
+  assert.deepEqual([configured.edges[1].fromPort, configured.edges[1].toPort, configured.edges[1].routing], ['bottom', 'top', 'curve']);
+});
+
+test('editor exposes manual connection anchors and three routing styles', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  for (const control of ['fromAnchor', 'toAnchor', 'edgeRouting', 'toggleRoute']) {
+    assert.ok(source.includes('id="' + control + '"'), 'missing connector control: ' + control);
+  }
+  assert.ok(source.includes('function nearestPort('));
+  assert.ok(source.includes("edge.routing==='orthogonal'"));
+  assert.ok(source.includes("edge.routing==='straight'"));
 });

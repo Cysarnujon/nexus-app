@@ -1,6 +1,8 @@
 'use strict';
 
 const NODE_TYPES = new Set(['start', 'process', 'decision', 'input', 'document', 'database', 'connector', 'note']);
+const PORTS = new Set(['top', 'right', 'bottom', 'left']);
+const ROUTINGS = new Set(['curve', 'orthogonal', 'straight']);
 const DEFAULT_SIZE = { width: 156, height: 72 };
 
 function finite(value, fallback) {
@@ -38,7 +40,7 @@ function normalizeDocument(raw) {
     const id = safeText(item.id), from = safeText(item.from), to = safeText(item.to);
     if (!id || edgeIds.has(id) || !ids.has(from) || !ids.has(to) || from === to) continue;
     edgeIds.add(id);
-    edges.push({ id, from, to, fromPort: safeText(item.fromPort, 'bottom'), toPort: safeText(item.toPort, 'top'), label: safeText(item.label) });
+    edges.push({ id, from, to, fromPort: PORTS.has(item.fromPort) ? item.fromPort : 'bottom', toPort: PORTS.has(item.toPort) ? item.toPort : 'top', routing: ROUTINGS.has(item.routing) ? item.routing : 'curve', label: safeText(item.label) });
   }
   return { schemaVersion: 1, id: safeText(source.id, `flow-${Date.now()}`), title: safeText(source.title, 'Novo fluxograma'), updatedAt: finite(source.updatedAt, Date.now()), nodes, edges };
 }
@@ -61,7 +63,7 @@ function addEdge(document, edge) {
   if (!edge || typeof edge.id !== 'string' || !edge.id.trim()) throw new TypeError('Edge id is required');
   if (doc.edges.some((item) => item.id === edge.id)) throw new TypeError('Edge id already exists');
   if (edge.from === edge.to || !doc.nodes.some((node) => node.id === edge.from) || !doc.nodes.some((node) => node.id === edge.to)) throw new TypeError('Edge endpoints must be two different existing nodes');
-  return normalizeDocument({ ...doc, edges: [...doc.edges, { fromPort: 'bottom', toPort: 'top', label: '', ...edge }] });
+  return normalizeDocument({ ...doc, edges: [...doc.edges, { fromPort: 'bottom', toPort: 'top', routing: 'curve', label: '', ...edge }] });
 }
 function removeEdge(document, id) {
   const doc = normalizeDocument(document);

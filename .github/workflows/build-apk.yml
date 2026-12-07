@@ -5,6 +5,10 @@ on:
     branches: [ codex/nexus-google-login-phase1 ]
   workflow_dispatch:
 
+concurrency:
+  group: nexus-apk-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
