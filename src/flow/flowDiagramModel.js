@@ -104,19 +104,20 @@ function mergeWorkspaces(currentRaw, importedRaw) {
   const current = normalizeWorkspace(currentRaw);
   const imported = normalizeWorkspace(importedRaw);
   const usedIds = new Set(current.documents.map((doc) => doc.id));
+  const importedIdMap = new Map();
   const importedDocuments = imported.documents.map((doc, index) => {
-    if (!usedIds.has(doc.id)) {
-      usedIds.add(doc.id);
-      return doc;
+    let id = doc.id;
+    if (usedIds.has(id)) {
+      id = `flow-import-${Date.now()}-${index}`;
+      while (usedIds.has(id)) id += '-copy';
     }
-    let id = `flow-import-${Date.now()}-${index}`;
-    while (usedIds.has(id)) id += '-copy';
     usedIds.add(id);
-    return { ...doc, id };
+    importedIdMap.set(doc.id, id);
+    return id === doc.id ? doc : { ...doc, id };
   });
   return {
     schemaVersion: 1,
-    activeDocumentId: importedDocuments[0].id,
+    activeDocumentId: importedIdMap.get(imported.activeDocumentId) || importedDocuments[0].id,
     documents: [...current.documents, ...importedDocuments],
   };
 }

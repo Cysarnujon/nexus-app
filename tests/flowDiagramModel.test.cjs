@@ -138,3 +138,14 @@ test('renames imported document ids that collide with local documents', () => {
   assert.notEqual(result.documents[1].id, 'same');
   assert.equal(result.documents[1].title, 'Backup');
 });
+
+
+test('keeps the imported backup active document selected after merging', () => {
+  const current = { documents: [{ id: 'local', title: 'Local', nodes: [], edges: [] }] };
+  const incoming = { activeDocumentId: 'remote-2', documents: [
+    { id: 'remote-1', title: 'Primeiro', nodes: [], edges: [] },
+    { id: 'remote-2', title: 'Segundo', nodes: [], edges: [] },
+  ] };
+  const result = model.mergeWorkspaces(current, incoming);
+  assert.equal(result.activeDocumentId, 'remote-2');
+});
