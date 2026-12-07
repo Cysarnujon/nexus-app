@@ -352,3 +352,14 @@ test('editor exposes lane and lock controls and protects locked shapes', () => {
   assert.ok(source.includes('function lockSelection(value)'));
   assert.ok(source.includes("class','lane'"));
 });
+
+
+test('locked nodes remain selectable for unlocking and cannot be dragged or deleted', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  assert.ok(source.includes("if(!n.locked)drag={ids:Array.from(selectedIds)"));
+  assert.ok(source.includes("var ids=new Set(d.nodes.filter(function(n){return selectedIds.has(n.id)&&!n.locked})"));
+  assert.ok(source.includes("Desbloqueie para redimensionar."));
+  assert.ok(source.includes("Desbloqueie as formas antes de duplicar"));
+});
