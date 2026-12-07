@@ -178,3 +178,62 @@ test('rejects unsupported MIME types and malformed raster base64', () => {
   assert.throws(() => model.normalizeRasterExport({ mimeType: 'image/png', base64: 'not base64!' }), /inválido/i);
   assert.throws(() => model.normalizeRasterExport({ mimeType: 'image/png', base64: '' }), /inválido/i);
 });
+
+
+const operations = require('../src/flow/flowDiagramOperations');
+
+test('aligns selected nodes to all six edges and centers', () => {
+  const nodes = [
+    { id: 'a', x: 10, y: 20, width: 100, height: 40 },
+    { id: 'b', x: 180, y: 100, width: 60, height: 80 },
+  ];
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'left').map(n => n.x), [10, 10]);
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'centerX').map(n => n.x), [0, 20]);
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'right').map(n => n.x), [140, 180]);
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'top').map(n => n.y), [20, 20]);
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'centerY').map(n => n.y), [40, 20]);
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'bottom').map(n => n.y), [60, 100]);
+});
+
+test('distributes selected nodes evenly without moving the outer bounds', () => {
+  const nodes = [
+    { id: 'a', x: 0, y: 0, width: 40, height: 20 },
+    { id: 'b', x: 70, y: 80, width: 20, height: 20 },
+    { id: 'c', x: 160, y: 160, width: 40, height: 20 },
+    { id: 'd', x: 300, y: 240, width: 20, height: 20 },
+  ];
+  const horizontal = operations.distributeNodes(nodes, ['a', 'b', 'c', 'd'], 'horizontal');
+  assert.deepEqual(horizontal.map(n => n.x), [0, 100, 200, 300]);
+  const vertical = operations.distributeNodes(nodes, ['a', 'b', 'c', 'd'], 'vertical');
+  assert.deepEqual(vertical.map(n => n.y), [0, 80, 160, 240]);
+});
+
+test('translates only selected nodes and clamps positions at zero', () => {
+  const nodes = [{ id: 'a', x: 10, y: 20 }, { id: 'b', x: 50, y: 60 }, { id: 'c', x: 90, y: 100 }];
+  const moved = operations.translateNodes(nodes, ['a', 'c'], -30, 15);
+  assert.deepEqual(moved.map(n => [n.x, n.y]), [[0, 35], [50, 60], [60, 115]]);
+});
+
+test('clones selected nodes and remaps only edges fully inside the selection', () => {
+  const document = {
+    id: 'd', title: 'Flow', nodes: [
+      { id: 'a', type: 'start', x: 10, y: 20, width: 100, height: 40, text: 'A' },
+      { id: 'b', type: 'process', x: 150, y: 20, width: 100, height: 40, text: 'B' },
+      { id: 'c', type: 'process', x: 300, y: 20, width: 100, height: 40, text: 'C' },
+    ],
+    edges: [
+      { id: 'ab', from: 'a', to: 'b', label: 'Sim' },
+      { id: 'bc', from: 'b', to: 'c', label: 'Não' },
+    ],
+  };
+  let id = 0;
+  const result = operations.cloneSelection(document, ['a', 'b'], { x: 24, y: 24 }, () => 'copy-' + (++id));
+  assert.equal(result.document.nodes.length, 5);
+  assert.equal(result.document.edges.length, 3);
+  assert.deepEqual(result.clonedNodeIds, ['copy-1', 'copy-2']);
+  assert.equal(result.document.edges[2].from, 'copy-1');
+  assert.equal(result.document.edges[2].to, 'copy-2');
+  assert.equal(result.document.edges[2].label, 'Sim');
+  assert.equal(result.document.nodes[3].x, 34);
+  assert.equal(result.document.nodes[3].y, 44);
+});
