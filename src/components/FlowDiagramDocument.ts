@@ -36,7 +36,7 @@ var operations = (function(){
   cloneSelection: (${cloneSelection.toString()})
  };
 })();
-function makeDoc(title){return {schemaVersion:1,id:'flow-'+Date.now()+'-'+Math.floor(Math.random()*10000),title:title||'Novo fluxograma',updatedAt:Date.now(),nodes:[],edges:[]}}
+function makeDoc(title){return {schemaVersion:1,id:'flow-'+Date.now()+'-'+Math.floor(Math.random()*10000),title:title||'Novo fluxograma',updatedAt:Date.now(),nodes:[],edges:[],lanes:[]}}
 function active(){return workspace.documents.find(function(d){return d.id===workspace.activeDocumentId})||workspace.documents[0]}
 function clone(v){return JSON.parse(JSON.stringify(v))}
 function snap(){history.checkpoint(workspace)}

@@ -13,7 +13,7 @@ function safeText(value, fallback = '') {
   return typeof value === 'string' ? value.slice(0, 500) : fallback;
 }
 function createEmptyDocument(id = `flow-${Date.now()}`, title = 'Novo fluxograma') {
-  return { schemaVersion: 1, id, title, updatedAt: Date.now(), nodes: [], edges: [] };
+  return { schemaVersion: 1, id, title, updatedAt: Date.now(), nodes: [], edges: [], lanes: [] };
 }
 function normalizeDocument(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};

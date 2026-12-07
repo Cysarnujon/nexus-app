@@ -372,3 +372,9 @@ test('assigning selected nodes to a lane moves them inside its visible bounds', 
   assert.ok(assigned.nodes[0].x >= 52 && assigned.nodes[0].x + assigned.nodes[0].width <= 928);
   assert.ok(assigned.nodes[0].y >= 116 && assigned.nodes[0].y + assigned.nodes[0].height <= 260);
 });
+
+
+test('new empty documents initialize an empty lanes collection', () => {
+  const doc = model.createEmptyDocument('empty-lanes');
+  assert.deepEqual(doc.lanes, []);
+});
