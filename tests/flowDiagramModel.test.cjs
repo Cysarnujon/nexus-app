@@ -290,3 +290,11 @@ test('editor exposes manual connection anchors and three routing styles', () => 
   assert.ok(source.includes("edge.routing==='orthogonal'"));
   assert.ok(source.includes("edge.routing==='straight'"));
 });
+
+
+test('connection mode resets when switching documents or replacing a workspace', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  assert.ok(source.includes("connectMode=false;connectSource=null;$('connect').classList.remove('active')"));
+});

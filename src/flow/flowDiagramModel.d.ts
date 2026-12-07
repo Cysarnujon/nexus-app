@@ -1,6 +1,8 @@
 export type FlowNodeType = 'start' | 'process' | 'decision' | 'input' | 'document' | 'database' | 'connector' | 'note';
 export interface FlowNode { id: string; type: FlowNodeType; x: number; y: number; width: number; height: number; text: string; }
-export interface FlowEdge { id: string; from: string; to: string; fromPort: string; toPort: string; label: string; }
+export type FlowPort = 'top' | 'right' | 'bottom' | 'left';
+export type FlowRouting = 'curve' | 'orthogonal' | 'straight';
+export interface FlowEdge { id: string; from: string; to: string; fromPort: FlowPort; toPort: FlowPort; routing: FlowRouting; label: string; }
 export interface FlowDocument { schemaVersion: 1; id: string; title: string; updatedAt: number; nodes: FlowNode[]; edges: FlowEdge[]; }
 export function createEmptyDocument(id?: string, title?: string): FlowDocument;
 export function normalizeDocument(raw: unknown): FlowDocument;
