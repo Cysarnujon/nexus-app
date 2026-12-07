@@ -52,3 +52,34 @@ test('serializes a normalized JSON document', () => {
   const doc = model.createEmptyDocument('d');
   assert.deepEqual(JSON.parse(model.serializeDocument(doc)), doc);
 });
+
+const { createHistory } = require('../src/flow/flowDiagramHistory');
+
+test('undo restores the state captured before moving or resizing a node', () => {
+  const history = createHistory(50);
+  const before = { nodes: [{ id: 'n1', x: 10, y: 20, width: 156, height: 72 }] };
+  history.checkpoint(before);
+  const after = { nodes: [{ id: 'n1', x: 90, y: 120, width: 240, height: 110 }] };
+  assert.deepEqual(history.undo(after), before);
+});
+
+test('redo restores the geometry after undo', () => {
+  const history = createHistory(50);
+  const before = { nodes: [{ id: 'n1', x: 10, y: 20 }] };
+  const after = { nodes: [{ id: 'n1', x: 90, y: 120 }] };
+  history.checkpoint(before);
+  assert.deepEqual(history.undo(after), before);
+  assert.deepEqual(history.redo(before), after);
+});
+
+test('new edits clear redo and undo history stays within its configured limit', () => {
+  const history = createHistory(2);
+  history.checkpoint({ value: 1 });
+  history.checkpoint({ value: 2 });
+  history.checkpoint({ value: 3 });
+  assert.deepEqual(history.undo({ value: 4 }), { value: 3 });
+  assert.deepEqual(history.undo({ value: 3 }), { value: 2 });
+  assert.equal(history.undo({ value: 2 }), null);
+  history.checkpoint({ value: 8 });
+  assert.equal(history.redo({ value: 8 }), null);
+});
