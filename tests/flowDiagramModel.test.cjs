@@ -83,3 +83,58 @@ test('new edits clear redo and undo history stays within its configured limit', 
   history.checkpoint({ value: 8 });
   assert.equal(history.redo({ value: 8 }), null);
 });
+
+
+test('imports a multi-document Nexus backup and preserves the active document', () => {
+  const result = model.normalizeWorkspace({
+    schemaVersion: 1,
+    activeDocumentId: 'd2',
+    documents: [
+      { id: 'd1', title: 'Primeiro', nodes: [{ id: 'a' }], edges: [] },
+      { id: 'd2', title: 'Segundo', nodes: [{ id: 'b' }], edges: [] },
+    ],
+  });
+  assert.equal(result.documents.length, 2);
+  assert.equal(result.activeDocumentId, 'd2');
+  assert.equal(result.documents[1].title, 'Segundo');
+});
+
+test('imports a single FlowDocument as a one-document workspace', () => {
+  const result = model.normalizeWorkspace(JSON.stringify({ id: 'single', title: 'Único', nodes: [], edges: [] }));
+  assert.equal(result.documents.length, 1);
+  assert.equal(result.activeDocumentId, 'single');
+});
+
+test('rejects invalid JSON and unsupported backup structures', () => {
+  assert.throws(() => model.normalizeWorkspace('{"hello":"world"}'), /diagrama|backup/i);
+  assert.throws(() => model.normalizeWorkspace('{bad json'), /JSON/i);
+  assert.throws(() => model.normalizeWorkspace({ schemaVersion: 99, documents: [{ id: 'd' }] }), /Versão/);
+});
+
+test('drops duplicate document identifiers while keeping the first', () => {
+  const result = model.normalizeWorkspace({ documents: [
+    { id: 'same', title: 'Original', nodes: [], edges: [] },
+    { id: 'same', title: 'Duplicado', nodes: [], edges: [] },
+  ] });
+  assert.equal(result.documents.length, 1);
+  assert.equal(result.documents[0].title, 'Original');
+});
+
+test('merges imported diagrams without replacing existing Nexus documents', () => {
+  const current = { schemaVersion: 1, activeDocumentId: 'local', documents: [{ id: 'local', title: 'Meu trabalho', nodes: [], edges: [] }] };
+  const incoming = { schemaVersion: 1, activeDocumentId: 'remote', documents: [{ id: 'remote', title: 'Importado', nodes: [], edges: [] }] };
+  const result = model.mergeWorkspaces(current, incoming);
+  assert.equal(result.documents.length, 2);
+  assert.equal(result.documents[0].id, 'local');
+  assert.equal(result.activeDocumentId, 'remote');
+});
+
+test('renames imported document ids that collide with local documents', () => {
+  const current = { documents: [{ id: 'same', title: 'Local', nodes: [], edges: [] }] };
+  const incoming = { documents: [{ id: 'same', title: 'Backup', nodes: [], edges: [] }] };
+  const result = model.mergeWorkspaces(current, incoming);
+  assert.equal(result.documents.length, 2);
+  assert.equal(result.documents[0].id, 'same');
+  assert.notEqual(result.documents[1].id, 'same');
+  assert.equal(result.documents[1].title, 'Backup');
+});

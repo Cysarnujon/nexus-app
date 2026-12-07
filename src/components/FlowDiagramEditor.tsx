@@ -8,12 +8,13 @@ import {
   View,
 } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as DocumentPicker from 'expo-document-picker';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { WebView as NativeWebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import { getAppMeta, setAppMeta } from '../database/db';
-import { normalizeDocument } from '../flow/flowDiagramModel';
+import { mergeWorkspaces, normalizeDocument, normalizeWorkspace } from '../flow/flowDiagramModel';
 import type { FlowDocument } from '../flow/flowDiagramModel';
 import { FLOW_DIAGRAM_HTML } from './FlowDiagramDocument';
 
@@ -107,11 +108,46 @@ export default function FlowDiagramEditor() {
     await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Compartilhar ' + name });
   }, []);
 
+  const importWorkspace = useCallback(async () => {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: 'application/json',
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (result.canceled || !result.assets?.[0]?.uri) return;
+    try {
+      const raw = await FileSystem.readAsStringAsync(result.assets[0].uri, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      const imported = normalizeWorkspace(raw);
+      const next = mergeWorkspaces(workspace, imported);
+      setWorkspace(next);
+      setAppMeta(STORAGE_KEY, JSON.stringify(next));
+      const payload = JSON.stringify(JSON.stringify(next));
+      webRef.current?.injectJavaScript(
+        'window.NexusFlow && window.NexusFlow.load(' + payload + '); true;'
+      );
+      Alert.alert(
+        'Importação concluída',
+        imported.documents.length + ' diagrama(s) adicionado(s). Seus diagramas atuais foram preservados.'
+      );
+    } catch (error) {
+      Alert.alert(
+        'Não foi possível importar',
+        error instanceof Error ? error.message : String(error)
+      );
+    }
+  }, [workspace]);
+
   const handleMessage = useCallback(async (event: WebViewMessageEvent) => {
     let message: { type?: string; payload?: any };
     try {
       message = JSON.parse(event.nativeEvent.data);
     } catch {
+      return;
+    }
+    if (message.type === 'importJson') {
+      await importWorkspace();
       return;
     }
     if (message.type === 'ready') {
@@ -140,7 +176,7 @@ export default function FlowDiagramEditor() {
     } catch (error) {
       Alert.alert('Não foi possível exportar', String(error));
     }
-  }, [persistWorkspace, shareFile]);
+  }, [importWorkspace, persistWorkspace, shareFile]);
 
   return (
     <View style={styles.container}>

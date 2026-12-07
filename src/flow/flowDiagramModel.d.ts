@@ -10,3 +10,11 @@ export function removeNode(document: FlowDocument, id: string): FlowDocument;
 export function addEdge(document: FlowDocument, edge: Partial<FlowEdge> & { id: string; from: string; to: string }): FlowDocument;
 export function removeEdge(document: FlowDocument, id: string): FlowDocument;
 export function serializeDocument(document: FlowDocument): string;
+
+export interface FlowWorkspace {
+  schemaVersion: 1;
+  activeDocumentId: string;
+  documents: FlowDocument[];
+}
+export function normalizeWorkspace(raw: unknown): FlowWorkspace;
+export function mergeWorkspaces(current: FlowWorkspace, imported: unknown): FlowWorkspace;

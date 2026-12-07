@@ -67,7 +67,61 @@ function removeEdge(document, id) {
   const doc = normalizeDocument(document);
   return normalizeDocument({ ...doc, edges: doc.edges.filter((edge) => edge.id !== id) });
 }
+function normalizeWorkspace(raw) {
+  let source = raw;
+  if (typeof source === 'string') {
+    try { source = JSON.parse(source); }
+    catch { throw new TypeError('Arquivo JSON inválido'); }
+  }
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    throw new TypeError('Arquivo não contém um diagrama ou backup Nexus Flow');
+  }
+  if (source.schemaVersion !== undefined && source.schemaVersion !== 1) {
+    throw new TypeError('Versão de backup não suportada');
+  }
+  const inputDocuments = Array.isArray(source.documents)
+    ? source.documents
+    : Array.isArray(source.nodes) ? [source] : null;
+  if (!inputDocuments || inputDocuments.length === 0) {
+    throw new TypeError('Arquivo não contém um diagrama ou backup Nexus Flow');
+  }
+  const seen = new Set();
+  const documents = inputDocuments.map(normalizeDocument).filter((doc) => {
+    if (seen.has(doc.id)) return false;
+    seen.add(doc.id);
+    return true;
+  });
+  if (documents.length === 0) {
+    throw new TypeError('Backup não contém documentos válidos');
+  }
+  const activeDocumentId = documents.some((doc) => doc.id === source.activeDocumentId)
+    ? source.activeDocumentId
+    : documents[0].id;
+  return { schemaVersion: 1, activeDocumentId, documents };
+}
+
+function mergeWorkspaces(currentRaw, importedRaw) {
+  const current = normalizeWorkspace(currentRaw);
+  const imported = normalizeWorkspace(importedRaw);
+  const usedIds = new Set(current.documents.map((doc) => doc.id));
+  const importedDocuments = imported.documents.map((doc, index) => {
+    if (!usedIds.has(doc.id)) {
+      usedIds.add(doc.id);
+      return doc;
+    }
+    let id = `flow-import-${Date.now()}-${index}`;
+    while (usedIds.has(id)) id += '-copy';
+    usedIds.add(id);
+    return { ...doc, id };
+  });
+  return {
+    schemaVersion: 1,
+    activeDocumentId: importedDocuments[0].id,
+    documents: [...current.documents, ...importedDocuments],
+  };
+}
+
 function serializeDocument(document) {
   return JSON.stringify(normalizeDocument(document));
 }
-module.exports = { NODE_TYPES: [...NODE_TYPES], createEmptyDocument, normalizeDocument, addNode, updateNode, removeNode, addEdge, removeEdge, serializeDocument };
+module.exports = { NODE_TYPES: [...NODE_TYPES], createEmptyDocument, normalizeDocument, normalizeWorkspace, mergeWorkspaces, addNode, updateNode, removeNode, addEdge, removeEdge, serializeDocument };
