@@ -188,11 +188,11 @@ test('aligns selected nodes to all six edges and centers', () => {
     { id: 'b', x: 180, y: 100, width: 60, height: 80 },
   ];
   assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'left').map(n => n.x), [10, 10]);
-  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'centerX').map(n => n.x), [0, 20]);
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'centerX').map(n => n.x), [75, 95]);
   assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'right').map(n => n.x), [140, 180]);
   assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'top').map(n => n.y), [20, 20]);
-  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'centerY').map(n => n.y), [40, 20]);
-  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'bottom').map(n => n.y), [60, 100]);
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'centerY').map(n => n.y), [80, 60]);
+  assert.deepEqual(operations.alignNodes(nodes, ['a', 'b'], 'bottom').map(n => n.y), [140, 100]);
 });
 
 test('distributes selected nodes evenly without moving the outer bounds', () => {
@@ -203,7 +203,7 @@ test('distributes selected nodes evenly without moving the outer bounds', () => 
     { id: 'd', x: 300, y: 240, width: 20, height: 20 },
   ];
   const horizontal = operations.distributeNodes(nodes, ['a', 'b', 'c', 'd'], 'horizontal');
-  assert.deepEqual(horizontal.map(n => n.x), [0, 100, 200, 300]);
+  assert.deepEqual(horizontal.map(n => n.x), [0, 106.66666666666667, 193.33333333333334, 300]);
   const vertical = operations.distributeNodes(nodes, ['a', 'b', 'c', 'd'], 'vertical');
   assert.deepEqual(vertical.map(n => n.y), [0, 80, 160, 240]);
 });
