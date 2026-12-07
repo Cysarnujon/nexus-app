@@ -338,6 +338,7 @@ test('locks and assigns only selected nodes to valid lanes', () => {
   assert.equal(doc.nodes[0].locked, true);
   assert.equal(doc.nodes[0].laneId, null);
   assert.equal(doc.nodes[1].laneId, 'lane-1');
+  assert.ok(doc.nodes[1].y >= doc.lanes[0].y + 36 && doc.nodes[1].y <= doc.lanes[0].y + doc.lanes[0].height - doc.nodes[1].height - 10);
   assert.throws(() => model.assignNodesToLane(doc, ['a'], 'missing'), /Lane/);
 });
 
@@ -362,4 +363,12 @@ test('locked nodes remain selectable for unlocking and cannot be dragged or dele
   assert.ok(source.includes("var ids=new Set(d.nodes.filter(function(n){return selectedIds.has(n.id)&&!n.locked})"));
   assert.ok(source.includes("Desbloqueie para redimensionar."));
   assert.ok(source.includes("Desbloqueie as formas antes de duplicar"));
+});
+
+
+test('assigning selected nodes to a lane moves them inside its visible bounds', () => {
+  const doc = model.normalizeDocument({ id: 'lane-bounds', nodes: [{ id: 'a', x: 2100, y: 900, width: 156, height: 72 }], lanes: [{ id: 'lane-a', x: 40, y: 80, width: 900, height: 190 }] });
+  const assigned = model.assignNodesToLane(doc, ['a'], 'lane-a');
+  assert.ok(assigned.nodes[0].x >= 52 && assigned.nodes[0].x + assigned.nodes[0].width <= 928);
+  assert.ok(assigned.nodes[0].y >= 116 && assigned.nodes[0].y + assigned.nodes[0].height <= 260);
 });

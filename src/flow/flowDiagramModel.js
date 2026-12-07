@@ -170,7 +170,13 @@ function assignNodesToLane(document, ids, laneId) {
   const doc = normalizeDocument(document);
   if (laneId !== null && !doc.lanes.some((lane) => lane.id === laneId)) throw new TypeError('Lane does not exist');
   const selected = new Set(ids);
-  return normalizeDocument({ ...doc, nodes: doc.nodes.map((node) => selected.has(node.id) ? { ...node, laneId } : node) });
+  const lane = laneId === null ? null : doc.lanes.find((item) => item.id === laneId);
+  return normalizeDocument({ ...doc, nodes: doc.nodes.map((node) => {
+    if (!selected.has(node.id)) return node;
+    if (!lane) return { ...node, laneId: null };
+    const width = node.width || DEFAULT_SIZE.width, height = node.height || DEFAULT_SIZE.height;
+    return { ...node, laneId, x: Math.max(lane.x + 12, Math.min(lane.x + lane.width - width - 12, node.x)), y: Math.max(lane.y + 36, Math.min(lane.y + lane.height - height - 10, node.y)) };
+  }) });
 }
 function removeLane(document, laneId) {
   const doc = normalizeDocument(document);
