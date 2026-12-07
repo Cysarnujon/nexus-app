@@ -1,5 +1,5 @@
 import { createHistory } from '../flow/flowDiagramHistory';
-import { alignNodes, distributeNodes, translateNodes, cloneSelection } from '../flow/flowDiagramOperations';
+import { dimensions, selectedIndexes, alignNodes, distributeNodes, translateNodes, cloneSelection } from '../flow/flowDiagramOperations';
 
 export const FLOW_DIAGRAM_HTML = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#ffffff"><title>Nexus Flow</title>
@@ -23,12 +23,16 @@ var labels={start:'Início / Fim',process:'Processo',decision:'Decisão',input:'
 var workspace={schemaVersion:1,activeDocumentId:'flow-'+Date.now(),documents:[]};
 var selected=null,selectedIds=new Set(),selectionMode=false,areaSelectMode=false,areaSelect=null,suppressBackgroundClick=false,clipboard=null,connectMode=false,connectSource=null,zoom=1,seq=0,drag=null,resize=null,saveTimer=null;
 var history = (${createHistory.toString()})(50);
-var operations = {
- alignNodes: (${alignNodes.toString()}),
- distributeNodes: (${distributeNodes.toString()}),
- translateNodes: (${translateNodes.toString()}),
- cloneSelection: (${cloneSelection.toString()})
-};
+var operations = (function(){
+ var dimensions = (${dimensions.toString()});
+ var selectedIndexes = (${selectedIndexes.toString()});
+ return {
+  alignNodes: (${alignNodes.toString()}),
+  distributeNodes: (${distributeNodes.toString()}),
+  translateNodes: (${translateNodes.toString()}),
+  cloneSelection: (${cloneSelection.toString()})
+ };
+})();
 function makeDoc(title){return {schemaVersion:1,id:'flow-'+Date.now()+'-'+Math.floor(Math.random()*10000),title:title||'Novo fluxograma',updatedAt:Date.now(),nodes:[],edges:[]}}
 function active(){return workspace.documents.find(function(d){return d.id===workspace.activeDocumentId})||workspace.documents[0]}
 function clone(v){return JSON.parse(JSON.stringify(v))}
