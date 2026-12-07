@@ -257,3 +257,13 @@ test('rejects unknown alignment and distribution modes', () => {
   assert.throws(() => operations.alignNodes(nodes, ['a', 'b'], 'diagonal'), /alignment/i);
   assert.throws(() => operations.distributeNodes(nodes, ['a', 'b'], 'diagonal'), /axis/i);
 });
+
+
+test('area selection disables touch panning and pointer cancellation cleans up gestures', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  assert.ok(source.includes('.board.area-select-mode{touch-action:none}'));
+  assert.ok(source.includes("window.addEventListener('pointercancel'"));
+  assert.ok(source.includes("$('board').classList.toggle('area-select-mode',areaSelectMode)"));
+});
