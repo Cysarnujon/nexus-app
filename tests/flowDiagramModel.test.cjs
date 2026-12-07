@@ -149,3 +149,17 @@ test('keeps the imported backup active document selected after merging', () => {
   const result = model.mergeWorkspaces(current, incoming);
   assert.equal(result.activeDocumentId, 'remote-2');
 });
+
+
+test('loading an imported workspace cancels pending autosave before replacing state', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  const loadStart = source.indexOf('window.NexusFlow={load:function(raw){');
+  assert.notEqual(loadStart, -1);
+  const loadBody = source.slice(loadStart, source.indexOf('try{', loadStart));
+  const cancel = loadBody.indexOf('clearTimeout(saveTimer)');
+  const resetHistory = loadBody.indexOf('history.clear()');
+  assert.ok(cancel >= 0, 'pending autosave should be cancelled');
+  assert.ok(resetHistory > cancel, 'history should reset after pending save is cancelled');
+});
