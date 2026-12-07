@@ -237,3 +237,23 @@ test('clones selected nodes and remaps only edges fully inside the selection', (
   assert.equal(result.document.nodes[3].x, 34);
   assert.equal(result.document.nodes[3].y, 44);
 });
+
+
+test('editor exposes multi-selection, area selection, batch actions and keyboard safeguards', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  for (const control of ['multiSelect', 'areaSelect', 'alignLeft', 'alignCenterX', 'alignRight', 'alignTop', 'alignCenterY', 'alignBottom', 'distributeH', 'distributeV', 'duplicate', 'copy', 'paste']) {
+    assert.ok(source.includes('id="' + control + '"'), 'missing editor control: ' + control);
+  }
+  assert.ok(source.includes('drag.positions.forEach'), 'multi-selection drag should move each selected node');
+  assert.ok(source.includes('function pasteSelection()'), 'paste action should be wired');
+  assert.ok(source.includes("tag==='input'||tag==='textarea'||tag==='select'"), 'keyboard shortcuts must not intercept editable fields');
+  assert.ok(source.includes('selectedIds.clear()'), 'selection should be reset when changing documents or loading templates');
+});
+
+test('rejects unknown alignment and distribution modes', () => {
+  const nodes = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 100, y: 100 }];
+  assert.throws(() => operations.alignNodes(nodes, ['a', 'b'], 'diagonal'), /alignment/i);
+  assert.throws(() => operations.distributeNodes(nodes, ['a', 'b'], 'diagonal'), /axis/i);
+});
