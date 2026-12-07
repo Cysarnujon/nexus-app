@@ -308,3 +308,47 @@ test('deleting or restoring nodes cannot leave a stale connector source selected
   assert.ok(source.includes("workspace=previous;connectMode=false;connectSource=null"));
   assert.ok(source.includes("workspace=next;connectMode=false;connectSource=null"));
 });
+
+
+test('normalizes and persists lanes, lock state and lane membership', () => {
+  const doc = model.normalizeDocument({ id: 'lanes', nodes: [
+    { id: 'a', locked: true, laneId: 'lane-a' },
+    { id: 'b', locked: false, laneId: 'missing' },
+  ], lanes: [{ id: 'lane-a', title: 'Atendimento', x: 20, y: 40, width: 900, height: 180 }] });
+  assert.equal(doc.nodes[0].locked, true);
+  assert.equal(doc.nodes[0].laneId, 'lane-a');
+  assert.equal(doc.nodes[1].laneId, null);
+  assert.equal(doc.lanes[0].title, 'Atendimento');
+});
+
+test('creates and removes lanes without deleting their nodes', () => {
+  let doc = model.normalizeDocument({ id: 'lanes', nodes: [{ id: 'a', laneId: 'lane-1' }] });
+  doc = model.createLane(doc, { id: 'lane-1', title: 'Operação' });
+  assert.equal(doc.lanes.length, 1);
+  assert.equal(doc.lanes[0].title, 'Operação');
+  doc = model.removeLane(doc, 'lane-1');
+  assert.equal(doc.lanes.length, 0);
+  assert.equal(doc.nodes[0].laneId, null);
+});
+
+test('locks and assigns only selected nodes to valid lanes', () => {
+  let doc = model.normalizeDocument({ id: 'lanes', nodes: [{ id: 'a' }, { id: 'b' }], lanes: [{ id: 'lane-1' }] });
+  doc = model.setNodesLocked(doc, ['a'], true);
+  doc = model.assignNodesToLane(doc, ['b'], 'lane-1');
+  assert.equal(doc.nodes[0].locked, true);
+  assert.equal(doc.nodes[0].laneId, null);
+  assert.equal(doc.nodes[1].laneId, 'lane-1');
+  assert.throws(() => model.assignNodesToLane(doc, ['a'], 'missing'), /Lane/);
+});
+
+test('editor exposes lane and lock controls and protects locked shapes', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  for (const control of ['lockSelection', 'unlockSelection', 'createLane', 'assignLane', 'removeLane']) {
+    assert.ok(source.includes('id="' + control + '"'));
+  }
+  assert.ok(source.includes("if(n.locked){e.preventDefault();e.stopPropagation();status('Forma bloqueada."));
+  assert.ok(source.includes('function lockSelection(value)'));
+  assert.ok(source.includes("class','lane'"));
+});

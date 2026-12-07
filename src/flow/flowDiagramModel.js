@@ -3,6 +3,7 @@
 const NODE_TYPES = new Set(['start', 'process', 'decision', 'input', 'document', 'database', 'connector', 'note']);
 const PORTS = new Set(['top', 'right', 'bottom', 'left']);
 const ROUTINGS = new Set(['curve', 'orthogonal', 'straight']);
+const LANE_DEFAULTS = { x: 40, y: 80, width: 2200, height: 190 };
 const DEFAULT_SIZE = { width: 156, height: 72 };
 
 function finite(value, fallback) {
@@ -31,6 +32,8 @@ function normalizeDocument(raw) {
       width: Math.max(88, Math.min(420, finite(item.width, DEFAULT_SIZE.width))),
       height: Math.max(48, Math.min(260, finite(item.height, DEFAULT_SIZE.height))),
       text: safeText(item.text, 'Etapa'),
+      locked: item.locked === true,
+      laneId: typeof item.laneId === 'string' ? item.laneId : null,
     });
   }
   const edgeIds = new Set();
@@ -42,7 +45,11 @@ function normalizeDocument(raw) {
     edgeIds.add(id);
     edges.push({ id, from, to, fromPort: PORTS.has(item.fromPort) ? item.fromPort : 'bottom', toPort: PORTS.has(item.toPort) ? item.toPort : 'top', routing: ROUTINGS.has(item.routing) ? item.routing : 'curve', label: safeText(item.label) });
   }
-  return { schemaVersion: 1, id: safeText(source.id, `flow-${Date.now()}`), title: safeText(source.title, 'Novo fluxograma'), updatedAt: finite(source.updatedAt, Date.now()), nodes, edges };
+  const laneIds = new Set();
+  const lanes = (Array.isArray(source.lanes) ? source.lanes : []).filter((lane) => lane && typeof lane.id === 'string' && lane.id && !laneIds.has(lane.id) && (laneIds.add(lane.id), true)).map((lane) => ({ id: lane.id.slice(0, 120), title: safeText(lane.title, 'Raia').slice(0, 80) || 'Raia', x: Math.max(0, finite(lane.x, LANE_DEFAULTS.x)), y: Math.max(0, finite(lane.y, LANE_DEFAULTS.y)), width: Math.max(400, Math.min(5000, finite(lane.width, LANE_DEFAULTS.width))), height: Math.max(100, Math.min(1000, finite(lane.height, LANE_DEFAULTS.height))) }));
+  const validLaneIds = new Set(lanes.map((lane) => lane.id));
+  nodes.forEach((node) => { if (!validLaneIds.has(node.laneId)) node.laneId = null; });
+  return { schemaVersion: 1, id: safeText(source.id, `flow-${Date.now()}`), title: safeText(source.title, 'Novo fluxograma'), updatedAt: finite(source.updatedAt, Date.now()), nodes, edges, lanes };
 }
 function addNode(document, node) {
   const doc = normalizeDocument(document);
@@ -148,4 +155,25 @@ function normalizeRasterExport(payload) {
 function serializeDocument(document) {
   return JSON.stringify(normalizeDocument(document));
 }
-module.exports = { NODE_TYPES: [...NODE_TYPES], createEmptyDocument, normalizeDocument, normalizeWorkspace, mergeWorkspaces, normalizeRasterExport, addNode, updateNode, removeNode, addEdge, removeEdge, serializeDocument };
+function createLane(document, lane) {
+  const doc = normalizeDocument(document);
+  if (!lane || typeof lane.id !== 'string' || !lane.id.trim()) throw new TypeError('Lane id is required');
+  if (doc.lanes.some((item) => item.id === lane.id)) throw new TypeError('Lane id already exists');
+  const index = doc.lanes.length;
+  return normalizeDocument({ ...doc, lanes: [...doc.lanes, { ...LANE_DEFAULTS, title: `Raia ${index + 1}`, ...lane, y: LANE_DEFAULTS.y + index * (LANE_DEFAULTS.height + 18) }] });
+}
+function setNodesLocked(document, ids, locked) {
+  const doc = normalizeDocument(document), selected = new Set(ids);
+  return normalizeDocument({ ...doc, nodes: doc.nodes.map((node) => selected.has(node.id) ? { ...node, locked: Boolean(locked) } : node) });
+}
+function assignNodesToLane(document, ids, laneId) {
+  const doc = normalizeDocument(document);
+  if (laneId !== null && !doc.lanes.some((lane) => lane.id === laneId)) throw new TypeError('Lane does not exist');
+  const selected = new Set(ids);
+  return normalizeDocument({ ...doc, nodes: doc.nodes.map((node) => selected.has(node.id) ? { ...node, laneId } : node) });
+}
+function removeLane(document, laneId) {
+  const doc = normalizeDocument(document);
+  return normalizeDocument({ ...doc, lanes: doc.lanes.filter((lane) => lane.id !== laneId), nodes: doc.nodes.map((node) => node.laneId === laneId ? { ...node, laneId: null } : node) });
+}
+module.exports = { NODE_TYPES: [...NODE_TYPES], createEmptyDocument, normalizeDocument, normalizeWorkspace, mergeWorkspaces, normalizeRasterExport, addNode, updateNode, removeNode, addEdge, removeEdge, createLane, setNodesLocked, assignNodesToLane, removeLane, serializeDocument };
