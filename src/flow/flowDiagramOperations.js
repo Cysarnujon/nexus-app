@@ -122,4 +122,4 @@ function cloneSelection(document, ids, offset = { x: 24, y: 24 }, idFactory) {
   };
 }
 
-module.exports = { alignNodes, distributeNodes, translateNodes, cloneSelection };
+module.exports = { dimensions, selectedIndexes, alignNodes, distributeNodes, translateNodes, cloneSelection };
