@@ -298,3 +298,13 @@ test('connection mode resets when switching documents or replacing a workspace',
   const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
   assert.ok(source.includes("connectMode=false;connectSource=null;$('connect').classList.remove('active')"));
 });
+
+
+test('deleting or restoring nodes cannot leave a stale connector source selected', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  assert.ok(source.includes("if(connectSource&&ids.has(connectSource)){connectSource=null;connectMode=false;$('connect').classList.remove('active')}"));
+  assert.ok(source.includes("workspace=previous;connectMode=false;connectSource=null"));
+  assert.ok(source.includes("workspace=next;connectMode=false;connectSource=null"));
+});
