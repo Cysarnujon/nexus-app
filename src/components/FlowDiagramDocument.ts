@@ -1,5 +1,5 @@
 import { createHistory } from '../flow/flowDiagramHistory';
-import { createLane, setNodesLocked, assignNodesToLane, removeLane } from '../flow/flowDiagramModel';
+
 import { dimensions, selectedIndexes, alignNodes, distributeNodes, translateNodes, cloneSelection } from '../flow/flowDiagramOperations';
 
 export const FLOW_DIAGRAM_HTML = `<!doctype html>
@@ -36,6 +36,10 @@ var operations = (function(){
   cloneSelection: (${cloneSelection.toString()})
  };
 })();
+function createLane(doc,lane){var lanes=Array.isArray(doc.lanes)?doc.lanes.slice():[];if(lanes.some(function(item){return item.id===lane.id}))throw new Error('Raia já existe');var index=lanes.length;lanes.push({id:lane.id,title:String(lane.title||'Raia').slice(0,80),x:40,y:80+index*208,width:2200,height:190});return {lanes:lanes}}
+function setNodesLocked(doc,ids,locked){var selected=new Set(ids);return {nodes:doc.nodes.map(function(node){return selected.has(node.id)?Object.assign({},node,{locked:!!locked}):node})}}
+function assignNodesToLane(doc,ids,laneId){var selected=new Set(ids),lane=laneId===null?null:(doc.lanes||[]).find(function(item){return item.id===laneId});if(laneId!==null&&!lane)throw new Error('Raia não encontrada');return {nodes:doc.nodes.map(function(node){if(!selected.has(node.id))return node;if(!lane)return Object.assign({},node,{laneId:null});var width=node.width||156,height=node.height||72;return Object.assign({},node,{laneId:laneId,x:Math.max(lane.x+12,Math.min(lane.x+lane.width-width-12,node.x)),y:Math.max(lane.y+36,Math.min(lane.y+lane.height-height-10,node.y))})})}}
+function removeLane(doc,laneId){return {lanes:(doc.lanes||[]).filter(function(lane){return lane.id!==laneId}),nodes:doc.nodes.map(function(node){return node.laneId===laneId?Object.assign({},node,{laneId:null}):node})}}
 function makeDoc(title){return {schemaVersion:1,id:'flow-'+Date.now()+'-'+Math.floor(Math.random()*10000),title:title||'Novo fluxograma',updatedAt:Date.now(),nodes:[],edges:[],lanes:[]}}
 function active(){return workspace.documents.find(function(d){return d.id===workspace.activeDocumentId})||workspace.documents[0]}
 function clone(v){return JSON.parse(JSON.stringify(v))}

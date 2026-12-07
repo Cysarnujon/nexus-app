@@ -378,3 +378,14 @@ test('new empty documents initialize an empty lanes collection', () => {
   const doc = model.createEmptyDocument('empty-lanes');
   assert.deepEqual(doc.lanes, []);
 });
+
+
+test('embedded WebView defines lane and lock helpers without relying on native module scope', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/FlowDiagramDocument.ts'), 'utf8');
+  for (const helper of ['function createLane(doc,lane)', 'function setNodesLocked(doc,ids,locked)', 'function assignNodesToLane(doc,ids,laneId)', 'function removeLane(doc,laneId)']) {
+    assert.ok(source.includes(helper), 'missing WebView helper: ' + helper);
+  }
+  assert.ok(!source.includes("import { createLane, setNodesLocked, assignNodesToLane, removeLane }"));
+});
