@@ -11,7 +11,7 @@ export const FLOW_DIAGRAM_HTML = `<!doctype html>
 <nav class="tools" aria-label="Formas"><button class="btn" data-shape="start">● Início/fim</button><button class="btn" data-shape="process">▭ Processo</button><button class="btn" data-shape="decision">◇ Decisão</button><button class="btn" data-shape="input">▱ Entrada/saída</button><button class="btn" data-shape="document">▤ Documento</button><button class="btn" data-shape="database">▤ Banco</button><button class="btn" data-shape="connector">○ Conector</button><button class="btn" data-shape="note">▧ Nota</button></nav>
 <section class="workspace"><div id="board" class="board"><div id="plane" class="plane"><svg id="wires" viewBox="0 0 2400 1800" aria-label="Conexões"><defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8 z" fill="#6b7280"/></marker></defs></svg><svg id="nodes" viewBox="0 0 2400 1800"></svg></div><div id="empty" class="empty"><strong>Comece seu fluxograma</strong>Adicione uma forma e conecte as etapas com setas.<br><button class="btn primary" id="firstNode">＋ Adicionar primeira etapa</button></div></div>
 <div class="inspector"><input id="nodeText" placeholder="Selecione uma forma para editar o texto" disabled><button class="btn" id="applyText" disabled>Aplicar</button><button class="btn" id="connect">Conectar</button><button class="btn" id="delete">Excluir</button><span id="status" class="status">Pronto</span></div></section>
-<footer class="tools"><button class="btn" id="undo">↶ Desfazer</button><button class="btn" id="redo">↷ Refazer</button><button class="btn" id="layout">Organizar</button><button class="btn" id="templates">Modelos</button><button class="btn" id="zoomOut">−</button><button class="btn" id="zoomIn">＋</button><button class="btn" id="fit">Ajustar</button><button class="btn" id="editEdge">Editar conexão</button><button class="btn" id="exportSvg">Exportar SVG</button><button class="btn" id="exportPdf">Exportar PDF</button><button class="btn" id="exportJson">Backup JSON</button><button class="btn" id="importJson">Importar JSON</button></footer>
+<footer class="tools"><button class="btn" id="undo">↶ Desfazer</button><button class="btn" id="redo">↷ Refazer</button><button class="btn" id="layout">Organizar</button><button class="btn" id="templates">Modelos</button><button class="btn" id="zoomOut">−</button><button class="btn" id="zoomIn">＋</button><button class="btn" id="fit">Ajustar</button><button class="btn" id="editEdge">Editar conexão</button><button class="btn" id="exportSvg">Exportar SVG</button><button class="btn" id="exportPng">Exportar PNG</button><button class="btn" id="exportJpg">Exportar JPG</button><button class="btn" id="exportPdf">Exportar PDF</button><button class="btn" id="exportJson">Backup JSON</button><button class="btn" id="importJson">Importar JSON</button></footer>
 <script>
 (function(){
 'use strict';
@@ -83,7 +83,52 @@ $('newDoc').onclick=function(){snap();var d=makeDoc('Novo fluxograma '+(workspac
 $('documents').onchange=function(){workspace.activeDocumentId=$('documents').value;selected=null;draw();syncInspector()};
 $('rename').onclick=function(){var d=active();if(!d)return;var v=$('title').value.trim();if(!v)return;d.title=v;syncDocs();sendSave()};
 $('title').onchange=function(){var d=active();if(d){d.title=$('title').value.trim()||'Novo fluxograma';syncDocs();sendSave()}};
-$('exportSvg').onclick=function(){var d=active();if(!d)return;var maxX=Math.max(600,...d.nodes.map(function(n){return n.x+n.width+50})),maxY=Math.max(420,...d.nodes.map(function(n){return n.y+n.height+50}));var wireSvg=$('wires').cloneNode(true),nodeSvg=$('nodes').cloneNode(true);nodeSvg.querySelectorAll('.handle').forEach(function(el){el.remove()});nodeSvg.querySelectorAll('.selected').forEach(function(el){el.classList.remove('selected')});var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+maxX+'" height="'+maxY+'" viewBox="0 0 '+maxX+' '+maxY+'"><rect width="100%" height="100%" fill="#ffffff"/><text x="24" y="28" font-size="18" font-weight="700" fill="#111827">'+safe(d.title)+'</text>'+wireSvg.innerHTML+nodeSvg.innerHTML+'</svg>';post(window.exportAsPdf?'exportPdf':'exportSvg',{title:d.title,svg:svg});window.exportAsPdf=false};
+function rasterizeSvg(svg,title,mimeType){
+ var objectUrl=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+ var image=new Image();
+ image.onload=function(){
+  URL.revokeObjectURL(objectUrl);
+  var maxDimension=3072,scale=Math.min(2,maxDimension/Math.max(image.naturalWidth,image.naturalHeight));
+  var canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  var context=canvas.getContext('2d');
+  if(!context){post('error',{message:'Não foi possível preparar a imagem.'});return}
+  context.fillStyle='#ffffff';context.fillRect(0,0,canvas.width,canvas.height);
+  context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  try{
+   canvas.toBlob(function(blob){
+    if(!blob){post('error',{message:'Falha ao converter o diagrama em imagem.'});return}
+    var reader=new FileReader();
+    reader.onloadend=function(){
+     var value=String(reader.result||''),separator=value.indexOf(','),base64=separator>=0?value.slice(separator+1):'';
+     if(!base64){post('error',{message:'A imagem gerada está vazia.'});return}
+     post('exportRaster',{title:title,mimeType:mimeType,base64:base64});
+    };
+    reader.onerror=function(){post('error',{message:'Não foi possível ler a imagem gerada.'})};
+    reader.readAsDataURL(blob);
+   },mimeType,mimeType==='image/jpeg'?0.92:undefined);
+  }catch(error){post('error',{message:'Erro na conversão: '+String(error)})}
+ };
+ image.onerror=function(){URL.revokeObjectURL(objectUrl);post('error',{message:'Não foi possível renderizar o SVG para imagem.'})};
+ image.src=objectUrl;
+}
+$('exportSvg').onclick=function(){
+ var d=active();if(!d)return;
+ var maxX=Math.max(600,...d.nodes.map(function(n){return n.x+n.width+50}));
+ var maxY=Math.max(420,...d.nodes.map(function(n){return n.y+n.height+50}));
+ var wireSvg=$('wires').cloneNode(true),nodeSvg=$('nodes').cloneNode(true);
+ nodeSvg.querySelectorAll('.handle').forEach(function(el){el.remove()});
+ nodeSvg.querySelectorAll('.selected').forEach(function(el){el.classList.remove('selected')});
+ var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+maxX+'" height="'+maxY+'" viewBox="0 0 '+maxX+' '+maxY+'"><rect width="100%" height="100%" fill="#ffffff"/><text x="24" y="28" font-size="18" font-weight="700" fill="#111827">'+safe(d.title)+'</text>'+wireSvg.innerHTML+nodeSvg.innerHTML+'</svg>';
+ var rasterMime=window.exportAsPng?'image/png':window.exportAsJpg?'image/jpeg':null;
+ if(rasterMime){rasterizeSvg(svg,d.title,rasterMime)}
+ else{post(window.exportAsPdf?'exportPdf':'exportSvg',{title:d.title,svg:svg})}
+ window.exportAsPdf=false;window.exportAsPng=false;window.exportAsJpg=false;
+};
+$('exportPng').onclick=function(){window.exportAsPng=true;$('exportSvg').click();status('Preparando PNG...')};
+$('exportJpg').onclick=function(){window.exportAsJpg=true;$('exportSvg').click();status('Preparando JPG...')};
 $('exportPdf').onclick=function(){window.exportAsPdf=true;$('exportSvg').click();status('Preparando PDF...')};
 $('exportJson').onclick=function(){post('exportJson',workspace)};
 $('importJson').onclick=function(){post('importJson',{})};

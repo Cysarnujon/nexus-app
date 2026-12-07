@@ -18,3 +18,11 @@ export interface FlowWorkspace {
 }
 export function normalizeWorkspace(raw: unknown): FlowWorkspace;
 export function mergeWorkspaces(current: FlowWorkspace, imported: unknown): FlowWorkspace;
+
+export interface FlowRasterExport {
+  title: string;
+  mimeType: 'image/png' | 'image/jpeg';
+  base64: string;
+  extension: 'png' | 'jpg';
+}
+export function normalizeRasterExport(payload: unknown): FlowRasterExport;

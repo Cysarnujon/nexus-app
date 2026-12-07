@@ -14,7 +14,7 @@ import * as Sharing from 'expo-sharing';
 import { WebView as NativeWebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import { getAppMeta, setAppMeta } from '../database/db';
-import { mergeWorkspaces, normalizeDocument, normalizeWorkspace } from '../flow/flowDiagramModel';
+import { mergeWorkspaces, normalizeDocument, normalizeRasterExport, normalizeWorkspace } from '../flow/flowDiagramModel';
 import type { FlowDocument } from '../flow/flowDiagramModel';
 import { FLOW_DIAGRAM_HTML } from './FlowDiagramDocument';
 
@@ -108,6 +108,25 @@ export default function FlowDiagramEditor() {
     await Sharing.shareAsync(uri, { mimeType, dialogTitle: 'Compartilhar ' + name });
   }, []);
 
+  const shareRaster = useCallback(async (payload: unknown) => {
+    const raster = normalizeRasterExport(payload);
+    const base = FileSystem.cacheDirectory;
+    if (!base) throw new Error('Armazenamento temporário indisponível');
+    const uri = base + safeFileName(raster.title) + '.' + raster.extension;
+    await FileSystem.writeAsStringAsync(uri, raster.base64, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    const available = await Sharing.isAvailableAsync();
+    if (!available) {
+      await Share.share({ message: uri });
+      return;
+    }
+    await Sharing.shareAsync(uri, {
+      mimeType: raster.mimeType,
+      dialogTitle: 'Compartilhar ' + raster.title,
+    });
+  }, []);
+
   const importWorkspace = useCallback(async () => {
     const result = await DocumentPicker.getDocumentAsync({
       type: 'application/json',
@@ -161,7 +180,9 @@ export default function FlowDiagramEditor() {
     }
     const payload = message.payload || {};
     try {
-      if (message.type === 'exportSvg') {
+      if (message.type === 'exportRaster') {
+        await shareRaster(payload);
+      } else if (message.type === 'exportSvg') {
         await shareFile(payload.title || 'fluxograma', String(payload.svg || ''), 'image/svg+xml');
       } else if (message.type === 'exportPdf') {
         const svg = String(payload.svg || '');
@@ -176,7 +197,7 @@ export default function FlowDiagramEditor() {
     } catch (error) {
       Alert.alert('Não foi possível exportar', String(error));
     }
-  }, [importWorkspace, persistWorkspace, shareFile]);
+  }, [importWorkspace, persistWorkspace, shareFile, shareRaster]);
 
   return (
     <View style={styles.container}>

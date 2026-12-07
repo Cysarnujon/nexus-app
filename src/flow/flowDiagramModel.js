@@ -122,7 +122,28 @@ function mergeWorkspaces(currentRaw, importedRaw) {
   };
 }
 
+function normalizeRasterExport(payload) {
+  if (!payload || typeof payload !== 'object') {
+    throw new TypeError('Dados de exportação inválidos');
+  }
+  const mimeType = payload.mimeType;
+  if (mimeType !== 'image/png' && mimeType !== 'image/jpeg') {
+    throw new TypeError('Formato de imagem não suportado');
+  }
+  const base64 = payload.base64;
+  const pattern = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+  if (typeof base64 !== 'string' || base64.length === 0 || !pattern.test(base64)) {
+    throw new TypeError('Conteúdo de imagem inválido');
+  }
+  return {
+    title: safeText(payload.title, 'fluxograma') || 'fluxograma',
+    mimeType,
+    base64,
+    extension: mimeType === 'image/jpeg' ? 'jpg' : 'png',
+  };
+}
+
 function serializeDocument(document) {
   return JSON.stringify(normalizeDocument(document));
 }
-module.exports = { NODE_TYPES: [...NODE_TYPES], createEmptyDocument, normalizeDocument, normalizeWorkspace, mergeWorkspaces, addNode, updateNode, removeNode, addEdge, removeEdge, serializeDocument };
+module.exports = { NODE_TYPES: [...NODE_TYPES], createEmptyDocument, normalizeDocument, normalizeWorkspace, mergeWorkspaces, normalizeRasterExport, addNode, updateNode, removeNode, addEdge, removeEdge, serializeDocument };

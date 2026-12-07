@@ -163,3 +163,18 @@ test('loading an imported workspace cancels pending autosave before replacing st
   assert.ok(cancel >= 0, 'pending autosave should be cancelled');
   assert.ok(resetHistory > cancel, 'history should reset after pending save is cancelled');
 });
+
+
+test('accepts valid PNG and JPEG raster export payloads', () => {
+  const png = model.normalizeRasterExport({ title: 'Meu fluxo', mimeType: 'image/png', base64: 'iVBORw0KGgo=' });
+  const jpg = model.normalizeRasterExport({ title: 'Foto', mimeType: 'image/jpeg', base64: '/9j/4AAQSkZJRg==' });
+  assert.equal(png.extension, 'png');
+  assert.equal(jpg.extension, 'jpg');
+  assert.equal(jpg.mimeType, 'image/jpeg');
+});
+
+test('rejects unsupported MIME types and malformed raster base64', () => {
+  assert.throws(() => model.normalizeRasterExport({ mimeType: 'image/svg+xml', base64: 'PHN2Zz4=' }), /formato/i);
+  assert.throws(() => model.normalizeRasterExport({ mimeType: 'image/png', base64: 'not base64!' }), /inválido/i);
+  assert.throws(() => model.normalizeRasterExport({ mimeType: 'image/png', base64: '' }), /inválido/i);
+});
